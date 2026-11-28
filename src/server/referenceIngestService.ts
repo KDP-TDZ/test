@@ -192,11 +192,35 @@ export async function ingestReferenceFromUrl(params: {
   }
 
   const contentType = (response.headers.get('content-type') || '').toLowerCase();
-  const arrayBuffer = await response.arrayBuffer();
-  if (arrayBuffer.byteLength > MAX_REMOTE_PDF_BYTES) {
-    throw new Error('Tài liệu vượt quá giới hạn dung lượng 35MB.');
+  let buffer: Buffer;
+  if (response.body && typeof response.body.getReader === 'function') {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_REMOTE_PDF_BYTES) {
+            await reader.cancel().catch(() => undefined);
+            throw new Error('Tài liệu vượt quá giới hạn dung lượng 35MB.');
+          }
+          chunks.push(value);
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    buffer = Buffer.concat(chunks.map((c) => Buffer.from(c.buffer, c.byteOffset, c.byteLength)));
+  } else {
+    const arrayBuffer = await response.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_REMOTE_PDF_BYTES) {
+      throw new Error('Tài liệu vượt quá giới hạn dung lượng 35MB.');
+    }
+    buffer = Buffer.from(arrayBuffer);
   }
-  const buffer = Buffer.from(arrayBuffer);
 
   let pages: { pageNumber: number; text: string }[] = [];
   if (contentType.includes('application/pdf') || currentUrl.toLowerCase().endsWith('.pdf')) {
@@ -306,7 +330,7 @@ export function ingestReferenceFromTextOrJson(params: {
   }
 
   if (params.mode === 'json') {
-    const parsed = JSON.parse(raw) as Array<{
+    let parsed: Array<{
       chapter?: string;
       lesson?: string;
       pageNumber?: number;
@@ -314,6 +338,13 @@ export function ingestReferenceFromTextOrJson(params: {
       content?: string;
       keywords?: string[];
     }>;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error(
+        'Nội dung JSON không đúng cú pháp. Vui lòng kiểm tra dấu ngoặc, dấu phẩy hoặc định dạng mảng JSON hợp lệ.'
+      );
+    }
     if (!Array.isArray(parsed) || parsed.length === 0) {
       throw new Error('JSON phải là mảng các đoạn tri thức (ví dụ: [{ chapter, lesson, pageNumber, content }]).');
     }

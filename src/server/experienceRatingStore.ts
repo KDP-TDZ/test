@@ -12,6 +12,11 @@ import {
 } from '../core/experienceRatings.js';
 
 const MAX_STORED_RATINGS = 500;
+const MAX_SSE_CLIENTS = 200;
+const RATING_RATE_LIMIT_WINDOW_MS = 15 * 60_000;
+const RATING_RATE_LIMIT_MAX_GUEST = 3;
+const RATING_RATE_LIMIT_MAX_AUTH = 10;
+const MAX_RATE_LIMIT_KEYS = 2_000;
 
 export interface ExperienceRatingFeatureConfig {
   enabled: boolean;
@@ -37,6 +42,7 @@ const storePath = resolveStoreFilePath();
 const configPath = resolveConfigFilePath();
 const ratingsMap = new Map<string, ExperienceRatingRecord>();
 const sseClients = new Set<Response>();
+const ratingRateLimitWindows = new Map<string, number[]>();
 let loadedFromDisk = false;
 let configLoadedFromDisk = false;
 let featureConfig: ExperienceRatingFeatureConfig = {
@@ -44,6 +50,36 @@ let featureConfig: ExperienceRatingFeatureConfig = {
   updatedAt: new Date().toISOString(),
   updatedBy: '',
 };
+
+function checkAndRecordRatingRateLimit(clientKey: string, maxRequests: number): boolean {
+  const now = Date.now();
+  const normalizedKey = (clientKey || 'unknown').slice(0, 128);
+  const existing = (ratingRateLimitWindows.get(normalizedKey) || []).filter(
+    (ts) => now - ts < RATING_RATE_LIMIT_WINDOW_MS
+  );
+  if (existing.length >= maxRequests) {
+    ratingRateLimitWindows.set(normalizedKey, existing);
+    return false;
+  }
+  existing.push(now);
+  ratingRateLimitWindows.set(normalizedKey, existing);
+
+  if (ratingRateLimitWindows.size > MAX_RATE_LIMIT_KEYS) {
+    for (const [key, timestamps] of ratingRateLimitWindows.entries()) {
+      const fresh = timestamps.filter((ts) => now - ts < RATING_RATE_LIMIT_WINDOW_MS);
+      if (fresh.length === 0) {
+        ratingRateLimitWindows.delete(key);
+      }
+      if (ratingRateLimitWindows.size <= MAX_RATE_LIMIT_KEYS) break;
+    }
+    while (ratingRateLimitWindows.size > MAX_RATE_LIMIT_KEYS) {
+      const firstKey = ratingRateLimitWindows.keys().next().value;
+      if (!firstKey) break;
+      ratingRateLimitWindows.delete(firstKey);
+    }
+  }
+  return true;
+}
 
 function ensureConfigLoaded(): void {
   if (configLoadedFromDisk) return;
@@ -187,8 +223,18 @@ export function broadcastExperienceRatingsSnapshot(): void {
   }
 }
 
-export function attachExperienceRatingsSseClient(res: Response): () => void {
+export function attachExperienceRatingsSseClient(res: Response): (() => void) | null {
   ensureLoaded();
+  // Purge any closed sockets before checking capacity
+  for (const client of Array.from(sseClients)) {
+    if (client.writableEnded || client.destroyed) {
+      sseClients.delete(client);
+    }
+  }
+  if (sseClients.size >= MAX_SSE_CLIENTS) {
+    return null;
+  }
+
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
@@ -205,6 +251,11 @@ export function attachExperienceRatingsSseClient(res: Response): () => void {
   res.write(`event: ratings\ndata: ${initialPayload}\n\n`);
 
   const heartbeat = setInterval(() => {
+    if (res.writableEnded || res.destroyed) {
+      clearInterval(heartbeat);
+      sseClients.delete(res);
+      return;
+    }
     try {
       res.write(': ping\n\n');
     } catch {
@@ -212,6 +263,7 @@ export function attachExperienceRatingsSseClient(res: Response): () => void {
       sseClients.delete(res);
     }
   }, 25_000);
+  heartbeat.unref?.();
 
   return () => {
     clearInterval(heartbeat);
@@ -223,6 +275,7 @@ export function saveStoredExperienceRating(params: {
   input: Partial<ExperienceRatingInput>;
   ratingId: string;
   authenticatedUid?: string;
+  clientIp?: string;
 }): { ok: true; record: ExperienceRatingRecord } | { ok: false; status: number; error: string } {
   ensureLoaded();
   if (!isExperienceRatingEnabled()) {
@@ -233,12 +286,27 @@ export function saveStoredExperienceRating(params: {
     };
   }
 
+  const isAuth = Boolean(params.authenticatedUid);
+  const rateLimitKey = isAuth
+    ? `uid:${params.authenticatedUid}`
+    : `ip:${(params.clientIp || 'unknown').trim()}`;
+  const allowedByRateLimit = checkAndRecordRatingRateLimit(
+    rateLimitKey,
+    isAuth ? RATING_RATE_LIMIT_MAX_AUTH : RATING_RATE_LIMIT_MAX_GUEST
+  );
+  if (!allowedByRateLimit) {
+    return {
+      ok: false,
+      status: 429,
+      error: 'Bạn gửi đánh giá quá nhanh. Vui lòng thử lại sau ít phút.',
+    };
+  }
+
   const validation = validateExperienceRatingInput(params.input);
   if (!validation.ok) {
     return { ok: false, status: 400, error: validation.error };
   }
 
-  const isAuth = Boolean(params.authenticatedUid);
   const resolvedId = isAuth ? params.authenticatedUid! : params.ratingId;
 
   if (isAuth) {
@@ -271,9 +339,21 @@ export function saveStoredExperienceRating(params: {
 
   if (ratingsMap.size >= MAX_STORED_RATINGS && !ratingsMap.has(resolvedId)) {
     const sorted = listStoredExperienceRatings();
-    const oldest = sorted[sorted.length - 1];
-    if (oldest) {
-      ratingsMap.delete(oldest.ratingId);
+    // Protect verified user ratings from being evicted by unauthenticated guest spam
+    const guestCandidates = sorted.filter((r) => !r.isVerifiedAccount);
+    if (!isAuth && guestCandidates.length === 0) {
+      return {
+        ok: false,
+        status: 429,
+        error: 'Bộ nhớ đánh giá công khai đã đầy. Vui lòng đăng nhập tài khoản để gửi đánh giá.',
+      };
+    }
+    const evictionTarget =
+      guestCandidates.length > 0
+        ? guestCandidates[guestCandidates.length - 1]
+        : sorted[sorted.length - 1];
+    if (evictionTarget) {
+      ratingsMap.delete(evictionTarget.ratingId);
     }
   }
 

@@ -275,7 +275,7 @@ service cloud.firestore {
         && data.examId is string && data.examId.size() <= 128
         && data.grade in ['10', '11', '12']
         && data.earnedScore is number && data.earnedScore >= 0
-        && data.maxScore is number && data.maxScore >= 1
+        && data.maxScore is number && data.maxScore > 0
         && data.percentScore is number && data.percentScore >= 0 && data.percentScore <= 100
         && data.leaderboardPointsAwarded is number && data.leaderboardPointsAwarded >= 0 && data.leaderboardPointsAwarded <= 100
         && data.submittedAt is string && data.submittedAt.size() <= 64;
@@ -288,10 +288,12 @@ service cloud.firestore {
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
         && data.grade in ['10', '11', '12']
         && data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 100000
-        && data.examCount is number && data.examCount >= 0 && data.examCount <= 500
+        && data.examCount is number && data.examCount >= 0 && data.examCount <= 5000
         && data.bestExamScore is number && data.bestExamScore >= 0 && data.bestExamScore <= 100
         && data.averagePercent is number && data.averagePercent >= 0 && data.averagePercent <= 100
         && data.awardedExamScores is map
+        && data.awardedExamScores.size() == data.examCount
+        && data.totalScore <= data.examCount * 100
         && data.updatedAt is string && data.updatedAt.size() <= 64;
     }
 
@@ -572,10 +574,17 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && (
           isSuperAdmin() || (
-            incoming().totalScore >= existing().totalScore
-            && incoming().totalScore <= existing().totalScore + 100
-            && incoming().examCount >= existing().examCount
-            && incoming().examCount <= existing().examCount + 1
+            (
+              incoming().grade == existing().grade
+              && incoming().totalScore >= existing().totalScore
+              && incoming().totalScore <= existing().totalScore + 100
+              && incoming().examCount >= existing().examCount
+              && incoming().examCount <= existing().examCount + 1
+            ) || (
+              incoming().grade != existing().grade
+              && incoming().totalScore <= 100
+              && incoming().examCount <= 1
+            )
           )
         );
       allow delete: if isValidId(uid) && isSuperAdmin();

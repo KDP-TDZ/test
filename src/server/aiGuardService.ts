@@ -93,6 +93,10 @@ function serializeSystemConfigForFirestore(cfg: SystemAiConfig): Record<string, 
 }
 
 // Server-side in-memory counters & locks (never bypassed by browser refresh)
+const MAX_IDEMPOTENCY_ENTRIES = 150;
+const MAX_TRACKED_USERS = 2_000;
+const MAX_DAILY_USAGE_DAYS = 90;
+
 const minuteWindows = new Map<string, number[]>();
 const hourWindows = new Map<string, number[]>();
 const dailyAnalyses = new Map<string, { date: string; count: number }>();
@@ -103,6 +107,23 @@ const idempotencyCache = new Map<string, { expiresAt: number; payload: unknown }
 const usageDailyStore = new Map<string, ApiUsageDaily>();
 const userDailyUsageStore = new Map<string, { uid: string; email: string; date: string; requests: number; analyses: number; blocked: number; tokens: number }>();
 const auditLogStore: AuditLogEntry[] = [];
+
+function trimMapToLimit<K, V>(map: Map<K, V>, maxEntries: number): void {
+  while (map.size > maxEntries) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
+  }
+}
+
+function pruneIdempotencyCache(now = Date.now()): void {
+  for (const [key, entry] of idempotencyCache.entries()) {
+    if (now > entry.expiresAt) {
+      idempotencyCache.delete(key);
+    }
+  }
+  trimMapToLimit(idempotencyCache, MAX_IDEMPOTENCY_ENTRIES);
+}
 
 function todayDateKey(): string {
   return new Date().toISOString().slice(0, 10);
@@ -129,6 +150,7 @@ function getOrCreateDailyUsage(date = todayDateKey()): ApiUsageDaily {
     updatedAt: new Date().toISOString(),
   };
   usageDailyStore.set(date, fresh);
+  trimMapToLimit(usageDailyStore, MAX_DAILY_USAGE_DAYS);
   return fresh;
 }
 
@@ -369,8 +391,9 @@ export async function updateAuthoritativeAiConfig(
   const shouldBumpVersion = Boolean(
     patch.taskModels || patch.activeModel || patch.allowedOrigins || hasThresholdPatch
   );
-  if (patch.taskModels || patch.activeModel || hasThresholdPatch) {
+  if (patch.taskModels || patch.activeModel || hasThresholdPatch || patch.enabled === false) {
     clearAiResponseCache();
+    idempotencyCache.clear();
   }
 
   let updatedTaskModels = patch.taskModels
@@ -571,12 +594,16 @@ export async function checkAiRequestGuard(params: {
 
     lastAnalysisTime.set(uid, now);
     dailyAnalyses.set(uid, { date: today, count: dayCount + 1 });
+    trimMapToLimit(lastAnalysisTime, MAX_TRACKED_USERS);
+    trimMapToLimit(dailyAnalyses, MAX_TRACKED_USERS);
   }
 
   minWindow.push(now);
   hrWindow.push(now);
   minuteWindows.set(uid, minWindow);
   hourWindows.set(uid, hrWindow);
+  trimMapToLimit(minuteWindows, MAX_TRACKED_USERS);
+  trimMapToLimit(hourWindows, MAX_TRACKED_USERS);
 
   return { allowed: true, config };
 }
@@ -623,10 +650,14 @@ export function getIdempotentResult<T>(key: string): T | null {
 }
 
 export function setIdempotentResult(key: string, payload: unknown, ttlMs = 600_000): void {
+  const now = Date.now();
   idempotencyCache.set(key, {
-    expiresAt: Date.now() + ttlMs,
+    expiresAt: now + ttlMs,
     payload,
   });
+  if (idempotencyCache.size > MAX_IDEMPOTENCY_ENTRIES) {
+    pruneIdempotencyCache(now);
+  }
 }
 
 export function recordUsageEvent(params: {
@@ -673,6 +704,7 @@ export function recordUsageEvent(params: {
   if (params.outcome === 'blocked') uStat.blocked += 1;
   if (params.totalTokens) uStat.tokens += params.totalTokens;
   userDailyUsageStore.set(userKey, uStat);
+  trimMapToLimit(userDailyUsageStore, MAX_TRACKED_USERS);
 }
 
 export async function persistUsageSnapshot(

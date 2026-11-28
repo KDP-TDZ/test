@@ -659,7 +659,7 @@ export const AdminControlCenter: React.FC = () => {
     setAdaptiveThresholdInput(clamped);
     await handlePatchAiConfig(
       { adaptiveLongTextThresholdChars: clamped },
-      `Đã lưu ngưỡng phân loại văn bản ngắn/dài: ${clamped.toLocaleString('vi-VN')} ký tự.`
+      `Đã lưu ngưỡng phân loại văn bản ngắn/dài: ${clamped.toLocaleString('vi-VN')} từ.`
     );
   };
 
@@ -2478,10 +2478,10 @@ export const AdminControlCenter: React.FC = () => {
                         htmlFor="adaptive-threshold-input"
                         className="block text-xs font-semibold text-[#172033] dark:text-[#E6EFFC]"
                       >
-                        Ngưỡng phân loại văn bản ngắn/dài (ký tự)
+                        Ngưỡng phân loại văn bản ngắn/dài (số từ)
                       </label>
                       <p className="text-[11px] text-[#525E75] dark:text-[#94A3B8] leading-relaxed">
-                        Bài ngắn (&lt; ngưỡng): 1 API Quét · 1 API Chấm · 1 API Đối soát chéo. Bài dài (&ge; ngưỡng): 2 API Quét tinh chỉnh · 2 API Chấm song song (Mistral + Cloudflare) · 2 API Đối soát chéo. Phạm vi hợp lệ: 300–20.000 ký tự (mặc định 1.500).
+                        Bài ngắn (&lt; ngưỡng): 1 API Quét · 1 API Chấm toàn ngữ cảnh · 1 API Đối soát chéo. Bài dài (&ge; ngưỡng): 2 API Chấm song song toàn ngữ cảnh + 1 API Đối soát độc lập. Phạm vi hợp lệ: 300–20.000 từ (mặc định 1.500 từ).
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">

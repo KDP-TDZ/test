@@ -124,6 +124,17 @@ const filenameScopeServerCache = new Map<
   { suggestedGrade: GradeLevel; suggestedSubject: 'auto' | SubjectId; source: string }
 >();
 
+function setBoundedFilenameScopeCache(
+  key: string,
+  value: { suggestedGrade: GradeLevel; suggestedSubject: 'auto' | SubjectId; source: string }
+): void {
+  if (filenameScopeServerCache.size >= 200 && !filenameScopeServerCache.has(key)) {
+    const firstKey = filenameScopeServerCache.keys().next().value;
+    if (firstKey) filenameScopeServerCache.delete(firstKey);
+  }
+  filenameScopeServerCache.set(key, value);
+}
+
 declare global {
   namespace Express {
     interface Request {
@@ -393,16 +404,15 @@ function mapGeminiErrorResponse(
 export function createApiApp(): express.Express {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '15mb' }));
 
-  // Baseline HTTP security headers (iframe-safe: omits X-Frame-Options for embedded preview)
+  // Baseline HTTP security headers applied BEFORE body parsers so even 400/413 parser errors carry headers
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
     res.setHeader(
       'Content-Security-Policy-Report-Only',
-      "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com https://*.firebaseapp.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com"
+      "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://apis.google.com https://accounts.google.com; script-src 'self' 'unsafe-inline' https://apis.google.com https://*.firebaseapp.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com"
     );
     const forwardedProto = String(req.headers['x-forwarded-proto'] || '').toLowerCase();
     if (req.secure || forwardedProto === 'https' || process.env.NODE_ENV === 'production') {
@@ -410,6 +420,8 @@ export function createApiApp(): express.Express {
     }
     next();
   });
+
+  app.use(express.json({ limit: '15mb' }));
 
   const envAllowedOrigins = (process.env.ALLOWED_ORIGIN || '')
     .split(',')
@@ -472,7 +484,7 @@ export function createApiApp(): express.Express {
   app.post('/api/auth/session', async (req, res) => {
     try {
       const authUser = await verifyFirebaseRequest(req);
-      if (authUser.emailVerified) {
+      if (authUser.isSuperAdmin && authUser.emailVerified) {
         await hydrateSingleKeyForSuperAdmin(authUser.idToken);
       }
       res.json({
@@ -523,7 +535,7 @@ export function createApiApp(): express.Express {
           suggestedSubject: heuristic.subject,
           source: 'heuristic',
         };
-        filenameScopeServerCache.set(cacheKey, result);
+        setBoundedFilenameScopeCache(cacheKey, result);
         res.json(result);
         return;
       }
@@ -534,7 +546,7 @@ export function createApiApp(): express.Express {
           suggestedSubject: (heuristic.subject || 'auto') as 'auto' | SubjectId,
           source: 'generic_filename',
         };
-        filenameScopeServerCache.set(cacheKey, result);
+        setBoundedFilenameScopeCache(cacheKey, result);
         res.json(result);
         return;
       }
@@ -578,11 +590,7 @@ export function createApiApp(): express.Express {
         source: 'ai',
       };
 
-      if (filenameScopeServerCache.size >= 200) {
-        const firstKey = filenameScopeServerCache.keys().next().value;
-        if (firstKey) filenameScopeServerCache.delete(firstKey);
-      }
-      filenameScopeServerCache.set(cacheKey, finalResult);
+      setBoundedFilenameScopeCache(cacheKey, finalResult);
 
       res.json(finalResult);
     } catch {
@@ -601,18 +609,8 @@ export function createApiApp(): express.Express {
   app.post('/api/ai/extract', requireAuth, upload.array('files', 25), async (req, res) => {
     const user = req.authUser!;
     const tokens: TokenTelemetry = { promptTokens: 0, candidateTokens: 0, totalTokens: 0 };
+    let guardPassed = false;
     try {
-      const guard = await checkAiRequestGuard({
-        uid: user.uid,
-        email: user.email,
-        idToken: user.idToken,
-        requestType: 'ocr',
-      });
-      if (!guard.allowed) {
-        res.status(guard.httpStatus || 503).json({ code: guard.code, error: guard.message });
-        return;
-      }
-
       const uploadedFiles = ((req.files as Express.Multer.File[]) || []).map((f) => ({
         ...f,
         originalname: repairUtf8Mojibake(f.originalname),
@@ -622,7 +620,8 @@ export function createApiApp(): express.Express {
         return;
       }
 
-      const adminMaxFileMb = guard.config.rateLimitConfig.maximumFileSizeMb;
+      const preCfg = await loadAuthoritativeAiConfig(user.idToken);
+      const adminMaxFileMb = preCfg.rateLimitConfig.maximumFileSizeMb;
       for (const f of uploadedFiles) {
         if (!ALLOWED_UPLOAD_MIMES.has(f.mimetype)) {
           res.status(400).json({
@@ -648,6 +647,18 @@ export function createApiApp(): express.Express {
           return;
         }
       }
+
+      const guard = await checkAiRequestGuard({
+        uid: user.uid,
+        email: user.email,
+        idToken: user.idToken,
+        requestType: 'ocr',
+      });
+      if (!guard.allowed) {
+        res.status(guard.httpStatus || 503).json({ code: guard.code, error: guard.message });
+        return;
+      }
+      guardPassed = true;
 
       const bodyParams = (req.body || {}) as Record<string, string | undefined>;
       const pageOffset = Math.max(0, Number(bodyParams.pageOffset) || 0);
@@ -806,6 +817,9 @@ export function createApiApp(): express.Express {
 
       res.json({ pages, scopeSuggestion, unreadablePages, tokenUsage: tokens });
     } catch (err) {
+      if (guardPassed) {
+        rollbackAiRequestGuard(user.uid, 'ocr');
+      }
       const mapped = mapGeminiErrorResponse(err, user.isSuperAdmin);
       recordUsageEvent({
         uid: user.uid,
@@ -851,55 +865,35 @@ export function createApiApp(): express.Express {
       ocrTextHash?: string;
     };
 
-    if (idempotencyKey) {
-      const cached = getIdempotentResult(`${user.uid}:analyze:${idempotencyKey}`);
-      if (cached) {
-        res.json(cached);
-        return;
-      }
-    }
-
     if (!Array.isArray(pages) || pages.length === 0) {
       res.status(400).json({ error: 'Thiếu dữ liệu trang tài liệu đã xác nhận OCR.' });
       return;
     }
 
     const canonicalPages = normalizePagesForCanonicalGrading(pages);
-    const canonicalDocSignature = crypto
-      .createHash('sha256')
-      .update(
-        JSON.stringify({
-          rev: 'v4.5_canonical_whole_context_1500w',
-          pages: canonicalPages.map((p) => ({
-            pageNumber: p.pageNumber,
-            rawText: p.rawText,
-            blocks: p.blocks.map((b) => ({
-              blockId: b.blockId,
-              text: b.extractedText,
-              lowConf: b.confidence < 0.65 ? b.confidence : 0.96,
-            })),
-          })),
-          grade: grade || '10',
-          subject: subject || 'khac',
-          textbookReferenceId: (textbookReferenceId || '').trim(),
-          selectedChapters: Array.from(
-            new Set((selectedChapters || []).map((c) => (c || '').trim().normalize('NFC')).filter(Boolean))
-          ).sort(),
-          scope: (scope || '').trim().normalize('NFC'),
-          chunkIds: (referenceChunks || []).map((c) => c.chunkId).sort(),
-        }),
-        'utf8'
-      )
-      .digest('hex')
-      .slice(0, 32);
-    const canonicalAnalyzeCacheKey = `global:analyze:${canonicalDocSignature}`;
-
     let jobStarted = false;
     let guardPassed = false;
     const tokens: TokenTelemetry = { promptTokens: 0, candidateTokens: 0, totalTokens: 0 };
 
     try {
       const preCfg = await loadAuthoritativeAiConfig(user.idToken);
+      if (!preCfg.enabled) {
+        recordUsageEvent({
+          uid: user.uid,
+          email: user.email,
+          requestType: 'analysis',
+          outcome: 'blocked',
+          quotaBlocked: false,
+        });
+        res.status(503).json({
+          code: 'AI_SERVICE_DISABLED',
+          error:
+            preCfg.maintenanceMessage ||
+            'StudyCheck AI đang tạm ngừng xử lý AI. Những tài liệu và kết quả đã lưu vẫn có thể được truy cập bình thường.',
+        });
+        return;
+      }
+
       if (pages.length > preCfg.rateLimitConfig.maximumPagesPerAnalysis) {
         res.status(400).json({
           error: `Số trang (${pages.length}) vượt quá giới hạn tối đa (${preCfg.rateLimitConfig.maximumPagesPerAnalysis}).`,
@@ -907,18 +901,52 @@ export function createApiApp(): express.Express {
         return;
       }
 
+      const canonicalDocSignature = crypto
+        .createHash('sha256')
+        .update(
+          JSON.stringify({
+            rev: 'v4.5_canonical_whole_context_1500w',
+            configVersion: preCfg.configVersion || 1,
+            activeModel: preCfg.activeModel || '',
+            adaptiveThreshold: preCfg.adaptiveLongTextThresholdChars || 1500,
+            enableWebGrounding: enableWebGrounding === true,
+            strictModelLock: strictModelLock === true,
+            pages: canonicalPages.map((p) => ({
+              pageNumber: p.pageNumber,
+              rawText: p.rawText,
+              blocks: p.blocks.map((b) => ({
+                blockId: b.blockId,
+                text: b.extractedText,
+                lowConf: b.confidence < 0.65 ? b.confidence : 0.96,
+              })),
+            })),
+            grade: grade || '10',
+            subject: subject || 'khac',
+            textbookReferenceId: (textbookReferenceId || '').trim(),
+            selectedChapters: Array.from(
+              new Set(
+                (selectedChapters || []).map((c) => (c || '').trim().normalize('NFC')).filter(Boolean)
+              )
+            ).sort(),
+            scope: (scope || '').trim().normalize('NFC'),
+            chunkIds: (referenceChunks || []).map((c) => c.chunkId).sort(),
+          }),
+          'utf8'
+        )
+        .digest('hex')
+        .slice(0, 32);
+      const canonicalAnalyzeCacheKey = `global:analyze:${canonicalDocSignature}`;
+      const scopedUserIdempotencyKey = idempotencyKey
+        ? `${user.uid}:analyze:${idempotencyKey}:${canonicalDocSignature.slice(0, 12)}`
+        : '';
+
       const hasOneTimeOverride = Boolean(
         preCfg.taskModels?.knowledge_analysis?.oneTimeOverrideModel
       );
-      if (!hasOneTimeOverride) {
-        const canonicalCached = getIdempotentResult(canonicalAnalyzeCacheKey) as
-          | Record<string, unknown>
-          | undefined;
-        if (canonicalCached) {
-          if (idempotencyKey) {
-            setIdempotentResult(`${user.uid}:analyze:${idempotencyKey}`, canonicalCached);
-          }
-          res.json(canonicalCached);
+      if (!hasOneTimeOverride && scopedUserIdempotencyKey) {
+        const userCached = getIdempotentResult(scopedUserIdempotencyKey);
+        if (userCached) {
+          res.json(userCached);
           return;
         }
       }
@@ -934,6 +962,21 @@ export function createApiApp(): express.Express {
         return;
       }
       guardPassed = true;
+
+      if (!hasOneTimeOverride) {
+        const canonicalCached = getIdempotentResult(canonicalAnalyzeCacheKey) as
+          | Record<string, unknown>
+          | undefined;
+        if (canonicalCached) {
+          rollbackAiRequestGuard(user.uid, 'analysis');
+          guardPassed = false;
+          if (scopedUserIdempotencyKey) {
+            setIdempotentResult(scopedUserIdempotencyKey, canonicalCached);
+          }
+          res.json(canonicalCached);
+          return;
+        }
+      }
 
       incrementConcurrentJob(user.uid);
       jobStarted = true;
@@ -958,10 +1001,16 @@ export function createApiApp(): express.Express {
       });
 
       const payload = { ...result, tokenUsage: tokens };
-      if (idempotencyKey) {
-        setIdempotentResult(`${user.uid}:analyze:${idempotencyKey}`, payload);
+      const adaptiveAudit = result.gradingAudit?.adaptiveApiPlan;
+      const wasDegradedDualGrading = Boolean(
+        adaptiveAudit &&
+          adaptiveAudit.gradeApiCount === 2 &&
+          (adaptiveAudit.gradeModels?.length ?? 0) < 2
+      );
+      if (scopedUserIdempotencyKey && !wasDegradedDualGrading) {
+        setIdempotentResult(scopedUserIdempotencyKey, payload);
       }
-      if (!result.gradingAudit?.usedOverride) {
+      if (!result.gradingAudit?.usedOverride && !wasDegradedDualGrading) {
         setIdempotentResult(canonicalAnalyzeCacheKey, payload);
       }
 
@@ -1032,6 +1081,15 @@ export function createApiApp(): express.Express {
       advancedCount?: number;
     };
 
+    const quizSysConfig = getAuthoritativeAiConfigSnapshot();
+    if (!quizSysConfig.enabled) {
+      res.status(503).json({
+        code: 'AI_SERVICE_DISABLED',
+        error: quizSysConfig.maintenanceMessage || 'Dịch vụ AI tạm ngừng để bảo trì.',
+      });
+      return;
+    }
+
     if (idempotencyKey) {
       const cached = getIdempotentResult(`${user.uid}:quiz:${idempotencyKey}`);
       if (cached) {
@@ -1043,6 +1101,7 @@ export function createApiApp(): express.Express {
     const safeCount = Math.min(20, Math.max(5, Number(count) || 5));
     const safeAdvancedCount = advancedEnabled ? Math.min(6, Math.max(1, Number(advancedCount) || 2)) : 0;
     const tokens: TokenTelemetry = { promptTokens: 0, candidateTokens: 0, totalTokens: 0 };
+    let guardPassed = false;
 
     try {
       const guard = await checkAiRequestGuard({
@@ -1055,6 +1114,7 @@ export function createApiApp(): express.Express {
         res.status(guard.httpStatus || 503).json({ code: guard.code, error: guard.message });
         return;
       }
+      guardPassed = true;
 
       const generated = await QuizGenerationService.generateQuiz({
         subject,
@@ -1092,6 +1152,9 @@ export function createApiApp(): express.Express {
 
       res.json(payload);
     } catch (err) {
+      if (guardPassed) {
+        rollbackAiRequestGuard(user.uid, 'quiz');
+      }
       const mapped = mapGeminiErrorResponse(err, user.isSuperAdmin);
       recordUsageEvent({
         uid: user.uid,
@@ -1117,6 +1180,7 @@ export function createApiApp(): express.Express {
       count?: number;
     };
     const tokens: TokenTelemetry = { promptTokens: 0, candidateTokens: 0, totalTokens: 0 };
+    let guardPassed = false;
 
     try {
       const guard = await checkAiRequestGuard({
@@ -1129,6 +1193,7 @@ export function createApiApp(): express.Express {
         res.status(guard.httpStatus || 503).json({ code: guard.code, error: guard.message });
         return;
       }
+      guardPassed = true;
 
       const cards = await FlashcardGenerationService.generateFromAnalysis({
         ownerUid: user.uid,
@@ -1154,6 +1219,9 @@ export function createApiApp(): express.Express {
       void persistUsageSnapshot(user.idToken, user.isSuperAdmin, user.uid);
       res.json({ cards, tokenUsage: tokens });
     } catch (err) {
+      if (guardPassed) {
+        rollbackAiRequestGuard(user.uid, 'quiz');
+      }
       const mapped = mapGeminiErrorResponse(err, user.isSuperAdmin);
       recordUsageEvent({
         uid: user.uid,
@@ -2264,7 +2332,7 @@ export function createApiApp(): express.Express {
       void persistUsageSnapshot(user.idToken, user.isSuperAdmin, user.uid);
       res.json(result);
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json({ code: mapped.code, error: mapped.error });
     }
   });
@@ -2324,7 +2392,7 @@ export function createApiApp(): express.Express {
       void persistUsageSnapshot(user.idToken, user.isSuperAdmin, user.uid);
       res.json({ chunks });
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json({ code: mapped.code, error: mapped.error });
     }
   });
@@ -2395,7 +2463,7 @@ export function createApiApp(): express.Express {
         void persistUsageSnapshot(user.idToken, user.isSuperAdmin, user.uid);
         res.json({ pages });
       } catch (err) {
-        const mapped = mapGeminiErrorResponse(err);
+        const mapped = mapGeminiErrorResponse(err, true);
         res.status(mapped.status).json({ code: mapped.code, error: mapped.error });
       }
     }
@@ -2452,7 +2520,7 @@ export function createApiApp(): express.Express {
       });
       res.json({ blueprint, tokenUsage: tokens });
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json(mapped);
     }
   });
@@ -2503,7 +2571,7 @@ export function createApiApp(): express.Express {
       };
       res.json({ exam, ...generated, tokenUsage: tokens });
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json(mapped);
     }
   });
@@ -2568,7 +2636,7 @@ export function createApiApp(): express.Express {
       });
       res.json({ ...result, tokenUsage: tokens });
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json(mapped);
     }
   });
@@ -2601,7 +2669,7 @@ export function createApiApp(): express.Express {
       });
       res.json({ question: updatedQuestion, tokenUsage: tokens });
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json(mapped);
     }
   });
@@ -2625,6 +2693,13 @@ export function createApiApp(): express.Express {
 
   app.get('/api/experience-ratings/stream', (req, res) => {
     const cleanup = attachExperienceRatingsSseClient(res);
+    if (!cleanup) {
+      res.status(503).json({
+        code: 'SSE_CAPACITY_REACHED',
+        error: 'Luồng cập nhật trực tiếp đang đầy. Vui lòng thử lại sau ít giây.',
+      });
+      return;
+    }
     req.on('close', cleanup);
   });
 
@@ -2650,10 +2725,14 @@ export function createApiApp(): express.Express {
       }
     }
 
+    const forwardedFor = String(req.headers['x-forwarded-for'] || '').split(',')[0]?.trim();
+    const clientIp = forwardedFor || req.socket.remoteAddress || 'unknown';
+
     const result = saveStoredExperienceRating({
       input: body,
       ratingId: typeof body.ratingId === 'string' ? body.ratingId.trim() : '',
       authenticatedUid,
+      clientIp,
     });
 
     if (!result.ok) {
@@ -2662,6 +2741,14 @@ export function createApiApp(): express.Express {
     }
 
     res.status(201).json({ rating: result.record });
+  });
+
+  // Return clean 404 JSON for unknown /api/* paths instead of falling through to SPA HTML
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({
+      code: 'API_NOT_FOUND',
+      error: 'Đường dẫn API không tồn tại.',
+    });
   });
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
@@ -2699,6 +2786,19 @@ export function createApiApp(): express.Express {
         code: 'PAYLOAD_TOO_LARGE',
         error:
           'Gói dữ liệu gửi lên vượt quá giới hạn máy chủ (413). Hãy nén tệp nhỏ hơn hoặc chia ít trang hơn.',
+      });
+      return;
+    }
+
+    if (
+      bodyErr &&
+      (bodyErr.type === 'entity.parse.failed' ||
+        ((err instanceof SyntaxError || bodyErr.status === 400 || bodyErr.statusCode === 400) &&
+          'body' in (err as object)))
+    ) {
+      res.status(400).json({
+        code: 'INVALID_JSON',
+        error: 'Dữ liệu JSON gửi lên không đúng cú pháp.',
       });
       return;
     }

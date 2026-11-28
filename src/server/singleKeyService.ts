@@ -626,22 +626,28 @@ export async function setMistralApiKey(params: {
     lastTestStatus: 'Untested',
   };
 
-  writeEncryptedSecretFiles(MISTRAL_ENCRYPTED_KEY_FILE, TMP_MISTRAL_ENCRYPTED_KEY_FILE, storedDoc);
-
-  try {
-    await firestoreRestSet(
-      FIRESTORE_MISTRAL_DOC,
-      storedDoc as unknown as Record<string, unknown>,
-      idToken
+  if (!isPersistentEncryptionSecretConfigured()) {
+    console.warn(
+      'Mistral key kept in memory only: KEY_ENCRYPTION_SECRET is not set, so skipping encrypted disk/Firestore persistence to avoid unreadable ciphertext across restarts.'
     );
-  } catch (err) {
-    console.warn('Could not persist encrypted Mistral key to Firestore:', err);
-    if (process.env.VERCEL === '1') {
-      return {
-        ok: false,
-        error:
-          'Không thể lưu khóa Mistral mã hóa lên Cloud Firestore (adminSecrets/mistral). Vui lòng kiểm tra quyền Super Admin hoặc kết nối Firestore.',
-      };
+  } else {
+    writeEncryptedSecretFiles(MISTRAL_ENCRYPTED_KEY_FILE, TMP_MISTRAL_ENCRYPTED_KEY_FILE, storedDoc);
+
+    try {
+      await firestoreRestSet(
+        FIRESTORE_MISTRAL_DOC,
+        storedDoc as unknown as Record<string, unknown>,
+        idToken
+      );
+    } catch (err) {
+      console.warn('Could not persist encrypted Mistral key to Firestore:', err);
+      if (process.env.VERCEL === '1') {
+        return {
+          ok: false,
+          error:
+            'Không thể lưu khóa Mistral mã hóa lên Cloud Firestore (adminSecrets/mistral). Vui lòng kiểm tra quyền Super Admin hoặc kết nối Firestore.',
+        };
+      }
     }
   }
 
@@ -737,22 +743,28 @@ export async function setGroqApiKey(params: {
     lastTestStatus: 'Untested',
   };
 
-  writeEncryptedSecretFiles(GROQ_ENCRYPTED_KEY_FILE, TMP_GROQ_ENCRYPTED_KEY_FILE, storedDoc);
-
-  try {
-    await firestoreRestSet(
-      FIRESTORE_GROQ_DOC,
-      storedDoc as unknown as Record<string, unknown>,
-      idToken
+  if (!isPersistentEncryptionSecretConfigured()) {
+    console.warn(
+      'Groq key kept in memory only: KEY_ENCRYPTION_SECRET is not set, so skipping encrypted disk/Firestore persistence to avoid unreadable ciphertext across restarts.'
     );
-  } catch (err) {
-    console.warn('Could not persist encrypted Groq key to Firestore:', err);
-    if (process.env.VERCEL === '1') {
-      return {
-        ok: false,
-        error:
-          'Không thể lưu khóa Groq mã hóa lên Cloud Firestore (adminSecrets/groq). Vui lòng kiểm tra quyền Super Admin hoặc kết nối Firestore.',
-      };
+  } else {
+    writeEncryptedSecretFiles(GROQ_ENCRYPTED_KEY_FILE, TMP_GROQ_ENCRYPTED_KEY_FILE, storedDoc);
+
+    try {
+      await firestoreRestSet(
+        FIRESTORE_GROQ_DOC,
+        storedDoc as unknown as Record<string, unknown>,
+        idToken
+      );
+    } catch (err) {
+      console.warn('Could not persist encrypted Groq key to Firestore:', err);
+      if (process.env.VERCEL === '1') {
+        return {
+          ok: false,
+          error:
+            'Không thể lưu khóa Groq mã hóa lên Cloud Firestore (adminSecrets/groq). Vui lòng kiểm tra quyền Super Admin hoặc kết nối Firestore.',
+        };
+      }
     }
   }
 
@@ -862,22 +874,28 @@ export async function setCloudflareCredentials(params: {
     lastTestStatus: 'Untested',
   };
 
-  writeEncryptedSecretFiles(CF_ENCRYPTED_KEY_FILE, TMP_CF_ENCRYPTED_KEY_FILE, storedDoc);
-
-  try {
-    await firestoreRestSet(
-      FIRESTORE_CF_DOC,
-      storedDoc as unknown as Record<string, unknown>,
-      idToken
+  if (!isPersistentEncryptionSecretConfigured()) {
+    console.warn(
+      'Cloudflare credentials kept in memory only: KEY_ENCRYPTION_SECRET is not set, so skipping encrypted disk/Firestore persistence to avoid unreadable ciphertext across restarts.'
     );
-  } catch (err) {
-    console.warn('Could not persist encrypted Cloudflare credentials to Firestore:', err);
-    if (process.env.VERCEL === '1') {
-      return {
-        ok: false,
-        error:
-          'Không thể lưu thông tin Cloudflare mã hóa lên Cloud Firestore (adminSecrets/cloudflare). Vui lòng kiểm tra quyền Super Admin hoặc kết nối Firestore.',
-      };
+  } else {
+    writeEncryptedSecretFiles(CF_ENCRYPTED_KEY_FILE, TMP_CF_ENCRYPTED_KEY_FILE, storedDoc);
+
+    try {
+      await firestoreRestSet(
+        FIRESTORE_CF_DOC,
+        storedDoc as unknown as Record<string, unknown>,
+        idToken
+      );
+    } catch (err) {
+      console.warn('Could not persist encrypted Cloudflare credentials to Firestore:', err);
+      if (process.env.VERCEL === '1') {
+        return {
+          ok: false,
+          error:
+            'Không thể lưu thông tin Cloudflare mã hóa lên Cloud Firestore (adminSecrets/cloudflare). Vui lòng kiểm tra quyền Super Admin hoặc kết nối Firestore.',
+        };
+      }
     }
   }
 

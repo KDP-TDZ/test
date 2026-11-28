@@ -193,7 +193,7 @@ export const SplitDocumentViewer: React.FC<SplitDocumentViewerProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [expanded]);
 
-  const pages = analysis.extractedPages || [];
+  const pages = useMemo(() => analysis.extractedPages ?? [], [analysis.extractedPages]);
   const currentPage = pages[pageIndex] || pages[0];
   const currentPageNumber = currentPage?.pageNumber || 1;
   const ocrConfirmed = Boolean(analysis.accuracyBreakdown?.gradingAudit?.ocrConfirmed);
@@ -247,10 +247,11 @@ export const SplitDocumentViewer: React.FC<SplitDocumentViewerProps> = ({
   );
 
   useEffect(() => {
+    setPageIndex(0);
     setSelectedClaimId(issueClaims[0]?.claimId || orderedClaims[0]?.claimId || null);
     setExpandedClaimIds(new Set());
     setExpandedCoverageIds(new Set());
-  }, [analysis.analysisId, issueClaims, orderedClaims]);
+  }, [analysis.analysisId]);
 
   const noteCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const leftMarkRefs = useRef<Record<string, HTMLButtonElement | null>>({});

@@ -80,106 +80,167 @@ function mergeUniqueRatings(
   );
 }
 
-function subscribeServerExperienceStream(callbacks: ExperienceSubscriptionCallbacks): () => void {
-  let closed = false;
-  let eventSource: EventSource | null = null;
-  let pollTimer: number | null = null;
+interface SharedSseListener {
+  onRatings?: (ratings: ExperienceRatingRecord[]) => void;
+  onConfig?: (enabled: boolean) => void;
+  onError?: (message: string) => void;
+}
 
-  const fetchSnapshot = async () => {
-    try {
-      const res = await fetch(resolveApiUrl('/api/experience-ratings'), {
-        cache: 'no-store',
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as {
-        ratings?: ExperienceRatingRecord[];
-        enabled?: boolean;
-      };
-      if (!closed) {
-        if (typeof data.enabled === 'boolean') {
-          callbacks.onConfigChange?.(data.enabled);
-        }
-        callbacks.onData(Array.isArray(data.ratings) ? data.ratings : [], 'live_stream');
-      }
-    } catch {
-      if (!closed) {
-        callbacks.onError('Không thể tải thống kê trải nghiệm trực tiếp. Vui lòng thử lại.');
+const sharedSseListeners = new Set<SharedSseListener>();
+let sharedEventSource: EventSource | null = null;
+let sharedPollTimer: number | null = null;
+let latestServerRatings: ExperienceRatingRecord[] | null = null;
+let latestServerEnabled: boolean | null = null;
+
+async function fetchServerExperienceSnapshot(notifyError = false): Promise<void> {
+  try {
+    const res = await fetch(resolveApiUrl('/api/experience-ratings'), {
+      cache: 'no-store',
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as {
+      ratings?: ExperienceRatingRecord[];
+      enabled?: boolean;
+    };
+    if (typeof data.enabled === 'boolean') {
+      latestServerEnabled = data.enabled;
+      for (const listener of sharedSseListeners) {
+        listener.onConfig?.(data.enabled);
       }
     }
-  };
+    if (Array.isArray(data.ratings)) {
+      latestServerRatings = data.ratings;
+      for (const listener of sharedSseListeners) {
+        listener.onRatings?.(data.ratings);
+      }
+    }
+  } catch {
+    if (notifyError) {
+      for (const listener of sharedSseListeners) {
+        listener.onError?.('Không thể tải thống kê trải nghiệm trực tiếp. Vui lòng thử lại.');
+      }
+    }
+  }
+}
 
-  void fetchSnapshot();
+function attachSharedExperienceSse(listener: SharedSseListener): () => void {
+  sharedSseListeners.add(listener);
 
-  if (typeof window !== 'undefined' && typeof window.EventSource === 'function') {
-    try {
-      const streamUrl = resolveApiUrl('/api/experience-ratings/stream');
-      eventSource = new EventSource(typeof streamUrl === 'string' ? streamUrl : String(streamUrl));
-      eventSource.addEventListener('config', (event: MessageEvent) => {
-        if (closed) return;
-        try {
-          const parsed = JSON.parse(String(event.data || '{}')) as { enabled?: boolean };
-          if (typeof parsed.enabled === 'boolean') {
-            callbacks.onConfigChange?.(parsed.enabled);
+  if (typeof latestServerEnabled === 'boolean') {
+    listener.onConfig?.(latestServerEnabled);
+  }
+  if (latestServerRatings !== null) {
+    listener.onRatings?.(latestServerRatings);
+  }
+
+  if (sharedSseListeners.size === 1) {
+    void fetchServerExperienceSnapshot(false);
+
+    if (typeof window !== 'undefined' && typeof window.EventSource === 'function') {
+      try {
+        const streamUrl = resolveApiUrl('/api/experience-ratings/stream');
+        sharedEventSource = new EventSource(
+          typeof streamUrl === 'string' ? streamUrl : String(streamUrl)
+        );
+        sharedEventSource.addEventListener('config', (event: MessageEvent) => {
+          try {
+            const parsed = JSON.parse(String(event.data || '{}')) as { enabled?: boolean };
+            if (typeof parsed.enabled === 'boolean') {
+              latestServerEnabled = parsed.enabled;
+              for (const l of sharedSseListeners) {
+                l.onConfig?.(parsed.enabled);
+              }
+            }
+          } catch {
+            // Ignore malformed SSE config frame
           }
-        } catch {
-          // Ignore malformed SSE config frame
-        }
-      });
-      eventSource.addEventListener('ratings', (event: MessageEvent) => {
-        if (closed) return;
-        try {
-          const parsed = JSON.parse(String(event.data || '{}')) as {
-            ratings?: ExperienceRatingRecord[];
-            enabled?: boolean;
-          };
-          if (typeof parsed.enabled === 'boolean') {
-            callbacks.onConfigChange?.(parsed.enabled);
+        });
+        sharedEventSource.addEventListener('ratings', (event: MessageEvent) => {
+          try {
+            const parsed = JSON.parse(String(event.data || '{}')) as {
+              ratings?: ExperienceRatingRecord[];
+              enabled?: boolean;
+            };
+            if (typeof parsed.enabled === 'boolean') {
+              latestServerEnabled = parsed.enabled;
+              for (const l of sharedSseListeners) {
+                l.onConfig?.(parsed.enabled);
+              }
+            }
+            if (Array.isArray(parsed.ratings)) {
+              latestServerRatings = parsed.ratings;
+              for (const l of sharedSseListeners) {
+                l.onRatings?.(parsed.ratings);
+              }
+            }
+          } catch {
+            // Ignore malformed SSE frame
           }
-          if (Array.isArray(parsed.ratings)) {
-            callbacks.onData(parsed.ratings, 'live_stream');
+        });
+        sharedEventSource.onerror = () => {
+          if (sharedSseListeners.size > 0 && sharedPollTimer === null) {
+            sharedPollTimer = window.setInterval(() => {
+              void fetchServerExperienceSnapshot(false);
+            }, 20_000);
           }
-        } catch {
-          // Ignore malformed SSE frame
-        }
-      });
-      eventSource.onerror = () => {
-        // EventSource auto-reconnects; keep periodic poll backup if disconnected
-        if (!closed && pollTimer === null) {
-          pollTimer = window.setInterval(() => {
-            void fetchSnapshot();
-          }, 15_000);
-        }
-      };
-    } catch {
-      pollTimer = window.setInterval(() => {
-        void fetchSnapshot();
-      }, 15_000);
+        };
+      } catch {
+        sharedPollTimer = window.setInterval(() => {
+          void fetchServerExperienceSnapshot(false);
+        }, 20_000);
+      }
     }
   }
 
   return () => {
-    closed = true;
-    eventSource?.close();
-    if (pollTimer !== null) {
-      window.clearInterval(pollTimer);
+    sharedSseListeners.delete(listener);
+    if (sharedSseListeners.size === 0) {
+      sharedEventSource?.close();
+      sharedEventSource = null;
+      if (sharedPollTimer !== null) {
+        window.clearInterval(sharedPollTimer);
+        sharedPollTimer = null;
+      }
     }
   };
 }
 
 /**
  * Subscribes in real time to public experience ratings.
- * Connects to Firestore `experienceRatings` (`onSnapshot`) first; if Firestore
- * security rules for this collection have not been deployed yet on the project,
- * seamlessly falls back to the real-time SSE stream (`/api/experience-ratings/stream`).
+ * Connects immediately to the shared SSE stream for instant paint while also syncing
+ * Firestore `experienceRatings` (`onSnapshot`) when permissions allow.
  */
 export function subscribeExperienceRatings(
   callbacks: ExperienceSubscriptionCallbacks
 ): () => void {
   void testConnection();
 
-  let fallbackCleanup: (() => void) | null = null;
   let firestoreUnsub: (() => void) | null = null;
+  let firestoreActive = false;
+  let firestoreItems: ExperienceRatingRecord[] = [];
+  let serverItems: ExperienceRatingRecord[] = [];
   let disposed = false;
+
+  const emitCombined = (preferredSource: ExperienceDataSource) => {
+    if (disposed) return;
+    callbacks.onData(mergeUniqueRatings(firestoreItems, serverItems), preferredSource);
+  };
+
+  // Start shared SSE stream immediately so landing stats never stall waiting for Firestore rules/network
+  const detachSharedSse = attachSharedExperienceSse({
+    onRatings: (ratings) => {
+      serverItems = ratings;
+      emitCombined(firestoreActive ? 'firestore' : 'live_stream');
+    },
+    onConfig: (enabled) => {
+      callbacks.onConfigChange?.(enabled);
+    },
+    onError: (msg) => {
+      if (!firestoreActive) {
+        callbacks.onError(msg);
+      }
+    },
+  });
 
   const q = query(
     collection(db, EXPERIENCE_RATINGS_COLLECTION),
@@ -191,17 +252,19 @@ export function subscribeExperienceRatings(
     q,
     (snapshot) => {
       if (disposed) return;
-      const items = snapshot.docs.map((d) => d.data() as ExperienceRatingRecord);
-      callbacks.onData(mergeUniqueRatings(items, []), 'firestore');
+      firestoreActive = true;
+      firestoreItems = snapshot.docs.map((d) => d.data() as ExperienceRatingRecord);
+      emitCombined('firestore');
     },
     (error) => {
       if (disposed) return;
-      logStructuredFirestoreIssue(error, OperationType.LIST, EXPERIENCE_RATINGS_COLLECTION);
       if (isPermissionDeniedError(error)) {
         firestoreUnsub?.();
         firestoreUnsub = null;
-        fallbackCleanup = subscribeServerExperienceStream(callbacks);
-      } else {
+        return;
+      }
+      logStructuredFirestoreIssue(error, OperationType.LIST, EXPERIENCE_RATINGS_COLLECTION);
+      if (serverItems.length === 0) {
         callbacks.onError('Không thể kết nối luồng thống kê thời gian thực lúc này.');
       }
     }
@@ -210,74 +273,22 @@ export function subscribeExperienceRatings(
   return () => {
     disposed = true;
     firestoreUnsub?.();
-    fallbackCleanup?.();
+    detachSharedSse();
   };
 }
 
 /**
  * Subscribes in real time to the Admin ON/OFF toggle for the Experience Rating feature.
- * Works for both unauthenticated landing visitors and signed-in users via SSE + initial fetch.
+ * Shares the single SSE stream with subscribeExperienceRatings so only 1 EventSource opens per tab.
  */
 export function subscribeExperienceRatingConfig(
   onChange: (enabled: boolean) => void
 ): () => void {
-  let closed = false;
-  let eventSource: EventSource | null = null;
-  let pollTimer: number | null = null;
-
-  const fetchConfig = async () => {
-    try {
-      const res = await fetch(resolveApiUrl('/api/experience-ratings/config'), {
-        cache: 'no-store',
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { enabled?: boolean };
-      if (!closed && typeof data.enabled === 'boolean') {
-        onChange(data.enabled);
-      }
-    } catch {
-      // Keep last known state on transient network errors
-    }
-  };
-
-  void fetchConfig();
-
-  if (typeof window !== 'undefined' && typeof window.EventSource === 'function') {
-    try {
-      const streamUrl = resolveApiUrl('/api/experience-ratings/stream');
-      eventSource = new EventSource(typeof streamUrl === 'string' ? streamUrl : String(streamUrl));
-      eventSource.addEventListener('config', (event: MessageEvent) => {
-        if (closed) return;
-        try {
-          const parsed = JSON.parse(String(event.data || '{}')) as { enabled?: boolean };
-          if (typeof parsed.enabled === 'boolean') {
-            onChange(parsed.enabled);
-          }
-        } catch {
-          // Ignore malformed frame
-        }
-      });
-      eventSource.onerror = () => {
-        if (!closed && pollTimer === null) {
-          pollTimer = window.setInterval(() => {
-            void fetchConfig();
-          }, 20_000);
-        }
-      };
-    } catch {
-      pollTimer = window.setInterval(() => {
-        void fetchConfig();
-      }, 20_000);
-    }
-  }
-
-  return () => {
-    closed = true;
-    eventSource?.close();
-    if (pollTimer !== null) {
-      window.clearInterval(pollTimer);
-    }
-  };
+  return attachSharedExperienceSse({
+    onConfig: (enabled) => {
+      onChange(enabled);
+    },
+  });
 }
 
 export async function getUserExperienceRating(

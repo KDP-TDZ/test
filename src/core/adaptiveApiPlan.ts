@@ -723,11 +723,17 @@ export function detectProviderIdFromModel(modelId: string): AiProviderId {
  */
 export function selectCrossProviderVerifierModel(params: {
   gradedByProvider: AiProviderId;
+  gradedByProviders?: AiProviderId[];
   slot: AdaptiveSlotNumber;
   configuredProviders: ConfiguredProvidersMap;
   slot1VerifyModel?: string;
 }): { primaryModel: string; fallbackModel: string; primaryProvider: AiProviderId } {
-  const { gradedByProvider, slot, configuredProviders, slot1VerifyModel } = params;
+  const { gradedByProvider, gradedByProviders, slot, configuredProviders, slot1VerifyModel } = params;
+
+  const excludedSet = new Set<AiProviderId>([
+    gradedByProvider,
+    ...(Array.isArray(gradedByProviders) ? gradedByProviders : []),
+  ]);
 
   const configuredList = (['mistral', 'groq', 'cloudflare'] as AiProviderId[]).filter(
     (p) => configuredProviders[p]
@@ -754,10 +760,15 @@ export function selectCrossProviderVerifierModel(params: {
       ? ['groq', 'cloudflare', 'mistral']
       : ['groq', 'mistral', 'cloudflare'];
 
-  // Step 1: Strictly exclude the grading provider if at least one OTHER configured provider exists
-  const crossConfigured = preferredOrder.filter(
-    (p) => p !== gradedByProvider && configuredProviders[p]
+  // Step 1: Strictly exclude ALL grading providers (Slot 1 + Slot 2) if an independent configured provider exists
+  const strictlyIndependent = preferredOrder.filter(
+    (p) => !excludedSet.has(p) && configuredProviders[p]
   );
+  // Step 2: If all configured providers participated in dual grading, at least avoid Slot 1's primary grader
+  const crossConfigured =
+    strictlyIndependent.length > 0
+      ? strictlyIndependent
+      : preferredOrder.filter((p) => p !== gradedByProvider && configuredProviders[p]);
 
   if (crossConfigured.length >= 2) {
     return {
@@ -769,8 +780,9 @@ export function selectCrossProviderVerifierModel(params: {
 
   if (crossConfigured.length === 1) {
     const primary = crossConfigured[0];
-    // Fallback can only be another configured provider (or grading provider as last-resort outage safety)
+    // Fallback prefers another configured provider (preferring one outside excludedSet if available)
     const fallbackProvider =
+      preferredOrder.find((p) => p !== primary && !excludedSet.has(p) && configuredProviders[p]) ||
       configuredList.find((p) => p !== primary) ||
       preferredOrder.find((p) => p !== primary) ||
       primary;
@@ -782,7 +794,7 @@ export function selectCrossProviderVerifierModel(params: {
   }
 
   // Only 1 provider (the grading provider itself) or 0 providers configured
-  const sole = configuredList[0] || preferredOrder.find((p) => p !== gradedByProvider) || 'groq';
+  const sole = configuredList[0] || preferredOrder.find((p) => !excludedSet.has(p)) || 'groq';
   const fallbackP = preferredOrder.find((p) => p !== sole) || 'cloudflare';
   return {
     primaryModel: modelForProvider(sole),

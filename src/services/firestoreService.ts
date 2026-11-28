@@ -355,10 +355,21 @@ export async function deleteReferenceBookAndChunks(referenceId: string): Promise
   const path = `referenceBooks/${referenceId}`;
   try {
     const chunks = await listReferenceChunksForBook(referenceId);
-    for (const c of chunks) {
-      await deleteDoc(doc(db, 'referenceChunks', c.chunkId));
+    const BATCH_LIMIT = 400;
+    for (let i = 0; i < chunks.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      const slice = chunks.slice(i, i + BATCH_LIMIT);
+      for (const c of slice) {
+        batch.delete(doc(db, 'referenceChunks', c.chunkId));
+      }
+      if (i + BATCH_LIMIT >= chunks.length) {
+        batch.delete(doc(db, 'referenceBooks', referenceId));
+      }
+      await batch.commit();
     }
-    await deleteDoc(doc(db, 'referenceBooks', referenceId));
+    if (chunks.length === 0) {
+      await deleteDoc(doc(db, 'referenceBooks', referenceId));
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

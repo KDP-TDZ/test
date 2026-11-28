@@ -11,6 +11,7 @@ import {
 import type { ExtractedPage } from '../core/types';
 import { PdfPageCanvas } from './PdfPageCanvas';
 import { WaterRippleButton } from './LiquidGlass/WaterRippleButton';
+import { MathText } from './MathText';
 
 interface OcrReviewPanelProps {
   pages: ExtractedPage[];
@@ -332,9 +333,10 @@ export const OcrReviewPanel: React.FC<OcrReviewPanelProps> = ({
                       className="glass-control w-full rounded-lg px-2.5 py-1.5 text-sm text-[#16243E] dark:text-[#E6EFFC] leading-relaxed"
                     />
                     {block.formulaText && (
-                      <p className="mt-1.5 font-mono text-xs text-sky-800 dark:text-sky-300 bg-sky-50/80 dark:bg-sky-950/50 px-2.5 py-1 rounded-lg border border-sky-200/70 dark:border-sky-800/60">
-                        Công thức: {block.formulaText}
-                      </p>
+                      <div className="mt-1.5 text-xs text-sky-800 dark:text-sky-300 bg-sky-50/80 dark:bg-sky-950/50 px-2.5 py-1.5 rounded-lg border border-sky-200/70 dark:border-sky-800/60">
+                        <span className="font-semibold mr-1">Công thức:</span>
+                        <MathText text={block.formulaText} />
+                      </div>
                     )}
                   </div>
                 );

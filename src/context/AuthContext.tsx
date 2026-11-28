@@ -159,6 +159,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [refreshSystemStatus]
   );
 
+  const inFlightSyncRef = React.useRef<{ uid: string; promise: Promise<void> } | null>(null);
+
+  const runDeduplicatedSync = useCallback(
+    (u: User | null): Promise<void> => {
+      const uidKey = u ? `${u.uid}:${u.emailVerified ? '1' : '0'}` : '__signed_out__';
+      if (inFlightSyncRef.current && inFlightSyncRef.current.uid === uidKey) {
+        return inFlightSyncRef.current.promise;
+      }
+      const p = syncUserSession(u).finally(() => {
+        if (inFlightSyncRef.current?.promise === p) {
+          inFlightSyncRef.current = null;
+        }
+      });
+      inFlightSyncRef.current = { uid: uidKey, promise: p };
+      return p;
+    },
+    [syncUserSession]
+  );
+
   useEffect(() => {
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
@@ -172,7 +191,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         unsubscribe = authSdk.onAuthStateChanged(auth, async (u) => {
           if (cancelled) return;
           setUser(u);
-          await syncUserSession(u);
+          await runDeduplicatedSync(u);
           if (!cancelled) {
             setLoading(false);
           }
@@ -213,7 +232,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         globalThis.clearTimeout(timerHandle);
       }
     };
-  }, [initialHasSession, syncUserSession]);
+  }, [initialHasSession, runDeduplicatedSync]);
 
   const signInWithGoogle = async () => {
     const { authSdk, auth } = await loadFirebaseAuthModules();
@@ -222,7 +241,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cred = await authSdk.signInWithPopup(auth, provider);
     if (cred.user) {
       setUser(cred.user);
-      await syncUserSession(cred.user);
+      await runDeduplicatedSync(cred.user);
     }
   };
 
@@ -231,7 +250,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cred = await authSdk.signInWithEmailAndPassword(auth, email, password);
     if (cred.user) {
       setUser(cred.user);
-      await syncUserSession(cred.user);
+      await runDeduplicatedSync(cred.user);
     }
   };
 
@@ -247,7 +266,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await authSdk.sendEmailVerification(cred.user);
       return { needsVerification: true };
     }
-    await syncUserSession(cred.user);
+    await runDeduplicatedSync(cred.user);
     return { needsVerification: false };
   };
 

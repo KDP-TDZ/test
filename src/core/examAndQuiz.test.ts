@@ -267,6 +267,23 @@ test('computeLeaderboardUpdate awards positive improvement delta without score f
   });
   assert.equal(betterRetake.pointsDelta, 20);
   assert.equal(betterRetake.nextEntry.totalScore, 90);
+
+  // Switching to a different grade resets prior grade points so scores cannot leak across grade leaderboards
+  const switchedGrade = computeLeaderboardUpdate({
+    existing: betterRetake.nextEntry,
+    uid: 'stu1',
+    displayName: 'Minh Anh',
+    grade: '12',
+    examId: 'ex_grade12_1',
+    earnedScore: 8,
+    maxScore: 10,
+    nowIso: '2026-11-20T09:00:00Z',
+  });
+  assert.equal(switchedGrade.nextEntry.grade, '12');
+  assert.equal(switchedGrade.nextEntry.examCount, 1);
+  assert.equal(switchedGrade.nextEntry.totalScore, 80);
+  assert.equal(switchedGrade.pointsDelta, 80);
+  assert.deepEqual(switchedGrade.nextEntry.awardedExamScores, { ex_grade12_1: 80 });
 });
 
 test('spaced repetition schedule, before/after comparison, and deterministic cache', () => {

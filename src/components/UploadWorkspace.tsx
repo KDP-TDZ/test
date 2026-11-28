@@ -300,11 +300,15 @@ export const UploadWorkspace: React.FC<UploadWorkspaceProps> = ({ onAnalysisComp
         setError(`Số trang ảnh (${imagesOnly.length}) vượt quá giới hạn ${maxPages} trang.`);
         return;
       }
-      setFiles((prev) => {
-        const merged = prev.some((p) => p.type.startsWith('image/')) ? [...prev, ...imagesOnly] : imagesOnly;
-        acceptedFiles = merged.slice(0, maxPages);
-        return acceptedFiles;
-      });
+      const existingAreImages = files.length > 0 && files.every((p) => p.type.startsWith('image/'));
+      const merged = existingAreImages ? [...files, ...imagesOnly] : imagesOnly;
+      if (merged.length > maxPages) {
+        setWarning(
+          `Đã gộp tối đa ${maxPages} trang ảnh đầu tiên (vượt giới hạn ${maxPages} trang/lần).`
+        );
+      }
+      acceptedFiles = merged.slice(0, maxPages);
+      setFiles(acceptedFiles);
     } else {
       acceptedFiles = [list[0]];
       setFiles(acceptedFiles);
@@ -590,10 +594,13 @@ export const UploadWorkspace: React.FC<UploadWorkspaceProps> = ({ onAnalysisComp
       const ocrTextHash =
         draft.ocrTextHash ||
         computeStableTextDigest(draft.pages.map((p) => p.rawText).join('\n'));
-      const idempotencyKey = `${draft.grade}_${draft.subject}_${ocrTextHash.slice(0, 16)}`;
+      const scopeSignature = computeStableTextDigest(
+        `${matchedBook?.referenceId || 'none'}|${draft.selectedChapters.join(',')}|${draft.scopeNote || ''}`
+      ).slice(0, 10);
+      const idempotencyKey = `${draft.grade}_${draft.subject}_${scopeSignature}_${ocrTextHash.slice(0, 16)}`;
       const res = await authorizedFetch('/api/ai/analyze', {
         method: 'POST',
-        timeoutMs: 65_000,
+        timeoutMs: 95_000,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           idempotencyKey,
@@ -1427,6 +1434,7 @@ export const UploadWorkspace: React.FC<UploadWorkspaceProps> = ({ onAnalysisComp
                   className="hidden"
                   onChange={(e) => {
                     if (e.target.files) validateAndSetFiles(e.target.files);
+                    e.target.value = '';
                   }}
                 />
               </label>
@@ -1441,6 +1449,7 @@ export const UploadWorkspace: React.FC<UploadWorkspaceProps> = ({ onAnalysisComp
                   className="hidden"
                   onChange={(e) => {
                     if (e.target.files) validateAndSetFiles(e.target.files);
+                    e.target.value = '';
                   }}
                 />
               </label>

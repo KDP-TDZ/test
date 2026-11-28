@@ -378,6 +378,9 @@ export const ExamCenterView: React.FC<ExamCenterViewProps> = ({ onOpenLeaderboar
     }
   };
 
+  const handleSubmitExamRef = useRef(handleSubmitExam);
+  handleSubmitExamRef.current = handleSubmitExam;
+
   // Auto-submit exam when countdown reaches 00:00
   useEffect(() => {
     if (
@@ -388,7 +391,7 @@ export const ExamCenterView: React.FC<ExamCenterViewProps> = ({ onOpenLeaderboar
       startedAtMs > 0 &&
       secondsLeft === 0
     ) {
-      void handleSubmitExam();
+      void handleSubmitExamRef.current();
     }
   }, [secondsLeft, activeExam, latestResult, submitting, submitError, startedAtMs]);
 

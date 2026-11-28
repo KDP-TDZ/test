@@ -196,12 +196,27 @@ export const ExperienceRatingPrompt: React.FC<ExperienceRatingPromptProps> = ({
       return;
     }
 
-    // Gentle short delay so initial hero paint stays instant, then invites unrated visitors
-    const timer = window.setTimeout(() => {
+    // Wait until visitor scrolls past the hero fold (>420px) or spends 25s exploring,
+    // so the floating prompt never overlaps the Hero Carousel or primary CTA on load.
+    let revealed = false;
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
       setBannerVisible(true);
-    }, 900);
+      window.removeEventListener('scroll', onScroll);
+    };
+    const onScroll = () => {
+      if (window.scrollY > 420) {
+        reveal();
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    const timer = window.setTimeout(reveal, 25_000);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, [enabled, remoteChecked, storageState, remoteRecord, modalOpen]);
 
   const openModalWithPreset = useCallback(

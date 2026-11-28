@@ -294,6 +294,26 @@ describe('adaptiveApiPlan — cross-provider verification & Groq bucket separati
     });
     assert.equal(vNoGroq.primaryProvider, 'mistral');
     assert.equal(vNoGroq.primaryModel, MISTRAL_VERIFY_MODEL);
+
+    // Dual-API grading (e.g. Mistral + Cloudflare) -> Verifier MUST exclude BOTH and pick Groq
+    const vDual = selectCrossProviderVerifierModel({
+      gradedByProvider: 'mistral',
+      gradedByProviders: ['mistral', 'cloudflare'],
+      slot: 1,
+      configuredProviders: all3,
+    });
+    assert.equal(vDual.primaryProvider, 'groq');
+    assert.equal(vDual.primaryModel, GROQ_VERIFY_SLOT1_MODEL);
+
+    // Dual-API grading by Groq + Mistral -> Verifier MUST exclude BOTH and pick Cloudflare
+    const vDualGroqMistral = selectCrossProviderVerifierModel({
+      gradedByProvider: 'groq',
+      gradedByProviders: ['groq', 'mistral'],
+      slot: 1,
+      configuredProviders: all3,
+    });
+    assert.equal(vDualGroqMistral.primaryProvider, 'cloudflare');
+    assert.equal(vDualGroqMistral.primaryModel, CF_VERIFY_MODEL);
   });
 });
 

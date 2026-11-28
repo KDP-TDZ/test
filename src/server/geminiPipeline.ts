@@ -1729,8 +1729,9 @@ export class KnowledgeAnalysisService {
     let verifyExecutedApiCount = 0;
     let verifyAdjustmentsCount = 0;
 
-    // Build compact verbatim student blocks payload so Verifier can audit independently against the full student text
-    const verifierStudentBlocksPayload = pages.flatMap((page) =>
+    // Build compact verbatim student blocks payload as guaranteed-valid JSON matching Stage 2's 48,000-char whole-document budget
+    const VERIFIER_MAX_JSON_CHARS = 48_000;
+    const rawVerifierBlocks = pages.flatMap((page) =>
       (page.blocks || []).map((block) => ({
         blockId: block.blockId,
         pageNumber: page.pageNumber,
@@ -1740,7 +1741,22 @@ export class KnowledgeAnalysisService {
         text: block.extractedText,
       }))
     );
-    const verifierStudentBlocksJson = JSON.stringify(verifierStudentBlocksPayload).slice(0, 32_000);
+    let verifierStudentBlocksJson = JSON.stringify(rawVerifierBlocks);
+    if (verifierStudentBlocksJson.length > VERIFIER_MAX_JSON_CHARS && rawVerifierBlocks.length > 0) {
+      // Proportionally trim overly long individual blocks while preserving every page/block and valid JSON syntax
+      const overheadPerBlock = 64;
+      const availableTextChars = Math.max(
+        4_000,
+        VERIFIER_MAX_JSON_CHARS - rawVerifierBlocks.length * overheadPerBlock
+      );
+      const perBlockCap = Math.max(120, Math.floor(availableTextChars / rawVerifierBlocks.length));
+      const compactBlocks = rawVerifierBlocks.map((b) =>
+        b.text.length > perBlockCap
+          ? { ...b, text: `${b.text.slice(0, perBlockCap - 1)}…` }
+          : b
+      );
+      verifierStudentBlocksJson = JSON.stringify(compactBlocks);
+    }
     const verifierRubricSummary =
       fixedRubric.criteria.length > 0
         ? fixedRubric.criteria
@@ -1752,6 +1768,7 @@ export class KnowledgeAnalysisService {
     const runVerifySlice = async (verifyParams: {
       indexedClaims: Array<{ index: number; claim: ExtractedClaim }>;
       gradedByProvider: AiProviderId;
+      gradedByProviders?: AiProviderId[];
       slot: AdaptiveSlotNumber;
       slot1VerifyModel?: string;
     }): Promise<{ adjustments: VerifierAdjustment[]; modelUsed?: string; executed: boolean }> => {
@@ -1760,6 +1777,7 @@ export class KnowledgeAnalysisService {
       }
       const verifierChoice = selectCrossProviderVerifierModel({
         gradedByProvider: verifyParams.gradedByProvider,
+        gradedByProviders: verifyParams.gradedByProviders,
         slot: verifyParams.slot,
         configuredProviders,
         slot1VerifyModel: verifyParams.slot1VerifyModel,
@@ -1871,6 +1889,7 @@ export class KnowledgeAnalysisService {
       const v1 = await runVerifySlice({
         indexedClaims: indexedAllClaims,
         gradedByProvider: slot1Provider,
+        gradedByProviders: gradeProvidersUsed,
         slot: 1,
       });
       if (v1.executed) {

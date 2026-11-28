@@ -55,9 +55,11 @@ async function fetchWithOptionalTimeout(
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (err) {
     if (timedOut) {
-      throw new Error(
+      const timeoutError = new Error(
         'Yêu cầu xử lý vượt quá thời gian chờ. Máy chủ AI đang bận — vui lòng bấm Thử lại.'
       );
+      timeoutError.name = 'TimeoutError';
+      throw timeoutError;
     }
     throw err;
   } finally {

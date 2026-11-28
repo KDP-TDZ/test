@@ -205,7 +205,8 @@ export function computeLeaderboardUpdate(params: {
   const { existing, uid, displayName, grade, examId, earnedScore, maxScore, nowIso } = params;
   const examPoints = maxScore > 0 ? Math.round((earnedScore / maxScore) * 100) : 0;
 
-  const prevScores = { ...(existing?.awardedExamScores || {}) };
+  const sameGrade = !existing || existing.grade === grade;
+  const prevScores = sameGrade ? { ...(existing?.awardedExamScores || {}) } : {};
   const prevBestForExam = typeof prevScores[examId] === 'number' ? prevScores[examId] : 0;
   const nextBestForExam = Math.max(prevBestForExam, examPoints);
   const pointsDelta = Math.max(0, nextBestForExam - prevBestForExam);

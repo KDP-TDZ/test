@@ -454,11 +454,35 @@ async function ingestReferenceFromUrl(params) {
     throw new Error("T\xE0i li\u1EC7u v\u01B0\u1EE3t qu\xE1 gi\u1EDBi h\u1EA1n dung l\u01B0\u1EE3ng 35MB.");
   }
   const contentType = (response.headers.get("content-type") || "").toLowerCase();
-  const arrayBuffer = await response.arrayBuffer();
-  if (arrayBuffer.byteLength > MAX_REMOTE_PDF_BYTES) {
-    throw new Error("T\xE0i li\u1EC7u v\u01B0\u1EE3t qu\xE1 gi\u1EDBi h\u1EA1n dung l\u01B0\u1EE3ng 35MB.");
+  let buffer;
+  if (response.body && typeof response.body.getReader === "function") {
+    const reader = response.body.getReader();
+    const chunks2 = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_REMOTE_PDF_BYTES) {
+            await reader.cancel().catch(() => void 0);
+            throw new Error("T\xE0i li\u1EC7u v\u01B0\u1EE3t qu\xE1 gi\u1EDBi h\u1EA1n dung l\u01B0\u1EE3ng 35MB.");
+          }
+          chunks2.push(value);
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    buffer = Buffer.concat(chunks2.map((c) => Buffer.from(c.buffer, c.byteOffset, c.byteLength)));
+  } else {
+    const arrayBuffer = await response.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_REMOTE_PDF_BYTES) {
+      throw new Error("T\xE0i li\u1EC7u v\u01B0\u1EE3t qu\xE1 gi\u1EDBi h\u1EA1n dung l\u01B0\u1EE3ng 35MB.");
+    }
+    buffer = Buffer.from(arrayBuffer);
   }
-  const buffer = Buffer.from(arrayBuffer);
   let pages = [];
   if (contentType.includes("application/pdf") || currentUrl.toLowerCase().endsWith(".pdf")) {
     pages = await extractPdfPagesFromBuffer(buffer);
@@ -535,7 +559,14 @@ function ingestReferenceFromTextOrJson(params) {
     throw new Error("N\u1ED9i dung t\xE0i li\u1EC7u tham chi\u1EBFu qu\xE1 ng\u1EAFn (t\u1ED1i thi\u1EC3u 20 k\xFD t\u1EF1).");
   }
   if (params.mode === "json") {
-    const parsed = JSON.parse(raw);
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error(
+        "N\u1ED9i dung JSON kh\xF4ng \u0111\xFAng c\xFA ph\xE1p. Vui l\xF2ng ki\u1EC3m tra d\u1EA5u ngo\u1EB7c, d\u1EA5u ph\u1EA9y ho\u1EB7c \u0111\u1ECBnh d\u1EA1ng m\u1EA3ng JSON h\u1EE3p l\u1EC7."
+      );
+    }
     if (!Array.isArray(parsed) || parsed.length === 0) {
       throw new Error("JSON ph\u1EA3i l\xE0 m\u1EA3ng c\xE1c \u0111o\u1EA1n tri th\u1EE9c (v\xED d\u1EE5: [{ chapter, lesson, pageNumber, content }]).");
     }
@@ -1212,20 +1243,28 @@ import os from "node:os";
 import path2 from "node:path";
 
 // src/core/adaptiveApiPlan.ts
-var ADAPTIVE_LONG_TEXT_CHAR_THRESHOLD = 1500;
+var ADAPTIVE_LONG_TEXT_WORD_THRESHOLD = 1500;
+var ADAPTIVE_LONG_TEXT_CHAR_THRESHOLD = ADAPTIVE_LONG_TEXT_WORD_THRESHOLD;
 var MIN_ADAPTIVE_THRESHOLD_CHARS = 300;
 var MAX_ADAPTIVE_THRESHOLD_CHARS = 2e4;
 var MISTRAL_GRADE_MODEL = "mistral:mistral-small-latest";
 var MISTRAL_VERIFY_MODEL = "mistral:ministral-8b-latest";
 var MISTRAL_VISION_MODEL = "mistral:mistral-small-latest";
+var CF_GRADE_MODEL = "cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 var CF_VERIFY_MODEL = "cf:@cf/meta/llama-3.1-8b-instruct-fast";
 var CF_VISION_MODEL = "cf:@cf/qwen/qwen3.8-27b";
 var GROQ_SCAN_VISION_MODEL = "groq:qwen/qwen3.8-27b";
 var GROQ_VERIFY_SLOT1_MODEL = "groq:openai/gpt-oss-20b";
 var GROQ_VERIFY_SLOT2_MODEL = "groq:qwen/qwen3.8-27b";
 var GROQ_GRADE_FALLBACK_MODEL = "groq:openai/gpt-oss-120b";
-function clampAdaptiveThresholdChars(value, fallback = ADAPTIVE_LONG_TEXT_CHAR_THRESHOLD) {
-  const safeFallback = typeof fallback === "number" && Number.isFinite(fallback) ? Math.min(MAX_ADAPTIVE_THRESHOLD_CHARS, Math.max(MIN_ADAPTIVE_THRESHOLD_CHARS, Math.round(fallback))) : ADAPTIVE_LONG_TEXT_CHAR_THRESHOLD;
+var COVERAGE_STATUS_RANK = {
+  COVERED: 4,
+  PARTIALLY_COVERED: 3,
+  MISSING: 2,
+  OUT_OF_SCOPE: 1
+};
+function clampAdaptiveThresholdChars(value, fallback = ADAPTIVE_LONG_TEXT_WORD_THRESHOLD) {
+  const safeFallback = typeof fallback === "number" && Number.isFinite(fallback) ? Math.min(MAX_ADAPTIVE_THRESHOLD_CHARS, Math.max(MIN_ADAPTIVE_THRESHOLD_CHARS, Math.round(fallback))) : ADAPTIVE_LONG_TEXT_WORD_THRESHOLD;
   if (typeof value === "number" && Number.isFinite(value)) {
     return Math.min(
       MAX_ADAPTIVE_THRESHOLD_CHARS,
@@ -1243,30 +1282,45 @@ function clampAdaptiveThresholdChars(value, fallback = ADAPTIVE_LONG_TEXT_CHAR_T
   }
   return safeFallback;
 }
-function computeNormalizedTextLength(input, ocrConfirmed = false) {
+function extractCombinedNormalizedText(input, ocrConfirmed = false) {
   if (typeof input === "string") {
-    return input.normalize("NFC").trim().length;
+    return input.normalize("NFC").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
   }
-  if (!Array.isArray(input) || input.length === 0) return 0;
-  const combined = input.map((page) => {
+  if (!Array.isArray(input) || input.length === 0) return "";
+  const sortedPages = [...input].sort(
+    (a, b) => (Number(a.pageNumber) || 1) - (Number(b.pageNumber) || 1)
+  );
+  const combined = sortedPages.map((page) => {
     const preferred = ocrConfirmed && page.confirmedText && page.confirmedText.trim() ? page.confirmedText : page.rawText || page.confirmedText || "";
     if (preferred.trim()) return preferred.normalize("NFC").trim();
-    if (Array.isArray(page.textBlocks) && page.textBlocks.length > 0) {
-      return page.textBlocks.map((b) => String(b?.text || "").normalize("NFC").trim()).filter(Boolean).join("\n");
+    const blocksList = Array.isArray(page.blocks) ? page.blocks : Array.isArray(page.textBlocks) ? page.textBlocks : [];
+    if (blocksList.length > 0) {
+      return blocksList.map((b) => String(b?.extractedText || b?.text || "").normalize("NFC").trim()).filter(Boolean).join("\n");
     }
     return "";
   }).filter(Boolean).join("\n");
-  return combined.normalize("NFC").trim().length;
+  return combined.normalize("NFC").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
 }
-function computeAdaptiveApiPlan(textLength, thresholdChars) {
-  const safeLen = Number.isFinite(textLength) && textLength > 0 ? Math.floor(textLength) : 0;
-  const threshold = clampAdaptiveThresholdChars(thresholdChars);
+function computeNormalizedTextLength(input, ocrConfirmed = false) {
+  return extractCombinedNormalizedText(input, ocrConfirmed).length;
+}
+function computeNormalizedWordCount(input, ocrConfirmed = false) {
+  const combined = extractCombinedNormalizedText(input, ocrConfirmed);
+  if (!combined) return 0;
+  return combined.split(/\s+/).filter((token) => token.length > 0).length;
+}
+function computeAdaptiveApiPlan(wordOrTextCount, thresholdWords, explicitCharLength) {
+  const safeCount = Number.isFinite(wordOrTextCount) && wordOrTextCount > 0 ? Math.floor(wordOrTextCount) : 0;
+  const threshold = clampAdaptiveThresholdChars(thresholdWords);
+  const isLongText = safeCount >= threshold;
+  const reportedLength = typeof explicitCharLength === "number" && Number.isFinite(explicitCharLength) && explicitCharLength >= 0 ? Math.floor(explicitCharLength) : safeCount;
   return {
-    textLength: safeLen,
+    textLength: reportedLength,
+    wordCount: safeCount,
     thresholdChars: threshold,
-    isLongText: false,
+    isLongText,
     scanApiCount: 1,
-    gradeApiCount: 1,
+    gradeApiCount: isLongText ? 2 : 1,
     verifyApiCount: 1
   };
 }
@@ -1284,6 +1338,190 @@ function createAdaptiveAuditMetadata(plan, overrides) {
     ...overrides?.verifyModels ? { verifyModels: overrides.verifyModels } : {}
   };
 }
+function normalizeMergeKey(val) {
+  return String(val || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+function deduplicateStringsPreserveOrder(listA, listB) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const raw of [...listA, ...listB]) {
+    const trimmed = String(raw || "").normalize("NFC").trim();
+    if (!trimmed) continue;
+    const key = normalizeMergeKey(trimmed);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+  }
+  return out;
+}
+function mergeGradedHalves(part1, part2) {
+  const claims = [...part1.claims || [], ...part2.claims || []];
+  const covMap = /* @__PURE__ */ new Map();
+  const covOrder = [];
+  for (const item of [...part1.coverageItems || [], ...part2.coverageItems || []]) {
+    const key = item.criterionId?.trim() ? `cid:${item.criterionId.trim()}` : `concept:${normalizeMergeKey(item.concept)}`;
+    const existing = covMap.get(key);
+    if (!existing) {
+      covMap.set(key, item);
+      covOrder.push(key);
+      continue;
+    }
+    const existingRank = COVERAGE_STATUS_RANK[existing.status] ?? 0;
+    const incomingRank = COVERAGE_STATUS_RANK[item.status] ?? 0;
+    if (incomingRank > existingRank) {
+      covMap.set(key, {
+        ...existing,
+        ...item,
+        suggestedAddition: item.status === "COVERED" ? item.suggestedAddition || "" : item.suggestedAddition || existing.suggestedAddition || "",
+        referenceExcerpt: item.referenceExcerpt || existing.referenceExcerpt || "",
+        matchedChunkId: item.matchedChunkId || existing.matchedChunkId
+      });
+    } else if (incomingRank === existingRank) {
+      covMap.set(key, {
+        ...existing,
+        suggestedAddition: existing.suggestedAddition || item.suggestedAddition || "",
+        referenceExcerpt: existing.referenceExcerpt || item.referenceExcerpt || "",
+        matchedChunkId: existing.matchedChunkId || item.matchedChunkId
+      });
+    }
+  }
+  return {
+    claims,
+    coverageItems: covOrder.map((k) => covMap.get(k)),
+    strengths: deduplicateStringsPreserveOrder(part1.strengths || [], part2.strengths || []),
+    weaknesses: deduplicateStringsPreserveOrder(part1.weaknesses || [], part2.weaknesses || []),
+    suggestions: deduplicateStringsPreserveOrder(part1.suggestions || [], part2.suggestions || [])
+  };
+}
+function isPureOmissionComplaint(explanation) {
+  const text = String(explanation || "").normalize("NFC").toLowerCase();
+  if (!text) return false;
+  const hasOmission = /\b(thiếu|chưa\s+nêu|chưa\s+ghi|không\s+nêu|không\s+nhắc\s+lại|chưa\s+giải\s+thích|bỏ\s+sót|chưa\s+bổ\s+sung)\b/i.test(
+    text
+  );
+  const hasHardFactualError = /\b(sai\s+công\s+thức|sai\s+bản\s+chất|ngược\s+lại|mâu\s+thuẫn|nhầm\s+lẫn|tỉ\s+lệ\s+nghịch|tốc\s+độ\s+thay\s+đổi)\b/i.test(
+    text
+  );
+  return hasOmission && !hasHardFactualError;
+}
+function reconcileDualFullContextGradings(eval1, eval2) {
+  const claimMap = /* @__PURE__ */ new Map();
+  const claimOrder = [];
+  const makeClaimKey = (c) => {
+    const loc = (c.blockId || `p${c.sourcePage || 1}`).trim().replace(/_part2$/, "");
+    const src = normalizeMergeKey(c.sourceText).slice(0, 140);
+    return `${loc}|${src}`;
+  };
+  for (const c of [...eval1.claims || [], ...eval2.claims || []]) {
+    if (!c || !String(c.sourceText || "").trim()) continue;
+    const key = makeClaimKey(c);
+    const existing = claimMap.get(key);
+    if (!existing) {
+      claimMap.set(key, { ...c });
+      claimOrder.push(key);
+      continue;
+    }
+    const st1 = existing.evaluationStatus;
+    const st2 = c.evaluationStatus;
+    if (st1 === "CORRECT" && (st2 === "PARTIALLY_CORRECT" || st2 === "MISSING") && isPureOmissionComplaint(c.explanation)) {
+      continue;
+    }
+    if (st2 === "CORRECT" && (st1 === "PARTIALLY_CORRECT" || st1 === "MISSING") && isPureOmissionComplaint(existing.explanation)) {
+      claimMap.set(key, {
+        ...existing,
+        ...c,
+        errorSpan: void 0,
+        shortFix: void 0,
+        suggestedFix: void 0
+      });
+      continue;
+    }
+    if (st2 === "INCORRECT" && st1 !== "INCORRECT" && c.errorSpan?.trim()) {
+      claimMap.set(key, {
+        ...existing,
+        ...c
+      });
+      continue;
+    }
+    claimMap.set(key, {
+      ...existing,
+      blockId: existing.blockId || c.blockId,
+      errorSpan: existing.errorSpan || c.errorSpan,
+      shortFix: existing.shortFix || c.shortFix,
+      matchedChunkId: existing.matchedChunkId || c.matchedChunkId,
+      matchedExcerpt: existing.matchedExcerpt || c.matchedExcerpt,
+      matchedPage: existing.matchedPage ?? c.matchedPage
+    });
+  }
+  const mergedHalves = mergeGradedHalves(
+    {
+      claims: [],
+      coverageItems: eval1.coverageItems || [],
+      strengths: [],
+      weaknesses: [],
+      suggestions: []
+    },
+    {
+      claims: [],
+      coverageItems: eval2.coverageItems || [],
+      strengths: [],
+      weaknesses: [],
+      suggestions: []
+    }
+  );
+  const dedupByTitle = (arrA, arrB) => {
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const item of [...arrA, ...arrB]) {
+      if (!item || !String(item.title || "").trim()) continue;
+      const k = normalizeMergeKey(item.title);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(item);
+    }
+    return out;
+  };
+  return {
+    claims: claimOrder.map((k) => claimMap.get(k)),
+    coverageItems: mergedHalves.coverageItems,
+    strengths: dedupByTitle(eval1.strengths || [], eval2.strengths || []).slice(0, 6),
+    weaknesses: dedupByTitle(eval1.weaknesses || [], eval2.weaknesses || []).slice(0, 10),
+    suggestions: dedupByTitle(eval1.suggestions || [], eval2.suggestions || []).slice(0, 6).map((s, idx) => ({ ...s, priority: idx + 1 }))
+  };
+}
+function selectSecondGraderModel(params) {
+  const { slot1Provider, configuredProviders } = params;
+  const modelForGraderProvider = (p) => {
+    if (p === "cloudflare") return CF_GRADE_MODEL;
+    if (p === "groq") return GROQ_GRADE_FALLBACK_MODEL;
+    return MISTRAL_GRADE_MODEL;
+  };
+  const preferredOrder = ["cloudflare", "groq", "mistral"];
+  const crossConfigured = preferredOrder.filter(
+    (p) => p !== slot1Provider && configuredProviders[p]
+  );
+  if (crossConfigured.length >= 2) {
+    return {
+      primaryModel: modelForGraderProvider(crossConfigured[0]),
+      fallbackModel: modelForGraderProvider(crossConfigured[1]),
+      primaryProvider: crossConfigured[0]
+    };
+  }
+  if (crossConfigured.length === 1) {
+    const primary = crossConfigured[0];
+    return {
+      primaryModel: modelForGraderProvider(primary),
+      fallbackModel: modelForGraderProvider(slot1Provider),
+      primaryProvider: primary
+    };
+  }
+  const fallbackP = preferredOrder.find((p) => p !== slot1Provider) || "groq";
+  return {
+    primaryModel: modelForGraderProvider(slot1Provider),
+    fallbackModel: modelForGraderProvider(fallbackP),
+    primaryProvider: slot1Provider
+  };
+}
 function detectProviderIdFromModel(modelId) {
   const clean = String(modelId || "").trim().toLowerCase();
   if (clean.startsWith("groq:")) return "groq";
@@ -1293,7 +1531,11 @@ function detectProviderIdFromModel(modelId) {
   return "mistral";
 }
 function selectCrossProviderVerifierModel(params) {
-  const { gradedByProvider, slot, configuredProviders, slot1VerifyModel } = params;
+  const { gradedByProvider, gradedByProviders, slot, configuredProviders, slot1VerifyModel } = params;
+  const excludedSet = /* @__PURE__ */ new Set([
+    gradedByProvider,
+    ...Array.isArray(gradedByProviders) ? gradedByProviders : []
+  ]);
   const configuredList = ["mistral", "groq", "cloudflare"].filter(
     (p) => configuredProviders[p]
   );
@@ -1305,9 +1547,10 @@ function selectCrossProviderVerifierModel(params) {
     return MISTRAL_VERIFY_MODEL;
   };
   const preferredOrder = slot === 1 ? ["groq", "cloudflare", "mistral"] : ["groq", "mistral", "cloudflare"];
-  const crossConfigured = preferredOrder.filter(
-    (p) => p !== gradedByProvider && configuredProviders[p]
+  const strictlyIndependent = preferredOrder.filter(
+    (p) => !excludedSet.has(p) && configuredProviders[p]
   );
+  const crossConfigured = strictlyIndependent.length > 0 ? strictlyIndependent : preferredOrder.filter((p) => p !== gradedByProvider && configuredProviders[p]);
   if (crossConfigured.length >= 2) {
     return {
       primaryModel: modelForProvider(crossConfigured[0]),
@@ -1317,14 +1560,14 @@ function selectCrossProviderVerifierModel(params) {
   }
   if (crossConfigured.length === 1) {
     const primary = crossConfigured[0];
-    const fallbackProvider = configuredList.find((p) => p !== primary) || preferredOrder.find((p) => p !== primary) || primary;
+    const fallbackProvider = preferredOrder.find((p) => p !== primary && !excludedSet.has(p) && configuredProviders[p]) || configuredList.find((p) => p !== primary) || preferredOrder.find((p) => p !== primary) || primary;
     return {
       primaryModel: modelForProvider(primary),
       fallbackModel: modelForProvider(fallbackProvider),
       primaryProvider: primary
     };
   }
-  const sole = configuredList[0] || preferredOrder.find((p) => p !== gradedByProvider) || "groq";
+  const sole = configuredList[0] || preferredOrder.find((p) => !excludedSet.has(p)) || "groq";
   const fallbackP = preferredOrder.find((p) => p !== sole) || "cloudflare";
   return {
     primaryModel: modelForProvider(sole),
@@ -2170,20 +2413,26 @@ async function setMistralApiKey(params) {
     updatedBy: storedDoc.updatedBy,
     lastTestStatus: "Untested"
   };
-  writeEncryptedSecretFiles(MISTRAL_ENCRYPTED_KEY_FILE, TMP_MISTRAL_ENCRYPTED_KEY_FILE, storedDoc);
-  try {
-    await firestoreRestSet(
-      FIRESTORE_MISTRAL_DOC,
-      storedDoc,
-      idToken
+  if (!isPersistentEncryptionSecretConfigured()) {
+    console.warn(
+      "Mistral key kept in memory only: KEY_ENCRYPTION_SECRET is not set, so skipping encrypted disk/Firestore persistence to avoid unreadable ciphertext across restarts."
     );
-  } catch (err) {
-    console.warn("Could not persist encrypted Mistral key to Firestore:", err);
-    if (process.env.VERCEL === "1") {
-      return {
-        ok: false,
-        error: "Kh\xF4ng th\u1EC3 l\u01B0u kh\xF3a Mistral m\xE3 h\xF3a l\xEAn Cloud Firestore (adminSecrets/mistral). Vui l\xF2ng ki\u1EC3m tra quy\u1EC1n Super Admin ho\u1EB7c k\u1EBFt n\u1ED1i Firestore."
-      };
+  } else {
+    writeEncryptedSecretFiles(MISTRAL_ENCRYPTED_KEY_FILE, TMP_MISTRAL_ENCRYPTED_KEY_FILE, storedDoc);
+    try {
+      await firestoreRestSet(
+        FIRESTORE_MISTRAL_DOC,
+        storedDoc,
+        idToken
+      );
+    } catch (err) {
+      console.warn("Could not persist encrypted Mistral key to Firestore:", err);
+      if (process.env.VERCEL === "1") {
+        return {
+          ok: false,
+          error: "Kh\xF4ng th\u1EC3 l\u01B0u kh\xF3a Mistral m\xE3 h\xF3a l\xEAn Cloud Firestore (adminSecrets/mistral). Vui l\xF2ng ki\u1EC3m tra quy\u1EC1n Super Admin ho\u1EB7c k\u1EBFt n\u1ED1i Firestore."
+        };
+      }
     }
   }
   await recordAuditLog(
@@ -2257,20 +2506,26 @@ async function setGroqApiKey(params) {
     updatedBy: storedDoc.updatedBy,
     lastTestStatus: "Untested"
   };
-  writeEncryptedSecretFiles(GROQ_ENCRYPTED_KEY_FILE, TMP_GROQ_ENCRYPTED_KEY_FILE, storedDoc);
-  try {
-    await firestoreRestSet(
-      FIRESTORE_GROQ_DOC,
-      storedDoc,
-      idToken
+  if (!isPersistentEncryptionSecretConfigured()) {
+    console.warn(
+      "Groq key kept in memory only: KEY_ENCRYPTION_SECRET is not set, so skipping encrypted disk/Firestore persistence to avoid unreadable ciphertext across restarts."
     );
-  } catch (err) {
-    console.warn("Could not persist encrypted Groq key to Firestore:", err);
-    if (process.env.VERCEL === "1") {
-      return {
-        ok: false,
-        error: "Kh\xF4ng th\u1EC3 l\u01B0u kh\xF3a Groq m\xE3 h\xF3a l\xEAn Cloud Firestore (adminSecrets/groq). Vui l\xF2ng ki\u1EC3m tra quy\u1EC1n Super Admin ho\u1EB7c k\u1EBFt n\u1ED1i Firestore."
-      };
+  } else {
+    writeEncryptedSecretFiles(GROQ_ENCRYPTED_KEY_FILE, TMP_GROQ_ENCRYPTED_KEY_FILE, storedDoc);
+    try {
+      await firestoreRestSet(
+        FIRESTORE_GROQ_DOC,
+        storedDoc,
+        idToken
+      );
+    } catch (err) {
+      console.warn("Could not persist encrypted Groq key to Firestore:", err);
+      if (process.env.VERCEL === "1") {
+        return {
+          ok: false,
+          error: "Kh\xF4ng th\u1EC3 l\u01B0u kh\xF3a Groq m\xE3 h\xF3a l\xEAn Cloud Firestore (adminSecrets/groq). Vui l\xF2ng ki\u1EC3m tra quy\u1EC1n Super Admin ho\u1EB7c k\u1EBFt n\u1ED1i Firestore."
+        };
+      }
     }
   }
   await recordAuditLog(
@@ -2356,20 +2611,26 @@ async function setCloudflareCredentials(params) {
     updatedBy: storedDoc.updatedBy,
     lastTestStatus: "Untested"
   };
-  writeEncryptedSecretFiles(CF_ENCRYPTED_KEY_FILE, TMP_CF_ENCRYPTED_KEY_FILE, storedDoc);
-  try {
-    await firestoreRestSet(
-      FIRESTORE_CF_DOC,
-      storedDoc,
-      idToken
+  if (!isPersistentEncryptionSecretConfigured()) {
+    console.warn(
+      "Cloudflare credentials kept in memory only: KEY_ENCRYPTION_SECRET is not set, so skipping encrypted disk/Firestore persistence to avoid unreadable ciphertext across restarts."
     );
-  } catch (err) {
-    console.warn("Could not persist encrypted Cloudflare credentials to Firestore:", err);
-    if (process.env.VERCEL === "1") {
-      return {
-        ok: false,
-        error: "Kh\xF4ng th\u1EC3 l\u01B0u th\xF4ng tin Cloudflare m\xE3 h\xF3a l\xEAn Cloud Firestore (adminSecrets/cloudflare). Vui l\xF2ng ki\u1EC3m tra quy\u1EC1n Super Admin ho\u1EB7c k\u1EBFt n\u1ED1i Firestore."
-      };
+  } else {
+    writeEncryptedSecretFiles(CF_ENCRYPTED_KEY_FILE, TMP_CF_ENCRYPTED_KEY_FILE, storedDoc);
+    try {
+      await firestoreRestSet(
+        FIRESTORE_CF_DOC,
+        storedDoc,
+        idToken
+      );
+    } catch (err) {
+      console.warn("Could not persist encrypted Cloudflare credentials to Firestore:", err);
+      if (process.env.VERCEL === "1") {
+        return {
+          ok: false,
+          error: "Kh\xF4ng th\u1EC3 l\u01B0u th\xF4ng tin Cloudflare m\xE3 h\xF3a l\xEAn Cloud Firestore (adminSecrets/cloudflare). Vui l\xF2ng ki\u1EC3m tra quy\u1EC1n Super Admin ho\u1EB7c k\u1EBFt n\u1ED1i Firestore."
+        };
+      }
     }
   }
   await recordAuditLog(
@@ -4161,6 +4422,11 @@ function buildExperienceRatingRecord(params) {
 
 // src/server/experienceRatingStore.ts
 var MAX_STORED_RATINGS = 500;
+var MAX_SSE_CLIENTS = 200;
+var RATING_RATE_LIMIT_WINDOW_MS = 15 * 6e4;
+var RATING_RATE_LIMIT_MAX_GUEST = 3;
+var RATING_RATE_LIMIT_MAX_AUTH = 10;
+var MAX_RATE_LIMIT_KEYS = 2e3;
 function resolveStoreFilePath() {
   if (process.env.VERCEL === "1") {
     return path3.join(os2.tmpdir(), "studycheck-experience-ratings.json");
@@ -4177,6 +4443,7 @@ var storePath = resolveStoreFilePath();
 var configPath = resolveConfigFilePath();
 var ratingsMap = /* @__PURE__ */ new Map();
 var sseClients = /* @__PURE__ */ new Set();
+var ratingRateLimitWindows = /* @__PURE__ */ new Map();
 var loadedFromDisk = false;
 var configLoadedFromDisk = false;
 var featureConfig = {
@@ -4184,6 +4451,34 @@ var featureConfig = {
   updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
   updatedBy: ""
 };
+function checkAndRecordRatingRateLimit(clientKey, maxRequests) {
+  const now = Date.now();
+  const normalizedKey = (clientKey || "unknown").slice(0, 128);
+  const existing = (ratingRateLimitWindows.get(normalizedKey) || []).filter(
+    (ts) => now - ts < RATING_RATE_LIMIT_WINDOW_MS
+  );
+  if (existing.length >= maxRequests) {
+    ratingRateLimitWindows.set(normalizedKey, existing);
+    return false;
+  }
+  existing.push(now);
+  ratingRateLimitWindows.set(normalizedKey, existing);
+  if (ratingRateLimitWindows.size > MAX_RATE_LIMIT_KEYS) {
+    for (const [key, timestamps] of ratingRateLimitWindows.entries()) {
+      const fresh = timestamps.filter((ts) => now - ts < RATING_RATE_LIMIT_WINDOW_MS);
+      if (fresh.length === 0) {
+        ratingRateLimitWindows.delete(key);
+      }
+      if (ratingRateLimitWindows.size <= MAX_RATE_LIMIT_KEYS) break;
+    }
+    while (ratingRateLimitWindows.size > MAX_RATE_LIMIT_KEYS) {
+      const firstKey = ratingRateLimitWindows.keys().next().value;
+      if (!firstKey) break;
+      ratingRateLimitWindows.delete(firstKey);
+    }
+  }
+  return true;
+}
 function ensureConfigLoaded() {
   if (configLoadedFromDisk) return;
   configLoadedFromDisk = true;
@@ -4314,6 +4609,14 @@ data: ${payload}
 }
 function attachExperienceRatingsSseClient(res) {
   ensureLoaded();
+  for (const client of Array.from(sseClients)) {
+    if (client.writableEnded || client.destroyed) {
+      sseClients.delete(client);
+    }
+  }
+  if (sseClients.size >= MAX_SSE_CLIENTS) {
+    return null;
+  }
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -4334,6 +4637,11 @@ data: ${initialPayload}
 
 `);
   const heartbeat = setInterval(() => {
+    if (res.writableEnded || res.destroyed) {
+      clearInterval(heartbeat);
+      sseClients.delete(res);
+      return;
+    }
     try {
       res.write(": ping\n\n");
     } catch {
@@ -4341,6 +4649,7 @@ data: ${initialPayload}
       sseClients.delete(res);
     }
   }, 25e3);
+  heartbeat.unref?.();
   return () => {
     clearInterval(heartbeat);
     sseClients.delete(res);
@@ -4355,11 +4664,23 @@ function saveStoredExperienceRating(params) {
       error: "T\xEDnh n\u0103ng \u0111\xE1nh gi\xE1 tr\u1EA3i nghi\u1EC7m hi\u1EC7n \u0111ang \u0111\u01B0\u1EE3c qu\u1EA3n tr\u1ECB vi\xEAn t\u1EA1m t\u1EAFt."
     };
   }
+  const isAuth = Boolean(params.authenticatedUid);
+  const rateLimitKey = isAuth ? `uid:${params.authenticatedUid}` : `ip:${(params.clientIp || "unknown").trim()}`;
+  const allowedByRateLimit = checkAndRecordRatingRateLimit(
+    rateLimitKey,
+    isAuth ? RATING_RATE_LIMIT_MAX_AUTH : RATING_RATE_LIMIT_MAX_GUEST
+  );
+  if (!allowedByRateLimit) {
+    return {
+      ok: false,
+      status: 429,
+      error: "B\u1EA1n g\u1EEDi \u0111\xE1nh gi\xE1 qu\xE1 nhanh. Vui l\xF2ng th\u1EED l\u1EA1i sau \xEDt ph\xFAt."
+    };
+  }
   const validation = validateExperienceRatingInput(params.input);
   if (!validation.ok) {
     return { ok: false, status: 400, error: validation.error };
   }
-  const isAuth = Boolean(params.authenticatedUid);
   const resolvedId = isAuth ? params.authenticatedUid : params.ratingId;
   if (isAuth) {
     if (!isValidExperienceRatingId(resolvedId)) {
@@ -4389,9 +4710,17 @@ function saveStoredExperienceRating(params) {
   });
   if (ratingsMap.size >= MAX_STORED_RATINGS && !ratingsMap.has(resolvedId)) {
     const sorted = listStoredExperienceRatings();
-    const oldest = sorted[sorted.length - 1];
-    if (oldest) {
-      ratingsMap.delete(oldest.ratingId);
+    const guestCandidates = sorted.filter((r) => !r.isVerifiedAccount);
+    if (!isAuth && guestCandidates.length === 0) {
+      return {
+        ok: false,
+        status: 429,
+        error: "B\u1ED9 nh\u1EDB \u0111\xE1nh gi\xE1 c\xF4ng khai \u0111\xE3 \u0111\u1EA7y. Vui l\xF2ng \u0111\u0103ng nh\u1EADp t\xE0i kho\u1EA3n \u0111\u1EC3 g\u1EEDi \u0111\xE1nh gi\xE1."
+      };
+    }
+    const evictionTarget = guestCandidates.length > 0 ? guestCandidates[guestCandidates.length - 1] : sorted[sorted.length - 1];
+    if (evictionTarget) {
+      ratingsMap.delete(evictionTarget.ratingId);
     }
   }
   ratingsMap.set(resolvedId, record);
@@ -4455,6 +4784,9 @@ function serializeSystemConfigForFirestore(cfg) {
     experienceRatingEnabled: typeof cfg.experienceRatingEnabled === "boolean" ? cfg.experienceRatingEnabled : getExperienceRatingConfig().enabled
   };
 }
+var MAX_IDEMPOTENCY_ENTRIES = 150;
+var MAX_TRACKED_USERS = 2e3;
+var MAX_DAILY_USAGE_DAYS = 90;
 var minuteWindows = /* @__PURE__ */ new Map();
 var hourWindows = /* @__PURE__ */ new Map();
 var dailyAnalyses = /* @__PURE__ */ new Map();
@@ -4464,6 +4796,21 @@ var idempotencyCache = /* @__PURE__ */ new Map();
 var usageDailyStore = /* @__PURE__ */ new Map();
 var userDailyUsageStore = /* @__PURE__ */ new Map();
 var auditLogStore = [];
+function trimMapToLimit(map, maxEntries) {
+  while (map.size > maxEntries) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === void 0) break;
+    map.delete(oldestKey);
+  }
+}
+function pruneIdempotencyCache(now = Date.now()) {
+  for (const [key, entry] of idempotencyCache.entries()) {
+    if (now > entry.expiresAt) {
+      idempotencyCache.delete(key);
+    }
+  }
+  trimMapToLimit(idempotencyCache, MAX_IDEMPOTENCY_ENTRIES);
+}
 function todayDateKey() {
   return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
@@ -4488,6 +4835,7 @@ function getOrCreateDailyUsage(date = todayDateKey()) {
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
   usageDailyStore.set(date, fresh);
+  trimMapToLimit(usageDailyStore, MAX_DAILY_USAGE_DAYS);
   return fresh;
 }
 function mergeTaskModels(base, patch, upgradeLegacyPreV42 = false) {
@@ -4669,8 +5017,9 @@ async function updateAuthoritativeAiConfig(patch, actorUid, actorEmail, idToken)
   const shouldBumpVersion = Boolean(
     patch.taskModels || patch.activeModel || patch.allowedOrigins || hasThresholdPatch
   );
-  if (patch.taskModels || patch.activeModel || hasThresholdPatch) {
+  if (patch.taskModels || patch.activeModel || hasThresholdPatch || patch.enabled === false) {
     clearAiResponseCache();
+    idempotencyCache.clear();
   }
   let updatedTaskModels = patch.taskModels ? mergeTaskModels(authoritativeAiConfig.taskModels, patch.taskModels) : { ...authoritativeAiConfig.taskModels };
   if (patch.activeModel && !patch.taskModels) {
@@ -4818,11 +5167,15 @@ async function checkAiRequestGuard(params) {
     }
     lastAnalysisTime.set(uid, now);
     dailyAnalyses.set(uid, { date: today, count: dayCount + 1 });
+    trimMapToLimit(lastAnalysisTime, MAX_TRACKED_USERS);
+    trimMapToLimit(dailyAnalyses, MAX_TRACKED_USERS);
   }
   minWindow.push(now);
   hrWindow.push(now);
   minuteWindows.set(uid, minWindow);
   hourWindows.set(uid, hrWindow);
+  trimMapToLimit(minuteWindows, MAX_TRACKED_USERS);
+  trimMapToLimit(hourWindows, MAX_TRACKED_USERS);
   return { allowed: true, config };
 }
 function incrementConcurrentJob(uid) {
@@ -4860,10 +5213,14 @@ function getIdempotentResult(key) {
   return hit.payload;
 }
 function setIdempotentResult(key, payload, ttlMs = 6e5) {
+  const now = Date.now();
   idempotencyCache.set(key, {
-    expiresAt: Date.now() + ttlMs,
+    expiresAt: now + ttlMs,
     payload
   });
+  if (idempotencyCache.size > MAX_IDEMPOTENCY_ENTRIES) {
+    pruneIdempotencyCache(now);
+  }
 }
 function recordUsageEvent(params) {
   const date = todayDateKey();
@@ -4897,6 +5254,7 @@ function recordUsageEvent(params) {
   if (params.outcome === "blocked") uStat.blocked += 1;
   if (params.totalTokens) uStat.tokens += params.totalTokens;
   userDailyUsageStore.set(userKey, uStat);
+  trimMapToLimit(userDailyUsageStore, MAX_TRACKED_USERS);
 }
 async function persistUsageSnapshot(idToken, isSuperAdmin, uid) {
   const date = todayDateKey();
@@ -6557,6 +6915,169 @@ function validateAndApplyVerifierAdjustments(originalClaims, adjustments, pages)
   }
   return { claims, appliedCount, rejectedCount, addedCount, notes };
 }
+var CONTEXT_STOPWORDS = /* @__PURE__ */ new Set([
+  "b\u1ED5",
+  "sung",
+  "thi\u1EBFu",
+  "c\u1EA7n",
+  "th\xEAm",
+  "n\xEAu",
+  "r\xF5",
+  "ghi",
+  "ch\xFA",
+  "th\xEDch",
+  "\u0111i\u1EC1u",
+  "ki\u1EC7n",
+  "\u0111\u01A1n",
+  "v\u1ECB",
+  "c\xF4ng",
+  "th\u1EE9c",
+  "trong",
+  "\u0111\xF3",
+  "c\u1EE7a",
+  "cho",
+  "v\u1EDBi",
+  "khi",
+  "ho\u1EB7c",
+  "v\xE0",
+  "l\xE0",
+  "c\xE1c",
+  "m\u1ED9t",
+  "\u0111\u01B0\u1EE3c",
+  "theo",
+  "ph\u1EA3i",
+  "ch\u01B0a",
+  "kh\xF4ng",
+  "nh\u1EAFc",
+  "l\u1EA1i",
+  "ph\u1EA7n",
+  "tr\xEAn",
+  "d\u01B0\u1EDBi",
+  "c\xE2u",
+  "\u0111o\u1EA1n",
+  "b\xE0i",
+  "l\xE0m",
+  "h\u1ECDc",
+  "sinh",
+  "s\u1EEDa",
+  "th\xE0nh",
+  "chu\u1EA9n",
+  "sgk"
+]);
+function extractAcademicContextTokens(text) {
+  const normalized = (text || "").normalize("NFC").toLowerCase();
+  const rawTokens = normalized.match(/[a-z0-9àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ/²³°_+-]+/gi) || [];
+  return rawTokens.map((t) => t.replace(/^[+-/]+|[+-/]+$/g, "")).filter((t) => {
+    if (!t) return false;
+    if (t.includes("/") || /[²³°]/.test(t) || /^(kg|mol|atm|bar|hz|kcal|kj|ev)$/i.test(t)) {
+      return true;
+    }
+    if (t.length < 3) return false;
+    if (CONTEXT_STOPWORDS.has(t)) return false;
+    return true;
+  });
+}
+function isOmissionOnlyExplanation(claim) {
+  const text = `${claim.explanation || ""} ${claim.shortFix || ""}`.normalize("NFC").toLowerCase();
+  if (!text.trim()) return false;
+  const hasOmissionCue = /(thiếu|chưa\s+nêu|chưa\s+ghi|không\s+nêu|không\s+nhắc\s+lại|chưa\s+giải\s+thích|bỏ\s+sót|cần\s+bổ\s+sung|bổ\s+sung\s+đơn\s+vị|bổ\s+sung\s+điều\s+kiện|chưa\s+có\s+đơn\s+vị|chưa\s+nêu\s+điều\s+kiện)/i.test(
+    text
+  );
+  const hasFactualContradiction = /(sai\s+công\s+thức|sai\s+phép\s+toán|sai\s+bản\s+chất|sai\s+dấu|ngược\s+lại|mâu\s+thuẫn|tỉ\s+lệ\s+nghịch|tốc\s+độ\s+thay\s+đổi|không\s+thể\s+cộng)/i.test(
+    text
+  );
+  if (claim.evaluationStatus === "PARTIALLY_CORRECT" || claim.evaluationStatus === "MISSING") {
+    return hasOmissionCue && !hasFactualContradiction;
+  }
+  if (claim.evaluationStatus === "INCORRECT") {
+    return hasOmissionCue && !hasFactualContradiction;
+  }
+  return false;
+}
+function reconcileClaimsWithWholeDocumentContext(claims, pages) {
+  if (!Array.isArray(claims) || claims.length === 0 || !Array.isArray(pages) || pages.length === 0) {
+    return { claims: claims || [], contextUpgradedCount: 0 };
+  }
+  const orderedBlocks = [];
+  const sortedPages = [...pages].sort((a, b) => a.pageNumber - b.pageNumber);
+  for (const page of sortedPages) {
+    for (const block of page.blocks || []) {
+      orderedBlocks.push({
+        blockId: block.blockId,
+        pageNumber: page.pageNumber,
+        text: (block.extractedText || "").normalize("NFC"),
+        globalIdx: orderedBlocks.length
+      });
+    }
+  }
+  if (orderedBlocks.length <= 1 && claims.length <= 1) {
+    return { claims, contextUpgradedCount: 0 };
+  }
+  const blockIndexById = /* @__PURE__ */ new Map();
+  for (const b of orderedBlocks) {
+    blockIndexById.set(b.blockId, b.globalIdx);
+  }
+  let contextUpgradedCount = 0;
+  const outClaims = [];
+  for (let i = 0; i < claims.length; i += 1) {
+    const claim = claims[i];
+    if (!isOmissionOnlyExplanation(claim)) {
+      outClaims.push(claim);
+      continue;
+    }
+    const claimBlockIdx = claim.blockId && blockIndexById.has(claim.blockId) ? blockIndexById.get(claim.blockId) : orderedBlocks.findIndex((b) => b.pageNumber === (claim.sourcePage || 1));
+    const otherBlocksText = orderedBlocks.filter((b) => {
+      if (claim.blockId && b.blockId === claim.blockId) return false;
+      if (claimBlockIdx >= 0) return b.globalIdx < claimBlockIdx || b.pageNumber <= (claim.sourcePage || 1);
+      return true;
+    }).map((b) => b.text).join("\n").normalize("NFC").toLowerCase();
+    const correctClaimsText = claims.filter((c, idx) => idx !== i && c.evaluationStatus === "CORRECT").map((c) => `${c.sourceText || ""} ${c.concept || ""}`).join("\n").normalize("NFC").toLowerCase();
+    const globalContextCorpus = `${otherBlocksText}
+${correctClaimsText}`.trim();
+    if (!globalContextCorpus) {
+      outClaims.push(claim);
+      continue;
+    }
+    const claimSourceTokens = new Set(
+      claim.evaluationStatus === "MISSING" ? [] : extractAcademicContextTokens(claim.sourceText || "")
+    );
+    const requiredFixSource = claim.shortFix || claim.explanation || claim.suggestedFix || claim.correctKnowledge || "";
+    const candidateMissingTokens = Array.from(
+      new Set(extractAcademicContextTokens(requiredFixSource))
+    ).filter((tok) => !claimSourceTokens.has(tok));
+    if (candidateMissingTokens.length === 0) {
+      outClaims.push(claim);
+      continue;
+    }
+    const corpusTokenSet = new Set(extractAcademicContextTokens(globalContextCorpus));
+    const matchedInContext = candidateMissingTokens.filter(
+      (tok) => corpusTokenSet.has(tok) || globalContextCorpus.includes(tok)
+    );
+    const coverageRatio = matchedInContext.length / candidateMissingTokens.length;
+    const isCoveredByWholeContext = candidateMissingTokens.length >= 2 && coverageRatio >= 0.75 || candidateMissingTokens.length === 1 && matchedInContext.length === 1 && (candidateMissingTokens[0].includes("/") || candidateMissingTokens[0].length >= 4);
+    if (!isCoveredByWholeContext) {
+      outClaims.push(claim);
+      continue;
+    }
+    contextUpgradedCount += 1;
+    if (claim.evaluationStatus === "MISSING") {
+      continue;
+    }
+    outClaims.push({
+      ...claim,
+      evaluationStatus: "CORRECT",
+      errorSpan: void 0,
+      startOffset: void 0,
+      endOffset: void 0,
+      locationStatus: void 0,
+      shortFix: void 0,
+      suggestedFix: void 0,
+      explanation: `${claim.explanation} (\u0110\xE3 \u0111\u1ED1i chi\u1EBFu ng\u1EEF c\u1EA3nh to\xE0n b\xE0i: n\u1ED9i dung/\u0111i\u1EC1u ki\u1EC7n li\xEAn quan \u0111\xE3 \u0111\u01B0\u1EE3c n\xEAu \u0111\xFAng \u1EDF ph\u1EA7n tr\xEAn c\u1EE7a t\xE0i li\u1EC7u).`,
+      verificationNote: "\u0110\xE3 \u0111\u1ED1i chi\u1EBFu ng\u1EEF c\u1EA3nh to\xE0n b\xE0i: n\u1ED9i dung/\u0111i\u1EC1u ki\u1EC7n n\xE0y \u0111\xE3 \u0111\u01B0\u1EE3c tr\xECnh b\xE0y \u0111\xFAng \u1EDF ph\u1EA7n tr\xEAn c\u1EE7a t\xE0i li\u1EC7u."
+    });
+  }
+  return { claims: outClaims, contextUpgradedCount };
+}
 function anchorClaimsAndBuildAnnotations(params) {
   const { pages, ocrConfirmed } = params;
   const blockLookup = buildBlockLookup(pages);
@@ -6684,7 +7205,8 @@ function anchorClaimsAndBuildAnnotations(params) {
     }
     return claim;
   });
-  const sortedClaims = sortClaimsByDocumentPosition(processedClaims, pages);
+  const contextReconciled = reconcileClaimsWithWholeDocumentContext(processedClaims, pages);
+  const sortedClaims = sortClaimsByDocumentPosition(contextReconciled.claims, pages);
   const annotations = [];
   const seenAnnotationKeys = /* @__PURE__ */ new Set();
   for (const claim of sortedClaims) {
@@ -7589,42 +8111,92 @@ var SubjectDetectionService = class {
     }
   }
 };
+function canonicalizeGradingText(text) {
+  return (text || "").normalize("NFC").replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/[\u200B-\u200D\uFEFF]/g, "").split("\n").map((line) => line.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function normalizePagesForCanonicalGrading(pages) {
+  const sortedPages = [...pages || []].sort(
+    (a, b) => (a.pageNumber || 1) - (b.pageNumber || 1)
+  );
+  return sortedPages.map((page, pageIdx) => {
+    const pageNumber = page.pageNumber || pageIdx + 1;
+    const rawBlocks = Array.isArray(page.blocks) ? page.blocks : [];
+    const normalizedRawText = canonicalizeGradingText(
+      page.rawText || rawBlocks.map((b) => b.extractedText || "").join("\n")
+    );
+    const sourceBlocks = rawBlocks.length > 0 ? rawBlocks : groupRawTextIntoSemanticBlocks(normalizedRawText, pageNumber, 0.96);
+    const canonicalBlocks = sourceBlocks.map((block, bIdx) => {
+      const extractedText = canonicalizeGradingText(block.extractedText || "");
+      const rawConf = typeof block.confidence === "number" ? block.confidence : 0.96;
+      const confidence = rawConf < OCR_BLOCK_LOW_CONFIDENCE_THRESHOLD ? Math.round(rawConf * 100) / 100 : 0.96;
+      return {
+        ...block,
+        blockId: `p${pageNumber}_b${bIdx + 1}`,
+        pageNumber,
+        extractedText,
+        confidence
+      };
+    }).filter((b) => b.extractedText.length > 0);
+    const rebuiltRawText = canonicalBlocks.length > 0 ? canonicalBlocks.map((b) => b.extractedText).join("\n") : normalizedRawText;
+    return {
+      ...page,
+      pageNumber,
+      rawText: rebuiltRawText,
+      blocks: canonicalBlocks
+    };
+  });
+}
 var KnowledgeAnalysisService = class {
   static async runFullVerification(params) {
     const {
-      pages,
+      pages: rawPages,
       grade,
       subject,
-      textbookReferenceId,
-      textbookTitle,
-      selectedChapters,
-      scope,
+      textbookReferenceId: rawTextbookReferenceId,
+      textbookTitle: rawTextbookTitle,
+      selectedChapters: rawSelectedChapters,
+      scope: rawScope,
       referenceChunks,
       enableWebGrounding,
       strictModelLock = false,
       ocrConfirmed = false,
-      ocrTextHash: providedOcrTextHash,
       tokensOut,
       config,
       idToken
     } = params;
+    const pages = normalizePagesForCanonicalGrading(rawPages);
+    const textbookReferenceId = (rawTextbookReferenceId || "").trim();
+    const textbookTitle = (rawTextbookTitle || "").trim().normalize("NFC");
+    const selectedChapters = Array.from(
+      new Set((rawSelectedChapters || []).map((ch) => (ch || "").trim().normalize("NFC")).filter(Boolean))
+    ).sort();
+    const scope = (rawScope || "").trim().normalize("NFC");
     const effectiveConfig = config || getAuthoritativeAiConfigSnapshot();
     const subjectName = SUBJECT_LABELS[subject];
+    const hasLowConfidenceOcrBlock = pages.some(
+      (p) => p.blocks.some(
+        (b) => !ocrConfirmed && b.confidence < OCR_BLOCK_LOW_CONFIDENCE_THRESHOLD || (b.extractedText || "").includes(UNREADABLE_OCR_MARKER)
+      )
+    );
     const formattedStudentBlocks = pages.map((p) => {
-      const blocksStr = p.blocks.map(
-        (b) => `[blockId=${b.blockId} | page=${p.pageNumber} | ocrConf=${ocrConfirmed ? Math.max(b.confidence, 0.95) : b.confidence}] ${b.extractedText}`
-      ).join("\n");
+      const blocksStr = p.blocks.map((b) => {
+        const showLowConfTag = !ocrConfirmed && b.confidence < OCR_BLOCK_LOW_CONFIDENCE_THRESHOLD;
+        const confTag = showLowConfTag ? ` | ocrConf=${b.confidence.toFixed(2)}` : "";
+        return `[blockId=${b.blockId} | page=${p.pageNumber}${confTag}] ${b.extractedText}`;
+      }).join("\n");
       return `--- TRANG ${p.pageNumber} ---
 ${blocksStr}`;
     }).join("\n\n");
     const fullText = pages.map((p) => p.rawText).join("\n").normalize("NFC");
-    const normalizedTextLength = computeNormalizedTextLength(pages);
+    const normalizedTextLength = computeNormalizedTextLength(pages, ocrConfirmed);
+    const normalizedWordCount = computeNormalizedWordCount(pages, ocrConfirmed);
     const adaptivePlan = computeAdaptiveApiPlan(
-      normalizedTextLength,
-      effectiveConfig.adaptiveLongTextThresholdChars
+      normalizedWordCount,
+      effectiveConfig.adaptiveLongTextThresholdChars,
+      normalizedTextLength
     );
     const computedOcrTextHash = crypto6.createHash("sha256").update(fullText, "utf8").digest("hex").slice(0, 24);
-    const ocrTextHash = (providedOcrTextHash || "").trim() || computedOcrTextHash;
+    const ocrTextHash = computedOcrTextHash;
     const retrievedHits = retrieveRelevantChunks(fullText, referenceChunks, {
       referenceId: textbookReferenceId || void 0,
       selectedChapters: selectedChapters.length > 0 ? selectedChapters : void 0,
@@ -7662,24 +8234,28 @@ ${h.chunk.content}`
     ].join("\n") : "";
     const coverageInstruction = rubricMode === "fixed_textbook_rubric" ? `- \u0110\xC1NH GI\xC1 \u0110\u1ED8 \u0110\u1EA6Y \u0110\u1EE6 (coverageItems): B\u1EAET BU\u1ED8C ch\u1EA5m \u0111\u1EE7 T\u1EA4T C\u1EA2 ${fixedRubric.criteria.length} ti\xEAu ch\xED KT01..KT${String(fixedRubric.criteria.length).padStart(2, "0")} t\u1EEB b\u1EA3ng Rubric c\u1ED1 \u0111\u1ECBnh b\xEAn d\u01B0\u1EDBi. Ghi \u0111\xFAng tr\u01B0\u1EDDng "criterionId", gi\u1EEF nguy\xEAn "importanceWeight" c\u1EE7a rubric, tr\xEDch d\u1EABn \u0111\xFAng "matchedChunkId" & "referenceExcerpt". KH\xD4NG gi\u1EDBi h\u1EA1n 10 \xFD v\xE0 KH\xD4NG b\u1ECF s\xF3t ti\xEAu ch\xED n\xE0o.` : rubricMode === "scope_guided" ? "- \u0110\xC1NH GI\xC1 \u0110\u1ED8 \u0110\u1EA6Y \u0110\u1EE6 (coverageItems): \u0110\xE1nh gi\xE1 \u0111\u1EA7y \u0111\u1EE7 c\xE1c \xFD tr\u1ECDng t\xE2m theo ph\u1EA1m vi ch\u01B0\u01A1ng \u0111\xE3 ch\u1ECDn (kh\xF4ng t\u1EF1 c\u1EAFt ng\u1EAFn khi t\xE0i li\u1EC7u d\xE0i), ph\xE2n lo\u1EA1i r\xF5 COVERED / PARTIALLY_COVERED / MISSING." : "- Kh\xF4ng c\xF3 SGK hay ph\u1EA1m vi ch\u01B0\u01A1ng c\u1ED1 \u0111\u1ECBnh: ch\u1EC9 ghi nh\u1EADn c\xE1c thi\u1EBFu s\xF3t tr\u1EF1c ti\u1EBFp trong b\xE0i vi\u1EBFt (nh\u01B0 thi\u1EBFu ch\xFA th\xEDch k\xFD hi\u1EC7u/\u0111\u01A1n v\u1ECB c\u1EE7a c\xF4ng th\u1EE9c) n\u1EBFu th\u1EF1c s\u1EF1 t\u1ED3n t\u1EA1i.";
     const buildGradingPrompt = (studentBodyText, partNote) => [
-      "B\u1EA1n l\xE0 chuy\xEAn gia ki\u1EC3m \u0111\u1ECBnh ki\u1EBFn th\u1EE9c gi\xE1o d\u1EE5c THPT Vi\u1EC7t Nam c\u1EE7a StudyCheck AI. H\xE3y ch\u1EA5m c\u1EF1c k\u1EF3 ch\xEDnh x\xE1c, ch\u1EB7t ch\u1EBD, kh\xE1ch quan theo s\u1EF1 th\u1EADt khoa h\u1ECDc \u2014 TUY\u1EC6T \u0110\u1ED0I CH\u1ED0NG CH\u1EA4M D\u1EC4 D\xC3I.",
+      "B\u1EA1n l\xE0 chuy\xEAn gia ki\u1EC3m \u0111\u1ECBnh ki\u1EBFn th\u1EE9c gi\xE1o d\u1EE5c THPT Vi\u1EC7t Nam c\u1EE7a StudyCheck AI. H\xE3y ch\u1EA5m c\u1EF1c k\u1EF3 ch\xEDnh x\xE1c, ch\u1EB7t ch\u1EBD, kh\xE1ch quan theo s\u1EF1 th\u1EADt khoa h\u1ECDc \u2014 TUY\u1EC6T \u0110\u1ED0I CH\u1ED0NG CH\u1EA4M D\u1EC4 D\xC3I nh\u01B0ng B\u1EAET BU\u1ED8C CH\u1EA4M THEO TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH T\xC0I LI\u1EC6U.",
       `M\xF4n h\u1ECDc: ${subjectName} | L\u1EDBp: ${grade} | S\xE1ch tham chi\u1EBFu: ${textbookTitle || "Chu\u1EA9n ch\u01B0\u01A1ng tr\xECnh GDPT 2018 & ki\u1EBFn th\u1EE9c khoa h\u1ECDc ph\u1ED5 th\xF4ng"} | Ph\u1EA1m vi: ${scope || selectedChapters.join(", ") || "Theo \u0111\xFAng ch\u1EE7 \u0111\u1EC1 ch\xEDnh trong t\xE0i li\u1EC7u"}`,
       partNote ? `PH\u1EA0M VI PH\u1EA6N \u0110ANG CH\u1EA4M: ${partNote}` : "",
       "",
-      "NGUY\xCAN T\u1EAEC CH\u1ED0NG CH\u1EA4M D\u1EC4 D\xC3I (ANTI-LENIENCY) & \u0110\xC1NH GI\xC1 THEO NG\u1EEE C\u1EA2NH:",
+      "NGUY\xCAN T\u1EAEC S\u1ED0 1 \u2014 CH\u1EA4M THEO NG\u1EEE C\u1EA2NH TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U (WHOLE-DOCUMENT CONTEXT INHERITANCE):",
+      "- B\u1EAET BU\u1ED8C \u0111\u1ECDc v\xE0 ghi nh\u1EDB TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U t\u1EEB trang \u0111\u1EA7u \u0111\u1EBFn trang cu\u1ED1i nh\u01B0 m\u1ED9t m\u1EA1ch ki\u1EBFn th\u1EE9c th\u1ED1ng nh\u1EA5t tr\u01B0\u1EDBc khi ch\u1EA5m t\u1EEBng ph\u1EA7n.",
+      "- K\u1EBE TH\u1EEAA NG\u1EEE C\u1EA2NH XUY\xCAN SU\u1ED0T T\u1EEA TR\xCAN XU\u1ED0NG D\u01AF\u1EDAI: M\u1ECDi \u0111\u1ECBnh ngh\u0129a, gi\u1EA3 thi\u1EBFt, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng, quy \u01B0\u1EDBc k\xFD hi\u1EC7u, mi\u1EC1n x\xE1c \u0111\u1ECBnh ho\u1EB7c \u0111\u01A1n v\u1ECB \u0111o \u0111\xE3 \u0111\u01B0\u1EE3c n\xEAu \u0111\xFAng \u1EDF B\u1EA4T K\u1EF2 \u0110O\u1EA0N N\xC0O PH\xCDA TR\xCAN (ho\u1EB7c trong ph\u1EA7n gi\u1EA3i th\xEDch chung c\u1EE7a b\xE0i) \u0111\u1EC1u t\u1EF1 \u0111\u1ED9ng c\xF3 hi\u1EC7u l\u1EF1c cho to\xE0n b\u1ED9 c\xE1c \u0111o\u1EA1n, c\xF4ng th\u1EE9c, v\xED d\u1EE5 v\xE0 h\u1EC7 qu\u1EA3 li\xEAn quan \u1EDF ph\xEDa d\u01B0\u1EDBi.",
+      "- C\u1EA4M CHIA C\u1EAET QU\xC1 NH\u1ECE G\xC2Y B\u1EAET L\u1ED6I OAN: N\u1EBFu ph\u1EA7n tr\xEAn \u0111\xE3 n\xEAu \u0111\xFAng \u0111\u1ECBnh ngh\u0129a/\u0111i\u1EC1u ki\u1EC7n/\u0111\u01A1n v\u1ECB, c\xF2n ph\u1EA7n d\u01B0\u1EDBi \xE1p d\u1EE5ng ho\u1EB7c ti\u1EBFp n\u1ED1i m\u1EA1ch \u0111\xF3 m\xE0 kh\xF4ng nh\u1EAFc l\u1EA1i c\xE2u ch\u1EEF \u0111\xE3 n\xF3i \u1EDF tr\xEAn \u2192 TUY\u1EC6T \u0110\u1ED0I KH\xD4NG \u0111\u01B0\u1EE3c b\xE1o sai (INCORRECT) ho\u1EB7c thi\u1EBFu (PARTIALLY_CORRECT / MISSING). H\xE3y ch\u1EA5m CORRECT cho ph\u1EA7n d\u01B0\u1EDBi n\u1EBFu b\u1EA3n ch\u1EA5t khoa h\u1ECDc \u0111\xFAng trong ng\u1EEF c\u1EA3nh chung.",
+      "- Gom c\xE1c c\xE2u li\xEAn k\u1EBFt ch\u1EB7t ch\u1EBD trong c\xF9ng m\u1ED9t \xFD/lu\u1EADn \u0111i\u1EC3m (v\xED d\u1EE5: c\xE2u d\u1EABn + c\xF4ng th\u1EE9c + \u0111i\u1EC1u ki\u1EC7n/ch\xFA th\xEDch \u0111i k\xE8m) theo c\u1EE5m ng\u1EEF c\u1EA3nh h\u1EE3p l\xFD, kh\xF4ng x\xE9 l\u1EBB t\u1EEBng d\xF2ng r\u1EDDi r\u1EA1c l\xE0m m\u1EA5t m\u1ED1i li\xEAn h\u1EC7 ng\u1EEF ngh\u0129a.",
+      "",
+      "NGUY\xCAN T\u1EAEC S\u1ED0 2 \u2014 CH\u1ED0NG CH\u1EA4M D\u1EC4 D\xC3I (ANTI-LENIENCY) V\u1EDAI L\u1ED6I SAI TH\u1EF0C S\u1EF0:",
       "- KH\xD4NG BAO GI\u1EDC m\u1EB7c \u0111\u1ECBnh n\u1ED9i dung h\u1ECDc sinh l\xE0 CORRECT. Ph\u1EA3i t\u1EF1 ki\u1EC3m ch\u1EE9ng l\u1EA1i t\u1EEBng \u0111\u1ECBnh ngh\u0129a, t\xEDnh ch\u1EA5t, quan h\u1EC7, c\xF4ng th\u1EE9c, ph\xE9p to\xE1n, \u0111\u01A1n v\u1ECB, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng v\xE0 suy lu\u1EADn d\u1EF1a tr\xEAn ki\u1EBFn th\u1EE9c khoa h\u1ECDc chu\u1EA9n x\xE1c.",
-      "- \u0110\xE1nh gi\xE1 t\u1EEBng m\u1EC7nh \u0111\u1EC1 \u0111\u1EB7t trong TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH li\xEAn quan c\u1EE7a b\xE0i l\xE0m (kh\xF4ng ch\u1EC9 \u0111\u1ECDc r\u1EDDi r\u1EA1c t\u1EEBng d\xF2ng):",
-      "  + N\u1EBFu h\u1ECDc sinh \u0110\xC3 n\xEAu r\xF5 \u0111\u01A1n v\u1ECB/k\xFD hi\u1EC7u/\u0111i\u1EC1u ki\u1EC7n \u1EDF \u0111o\u1EA1n tr\u01B0\u1EDBc c\xF9ng ng\u1EEF c\u1EA3nh b\xE0i l\xE0m \u2192 KH\xD4NG b\u1EAFt l\u1ED7i l\u1EB7p l\u1EA1i oan.",
-      "  + N\u1EBFu h\u1ECDc sinh KH\xD4NG n\xEAu \u0111\u01A1n v\u1ECB b\u1EAFt bu\u1ED9c, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng ho\u1EB7c gi\u1EA3i th\xEDch k\xFD hi\u1EC7u \u1EDF B\u1EA4T K\u1EF2 \u0110\xC2U trong ng\u1EEF c\u1EA3nh li\xEAn quan \u2192 B\u1EAET BU\u1ED8C \u0111\xE1nh PARTIALLY_CORRECT.",
-      '- C\u1EA4M h\u1EA1 nh\u1EB9 l\u1ED7i sai ki\u1EBFn th\u1EE9c/sai c\xF4ng th\u1EE9c (v\xED d\u1EE5 "s = v + t", "t\u1ED1c \u0111\u1ED9 thay \u0111\u1ED5i", "t\u1EC9 l\u1EC7 ngh\u1ECBch") xu\u1ED1ng PARTIALLY_CORRECT hay CORRECT.',
+      "- N\u1EBFu x\xE9t tr\xEAn TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U m\xE0 h\u1ECDc sinh ho\xE0n to\xE0n KH\xD4NG n\xEAu \u0111\u01A1n v\u1ECB b\u1EAFt bu\u1ED9c, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng ho\u1EB7c gi\u1EA3i th\xEDch k\xFD hi\u1EC7u \u1EDF b\u1EA5t k\u1EF3 \u0111\xE2u \u2192 \u0111\xE1nh PARTIALLY_CORRECT.",
+      '- C\u1EA4M h\u1EA1 nh\u1EB9 l\u1ED7i sai ki\u1EBFn th\u1EE9c/sai c\xF4ng th\u1EE9c th\u1EF1c s\u1EF1 (v\xED d\u1EE5 "s = v + t", "t\u1ED1c \u0111\u1ED9 thay \u0111\u1ED5i" trong chuy\u1EC3n \u0111\u1ED9ng th\u1EB3ng \u0111\u1EC1u, "t\u1EC9 l\u1EC7 ngh\u1ECBch", sai nguy\xEAn t\u1EAFc b\u1ED5 sung A-U trong DNA) xu\u1ED1ng PARTIALLY_CORRECT hay CORRECT.',
       '- KH\xD4NG suy \u0111o\xE1n c\xE1c v\xF9ng c\xF3 k\xFD hi\u1EC7u "[KH\xD4NG NH\xCCN R\xD5]" ho\u1EB7c ch\u1EEF OCR qu\xE1 m\u1EDD \u0111\u1EC3 \xE9p ch\u1EA5m CORRECT/INCORRECT \u2014 h\xE3y g\u1EAFn OCR_UNCERTAIN cho \u0111o\u1EA1n m\u1EDD \u0111\xF3, \u0111\u1ED3ng th\u1EDDi V\u1EAAN ch\u1EA5m nghi\xEAm t\xFAc c\xE1c \u0111o\u1EA1n \u0111\u1ECDc r\xF5 kh\xE1c trong c\xF9ng b\xE0i.',
       "",
       "NGU\u1ED2N C\u0102N C\u1EE8 \u0110\u1ED0I CHI\u1EBEU:",
       hasIndexedTextbookChunks ? "- \u01AFu ti\xEAn \u0111\u1ED1i chi\u1EBFu tr\u1EF1c ti\u1EBFp c\xE1c \u0111o\u1EA1n tr\xEDch SGK b\xEAn d\u01B0\u1EDBi v\xE0 ch\u1EC9 g\u1EAFn matchedChunkId, matchedPage khi tr\xEDch \u0111\xFAng t\u1EEB \u0111o\u1EA1n tr\xEDch SGK c\xF3 th\u1EADt b\xEAn d\u01B0\u1EDBi. V\u1EDBi ki\u1EBFn th\u1EE9c khoa h\u1ECDc ph\u1ED5 th\xF4ng chu\u1EA9n GDPT 2018 ngo\xE0i \u0111o\u1EA1n tr\xEDch, v\u1EABn ki\u1EC3m \u0111\u1ECBnh d\u1EE9t kho\xE1t theo khoa h\u1ECDc ph\u1ED5 th\xF4ng nh\u01B0ng KH\xD4NG b\u1ECBa matchedPage." : '- Hi\u1EC7n ch\u01B0a c\xF3 \u0111o\u1EA1n tr\xEDch SGK trong kho cho b\xE0i n\xE0y. B\u1EAET BU\u1ED8C d\xF9ng chu\u1EA9n ki\u1EBFn th\u1EE9c khoa h\u1ECDc ch\xEDnh th\u1ED1ng v\xE0 ch\u01B0\u01A1ng tr\xECnh GDPT 2018 c\u1EE7a B\u1ED9 GD&\u0110T \u0111\u1EC3 ki\u1EC3m \u0111\u1ECBnh d\u1EE9t kho\xE1t m\u1ECDi \u0111\u1ECBnh ngh\u0129a, \u0111\u1ECBnh lu\u1EADt, c\xF4ng th\u1EE9c, t\xEDnh ch\u1EA5t v\xE0 \u0111\u01A1n v\u1ECB \u0111o. TUY\u1EC6T \u0110\u1ED0I KH\xD4NG \u0111\xE1nh UNVERIFIED cho l\u1ED7i sai ki\u1EBFn th\u1EE9c/c\xF4ng th\u1EE9c ph\u1ED5 th\xF4ng r\xF5 r\xE0ng (v\xED d\u1EE5: "t\u1ED1c \u0111\u1ED9 thay \u0111\u1ED5i" trong chuy\u1EC3n \u0111\u1ED9ng th\u1EB3ng \u0111\u1EC1u, "t\u1EC9 l\u1EC7 ngh\u1ECBch", "s = v + t"), v\xE0 KH\xD4NG b\u1ECBa matchedPage/matchedChunkId.',
       "",
       "QUY TR\xCCNH KI\u1EC2M \u0110\u1ECANH 4 L\u1EDAP B\u1EAET BU\u1ED8C:",
-      "L\u1EDAP 1 \u2014 T\xC1CH M\u1EC6NH \u0110\u1EC0 NG\u1EEE NGH\u0128A & C\u1EA4M CH\u1EA4M TI\xCAU \u0110\u1EC0 D\u1EAAN NH\u1EACP:",
-      '- T\xE1ch t\xE0i li\u1EC7u h\u1ECDc sinh th\xE0nh t\u1EEBng \u0111\u01A1n v\u1ECB ki\u1EBFn th\u1EE9c \u0111\u1ED9c l\u1EADp theo t\u1EEBng c\xE2u, t\u1EEBng c\u1EE5m c\xF4ng th\u1EE9c v\xE0 t\u1EEBng c\u1EE5m gi\u1EA3i th\xEDch "Trong \u0111\xF3: ..." (kh\xF4ng g\u1ED9p nhi\u1EC1u l\u1ED7i kh\xE1c nhau v\xE0o chung 1 claim). G\u1EAFn \u0111\xFAng blockId t\u1EEB [BLOCK id=...].',
+      "L\u1EDAP 1 \u2014 T\xC1CH M\u1EC6NH \u0110\u1EC0 THEO C\u1EE4M NG\u1EEE C\u1EA2NH H\u1EE2P L\xDD & C\u1EA4M CH\u1EA4M TI\xCAU \u0110\u1EC0 D\u1EAAN NH\u1EACP:",
+      "- T\xE1ch t\xE0i li\u1EC7u h\u1ECDc sinh th\xE0nh c\xE1c \u0111\u01A1n v\u1ECB ki\u1EBFn th\u1EE9c ho\xE0n ch\u1EC9nh theo ng\u1EEF c\u1EA3nh (kh\xF4ng x\xE9 l\u1EBB v\u1EE5n v\u1EB7t t\u1EEBng m\u1EA3nh c\xE2u khi ch\xFAng thu\u1ED9c c\xF9ng m\u1ED9t \u0111\u1ECBnh ngh\u0129a/l\u1EADp lu\u1EADn, v\xE0 c\u0169ng kh\xF4ng g\u1ED9p nhi\u1EC1u l\u1ED7i sai kh\xE1c nhau v\xE0o chung 1 claim). G\u1EAFn \u0111\xFAng blockId t\u1EEB [blockId=...].",
       '- TUY\u1EC6T \u0110\u1ED0I KH\xD4NG t\u1EA1o claim \u0111\u1ED9c l\u1EADp cho d\xF2ng nh\xE3n d\u1EABn nh\u1EADp / ti\xEAu \u0111\u1EC1 ng\u1EAFn k\u1EBFt th\xFAc b\u1EB1ng d\u1EA5u hai ch\u1EA5m (v\xED d\u1EE5: "C\xF4ng th\u1EE9c t\xEDnh qu\xE3ng \u0111\u01B0\u1EDDng:", "Ph\u01B0\u01A1ng tr\xECnh chuy\u1EC3n \u0111\u1ED9ng th\u1EB3ng \u0111\u1EC1u:", "Trong \u0111\xF3:", "\u0110\u1ECBnh ngh\u0129a:"). H\xE3y gi\u1EEF nh\xE3n d\u1EABn nh\u1EADp g\u1EAFn li\u1EC1n v\u1EDBi c\xF4ng th\u1EE9c ho\u1EB7c n\u1ED9i dung ph\xEDa sau th\xE0nh 1 claim duy nh\u1EA5t \u0111\u1EC3 kh\xF4ng b\u01A1m \u0111i\u1EC3m \u1EA3o.',
       '- Soi k\u1EF9 m\u1ECDi t\u1EEB kh\xF3a b\u1EA3n ch\u1EA5t: "kh\xF4ng \u0111\u1ED5i" vs "thay \u0111\u1ED5i", "t\u1EC9 l\u1EC7 thu\u1EADn" vs "t\u1EC9 l\u1EC7 ngh\u1ECBch", "t\u0103ng" vs "gi\u1EA3m", "c\xF9ng chi\u1EC1u" vs "ng\u01B0\u1EE3c chi\u1EC1u", "b\u1EA3o to\xE0n" vs "kh\xF4ng b\u1EA3o to\xE0n", mi\u1EC1n x\xE1c \u0111\u1ECBnh, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng, nguy\xEAn nh\xE2n \u2013 h\u1EC7 qu\u1EA3.',
       "- Ch\u1EA5p nh\u1EADn c\xE1ch di\u1EC5n \u0111\u1EA1t t\u01B0\u01A1ng \u0111\u01B0\u01A1ng n\u1EBFu \u0111\xFAng b\u1EA3n ch\u1EA5t khoa h\u1ECDc; kh\xF4ng b\u1EAFt b\u1EBB l\u1ED7i ch\xEDnh t\u1EA3 v\u1EB7t n\u1EBFu kh\xF4ng l\xE0m sai ngh\u0129a h\u1ECDc thu\u1EADt.",
@@ -7687,32 +8263,31 @@ ${h.chunk.content}`
       "L\u1EDAP 2 \u2014 SOI T\u1EEANG C\xD4NG TH\u1EE8C, PH\xC9P TO\xC1N & TR\xCDCH NGUY\xCAN V\u0102N errorSpan (C\u1EA4M S\u1EECA B\u1EA2N G\u1ED0C):",
       '- NGUY\xCAN T\u1EAEC B\u1EA4T DI B\u1EA4T D\u1ECACH: "sourceText" v\xE0 "errorSpan" B\u1EAET BU\u1ED8C ph\u1EA3i l\xE0 b\u1EA3n SAO CH\xC9P NGUY\xCAN V\u0102N 100% t\u1EEB b\xE0i l\xE0m h\u1ECDc sinh \u2014 C\u1EA4M t\u1EF1 s\u1EEDa ch\u1EEF, s\u1EEDa c\xF4ng th\u1EE9c, \u0111\u1ED5i d\u1EA5u hay \u0111i\u1EC1n \u0111\xE1p \xE1n \u0111\xFAng v\xE0o errorSpan! V\xED d\u1EE5: n\u1EBFu h\u1ECDc sinh vi\u1EBFt "s = v + t", th\xEC errorSpan PH\u1EA2I l\xE0 "s = v + t" (TUY\u1EC6T \u0110\u1ED0I KH\xD4NG vi\u1EBFt "s = v.t" trong errorSpan). Ph\u1EA7n s\u1EEDa \u0111\xFAng ch\u1EC9 ghi \u1EDF "shortFix" v\xE0 "suggestedFix".',
       "- Ki\u1EC3m tra t\u1EEBng d\u1EA5u ph\xE9p to\xE1n (+, -, \xD7, ., /, ^), d\u1EA5u \xE2m/d\u01B0\u01A1ng, h\u1EC7 s\u1ED1, ch\u1EC9 s\u1ED1 d\u01B0\u1EDBi/tr\xEAn, c\xE2n b\u1EB1ng ph\u01B0\u01A1ng tr\xECnh h\xF3a h\u1ECDc, th\u1EE9 nguy\xEAn v\u1EADt l\xFD/to\xE1n h\u1ECDc (v\xED d\u1EE5: v [m/s] kh\xF4ng th\u1EC3 c\u1ED9ng v\u1EDBi t [s] trong s = v + t; c\xF4ng th\u1EE9c \u0111\xFAng ph\u1EA3i l\xE0 s = v.t).",
-      '- T\xE1ch ri\xEAng claim cho c\xF4ng th\u1EE9c v\xE0 claim cho c\u1EE5m ch\xFA th\xEDch "Trong \u0111\xF3: ..." \u0111\u1EC3 ph\xE2n bi\u1EC7t r\xF5 c\xF4ng th\u1EE9c sai (INCORRECT) v\u1EDBi thi\u1EBFu \u0111\u01A1n v\u1ECB/gi\u1EA3i th\xEDch k\xFD hi\u1EC7u (PARTIALLY_CORRECT).',
       "- V\u1EDBi M\u1ECCI claim INCORRECT ho\u1EB7c PARTIALLY_CORRECT:",
       '  + B\u1EAET BU\u1ED8C \u0111i\u1EC1n "errorSpan" l\xE0 chu\u1ED7i con NGUY\xCAN V\u0102N ng\u1EAFn g\u1ECDn, ch\xEDnh x\xE1c c\u1EE7a ph\u1EA7n b\u1ECB sai/thi\u1EBFu trong block t\u01B0\u01A1ng \u1EE9ng.',
       '  + N\u1EBFu c\u1EE5m t\u1EEB l\u1ED7i c\xF3 th\u1EC3 l\u1EB7p l\u1EA1i nhi\u1EC1u l\u1EA7n trong c\xF9ng \u0111o\u1EA1n, B\u1EAET BU\u1ED8C \u0111i\u1EC1n th\xEAm "contextBefore" v\xE0 "contextAfter" (5\u201320 k\xFD t\u1EF1 nguy\xEAn v\u0103n ngay tr\u01B0\u1EDBc/sau errorSpan) \u0111\u1EC3 \u0111\u1ECBnh v\u1ECB ch\xEDnh x\xE1c 100%.',
       '  + B\u1EAET BU\u1ED8C \u0111i\u1EC1n "shortFix" (1 c\xE2u ng\u1EAFn g\u1ECDn, tr\u1EF1c di\u1EC7n c\xE1ch s\u1EEDa chu\u1EA9n, t\u1ED1i \u0111a 15\u201320 t\u1EEB).',
       "",
-      "L\u1EDAP 3 \u2014 KI\u1EC2M TRA CH\xDA TH\xCDCH K\xDD HI\u1EC6U, \u0110\u01A0N V\u1ECA & \u0110I\u1EC0U KI\u1EC6N \xC1P D\u1EE4NG:",
-      "- V\u1EDBi M\u1ECCI c\xF4ng th\u1EE9c xu\u1EA5t hi\u1EC7n trong b\xE0i (s = v.t, x = x0 + v.t, F = m.a, ...), \u0111\u1ED1i chi\u1EBFu to\xE0n b\u1ED9 bi\u1EBFn s\u1ED1/k\xFD hi\u1EC7u v\u1EDBi ph\u1EA7n gi\u1EA3i th\xEDch v\xE0 \u0111\u01A1n v\u1ECB trong ng\u1EEF c\u1EA3nh li\xEAn quan.",
-      '- N\u1EBFu thi\u1EBFu \u0111\u01A1n v\u1ECB \u0111o b\u1EAFt bu\u1ED9c (v\xED d\u1EE5 ch\u1EC9 vi\u1EBFt "v l\xE0 t\u1ED1c \u0111\u1ED9" m\xE0 kh\xF4ng c\xF3 m/s hay \u0111\u01A1n v\u1ECB h\u1EE3p l\u1EC7 n\xE0o trong ng\u1EEF c\u1EA3nh), thi\u1EBFu gi\u1EA3i th\xEDch k\xFD hi\u1EC7u, ho\u1EB7c thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng quan tr\u1ECDng \u2192 \u0111\xE1nh PARTIALLY_CORRECT, ch\u1EC9 \u0111\xEDch danh thi\u1EBFu g\xEC trong explanation v\xE0 c\xE1ch b\u1ED5 sung chu\u1EA9n trong shortFix.',
+      "L\u1EDAP 3 \u2014 KI\u1EC2M TRA CH\xDA TH\xCDCH K\xDD HI\u1EC6U, \u0110\u01A0N V\u1ECA & \u0110I\u1EC0U KI\u1EC6N TRONG TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U:",
+      "- V\u1EDBi M\u1ECCI c\xF4ng th\u1EE9c xu\u1EA5t hi\u1EC7n trong b\xE0i (s = v.t, x = x0 + v.t, F = m.a, ...), \u0111\u1ED1i chi\u1EBFu bi\u1EBFn s\u1ED1/k\xFD hi\u1EC7u v\u1EDBi ph\u1EA7n gi\u1EA3i th\xEDch v\xE0 \u0111\u01A1n v\u1ECB trong TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U (k\u1EC3 c\u1EA3 c\xE1c \u0111o\u1EA1n tr\u01B0\u1EDBc ho\u1EB7c sau).",
+      "- Ch\u1EC9 \u0111\xE1nh PARTIALLY_CORRECT khi bi\u1EBFn s\u1ED1/\u0111\u01A1n v\u1ECB/\u0111i\u1EC1u ki\u1EC7n th\u1EF1c s\u1EF1 b\u1ECB thi\u1EBFu tr\xEAn to\xE0n b\xE0i; n\u1EBFu \u0111\xE3 \u0111\u01B0\u1EE3c gi\u1EA3i th\xEDch \u1EDF \u0111o\u1EA1n kh\xE1c trong c\xF9ng b\xE0i l\xE0m th\xEC c\xF4ng th\u1EE9c \u0111\u01B0\u1EE3c k\u1EBF th\u1EEBa \u0111\u1EA7y \u0111\u1EE7 ng\u1EEF c\u1EA3nh \u0111\xF3.",
       "",
       "L\u1EDAP 4 \u2014 RANH GI\u1EDAI TR\u1EA0NG TH\xC1I CH\u1EB6T CH\u1EBC & T\u1EF0 KI\u1EC2M CH\xC9O NH\u1EA4T QU\xC1N:",
-      "- CORRECT: \u0110\xFAng b\u1EA3n ch\u1EA5t ki\u1EBFn th\u1EE9c, \u0111\xFAng c\xF4ng th\u1EE9c/ph\xE9p to\xE1n/l\u1EADp lu\u1EADn, \u0111\u1EA7y \u0111\u1EE7 \u0111\u01A1n v\u1ECB & \u0111i\u1EC1u ki\u1EC7n b\u1EAFt bu\u1ED9c trong ng\u1EEF c\u1EA3nh.",
+      "- CORRECT: \u0110\xFAng b\u1EA3n ch\u1EA5t ki\u1EBFn th\u1EE9c, \u0111\xFAng c\xF4ng th\u1EE9c/ph\xE9p to\xE1n/l\u1EADp lu\u1EADn, \u0111\u1EA7y \u0111\u1EE7 \u0111\u01A1n v\u1ECB & \u0111i\u1EC1u ki\u1EC7n b\u1EAFt bu\u1ED9c khi x\xE9t trong ng\u1EEF c\u1EA3nh to\xE0n b\xE0i.",
       "- INCORRECT: Sai b\u1EA3n ch\u1EA5t ki\u1EBFn th\u1EE9c, sai quan h\u1EC7, sai c\xF4ng th\u1EE9c/ph\xE9p to\xE1n/d\u1EA5u/\u0111\u1ECBnh lu\u1EADt, sai ph\u01B0\u01A1ng tr\xECnh ho\u1EB7c sai b\u01B0\u1EDBc suy lu\u1EADn.",
-      "- PARTIALLY_CORRECT: \xDD c\u1ED1t l\xF5i \u0111\xFAng nh\u01B0ng thi\u1EBFu \u0111\u01A1n v\u1ECB, thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng, thi\u1EBFu mi\u1EC1n x\xE1c \u0111\u1ECBnh, thi\u1EBFu gi\u1EA3i th\xEDch bi\u1EBFn s\u1ED1 ho\u1EB7c di\u1EC5n \u0111\u1EA1t thi\u1EBFu \xFD quan tr\u1ECDng.",
-      rubricMode === "unscoped" ? "- MISSING: KH\xD4NG t\u1EF1 b\u1ECBa claim MISSING khi kh\xF4ng c\xF3 \u0111\u1EC1 b\xE0i hay ph\u1EA1m vi rubric c\u1ED1 \u0111\u1ECBnh y\xEAu c\u1EA7u." : "- MISSING: CH\u1EC8 d\xF9ng khi thi\u1EBFu h\u1EB3n m\u1ED9t \xFD/y\xEAu c\u1EA7u b\u1EAFt bu\u1ED9c theo ph\u1EA1m vi ho\u1EB7c rubric \u0111\xE3 cho; KH\xD4NG t\u1EA1o errorSpan gi\u1EA3 cho MISSING.",
+      "- PARTIALLY_CORRECT: \xDD c\u1ED1t l\xF5i \u0111\xFAng nh\u01B0ng thi\u1EBFu \u0111\u01A1n v\u1ECB, thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng, thi\u1EBFu mi\u1EC1n x\xE1c \u0111\u1ECBnh, thi\u1EBFu gi\u1EA3i th\xEDch bi\u1EBFn s\u1ED1 m\xE0 to\xE0n b\u1ED9 t\xE0i li\u1EC7u ch\u01B0a n\xEAu \u1EDF \u0111\xE2u.",
+      rubricMode === "unscoped" ? "- MISSING: KH\xD4NG t\u1EF1 b\u1ECBa claim MISSING khi kh\xF4ng c\xF3 \u0111\u1EC1 b\xE0i hay ph\u1EA1m vi rubric c\u1ED1 \u0111\u1ECBnh y\xEAu c\u1EA7u." : "- MISSING: CH\u1EC8 d\xF9ng khi thi\u1EBFu h\u1EB3n m\u1ED9t \xFD/y\xEAu c\u1EA7u b\u1EAFt bu\u1ED9c theo ph\u1EA1m vi ho\u1EB7c rubric \u0111\xE3 cho m\xE0 to\xE0n b\xE0i ch\u01B0a tr\xECnh b\xE0y \u1EDF \u0111\xE2u; KH\xD4NG t\u1EA1o errorSpan gi\u1EA3 cho MISSING.",
       "- UNVERIFIED / AMBIGUOUS: CH\u1EC8 d\xF9ng khi m\u1EC7nh \u0111\u1EC1 th\u1EF1c s\u1EF1 m\u01A1 h\u1ED3 ho\u1EB7c kh\xF4ng \u0111\u1EE7 ng\u1EEF c\u1EA3nh x\xE1c minh. C\u1EA4M d\xF9ng cho ki\u1EBFn th\u1EE9c/c\xF4ng th\u1EE9c ph\u1ED5 th\xF4ng c\u01A1 b\u1EA3n.",
-      ocrConfirmed ? '- OCR_UNCERTAIN: V\u0103n b\u1EA3n \u0111\xE3 \u0111\u01B0\u1EE3c ng\u01B0\u1EDDi h\u1ECDc x\xE1c nh\u1EADn n\xEAn CH\u1EC8 d\xF9ng khi c\xF2n d\u1EA5u "[KH\xD4NG NH\xCCN R\xD5]" ho\u1EB7c m\u1EA5t k\xFD t\u1EF1 kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c ngh\u0129a.' : '- OCR_UNCERTAIN: D\xF9ng khi \u0111o\u1EA1n ch\u1EE9a "[KH\xD4NG NH\xCCN R\xD5]" ho\u1EB7c ch\u1EEF OCR qu\xE1 m\u1EDD/\u0111\u1ED9 tin c\u1EADy < 0.65 \u2014 kh\xF4ng \u0111o\xE1n b\u1EEBa.',
+      hasLowConfidenceOcrBlock ? '- OCR_UNCERTAIN: D\xF9ng khi \u0111o\u1EA1n ch\u1EE9a "[KH\xD4NG NH\xCCN R\xD5]" ho\u1EB7c ch\u1EEF OCR qu\xE1 m\u1EDD/\u0111\u1ED9 tin c\u1EADy < 0.65 \u2014 kh\xF4ng \u0111o\xE1n b\u1EEBa.' : '- OCR_UNCERTAIN: CH\u1EC8 d\xF9ng khi c\xF2n d\u1EA5u "[KH\xD4NG NH\xCCN R\xD5]" ho\u1EB7c m\u1EA5t k\xFD t\u1EF1 kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c ngh\u0129a.',
       "- OUT_OF_SCOPE: N\u1ED9i dung ho\xE0n to\xE0n l\u1EA1c \u0111\u1EC1 ngo\xE0i m\xF4n h\u1ECDc.",
-      "- KI\u1EC2M TRA CH\xC9O NH\u1EA4T QU\xC1N: N\u1EBFu explanation n\xEAu l\u1ED7i sai \u2192 evaluationStatus B\u1EAET BU\u1ED8C l\xE0 INCORRECT. N\u1EBFu explanation n\xEAu thi\u1EBFu \u0111\u01A1n v\u1ECB/k\xFD hi\u1EC7u/\u0111i\u1EC1u ki\u1EC7n \u2192 evaluationStatus B\u1EAET BU\u1ED8C l\xE0 PARTIALLY_CORRECT. C\u1EA4M gi\u1EA3i th\xEDch ch\u1EC9 l\u1ED7i m\xE0 l\u1EA1i g\u1EAFn CORRECT.",
+      "- KI\u1EC2M TRA CH\xC9O NH\u1EA4T QU\xC1N: N\u1EBFu explanation n\xEAu l\u1ED7i sai \u2192 evaluationStatus B\u1EAET BU\u1ED8C l\xE0 INCORRECT. N\u1EBFu explanation n\xEAu thi\u1EBFu \u0111\u01A1n v\u1ECB/k\xFD hi\u1EC7u/\u0111i\u1EC1u ki\u1EC7n (ch\u01B0a c\xF3 \u1EDF to\xE0n b\xE0i) \u2192 evaluationStatus B\u1EAET BU\u1ED8C l\xE0 PARTIALLY_CORRECT. C\u1EA4M gi\u1EA3i th\xEDch ch\u1EC9 l\u1ED7i m\xE0 l\u1EA1i g\u1EAFn CORRECT.",
       "- G\xE1n importanceWeight: 3 (\u0111\u1ECBnh ngh\u0129a/\u0111\u1ECBnh lu\u1EADt/c\xF4ng th\u1EE9c c\u1ED1t l\xF5i), 2 (ch\xFA th\xEDch k\xFD hi\u1EC7u/\u0111\u01A1n v\u1ECB/\u0111i\u1EC1u ki\u1EC7n), 1 (v\xED d\u1EE5/chi ti\u1EBFt ph\u1EE5).",
       coverageInstruction,
       "- Tuy\u1EC7t \u0111\u1ED1i KH\xD4NG b\u1ECBa URL, t\xEAn s\xE1ch, hay s\u1ED1 trang SGK n\u1EBFu kh\xF4ng c\xF3 trong \u0111o\u1EA1n tr\xEDch SGK th\u1EADt b\xEAn d\u01B0\u1EDBi.",
       "- Vi\u1EBFt s\xFAc t\xEDch, \u0111i th\u1EB3ng v\xE0o b\u1EA3n ch\u1EA5t (shortFix 1 d\xF2ng ng\u1EAFn; explanation/correctKnowledge/suggestedFix t\u1ED1i \u0111a 2-3 c\xE2u; weaknesses t\u1ED1i \u0111a 10 \xFD; strengths t\u1ED1i \u0111a 5 \xFD; suggestions t\u1ED1i \u0111a 5 \xFD).",
       "",
       rubricSection,
-      "=== T\xC0I LI\u1EC6U C\u1EE6A H\u1ECCC SINH ===",
+      "=== T\xC0I LI\u1EC6U C\u1EE6A H\u1ECCC SINH (\u0110\u1ECCC TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH T\u1EEA TR\xCAN XU\u1ED0NG D\u01AF\u1EDAI) ===",
       studentBodyText,
       "",
       "=== \u0110O\u1EA0N TR\xCDCH S\xC1CH GI\xC1O KHOA THAM CHI\u1EBEU ===",
@@ -7720,6 +8295,7 @@ ${h.chunk.content}`
     ].filter((line) => line !== void 0).join("\n");
     const analysisPrompt = buildGradingPrompt(studentSlice);
     const gradeSchemaHint = '{"claims":[{"blockId":"...","blockIds":["..."],"sourcePage":1,"sourceText":"nguy\xEAn v\u0103n t\u1EEB b\xE0i h\u1ECDc sinh","errorSpan":"c\u1EE5m sai/thi\u1EBFu tr\xEDch nguy\xEAn v\u0103n t\u1EEB b\xE0i","contextBefore":"5-15 k\xFD t\u1EF1 ngay tr\u01B0\u1EDBc errorSpan","contextAfter":"5-15 k\xFD t\u1EF1 ngay sau errorSpan","shortFix":"c\xE2u s\u1EEDa ng\u1EAFn g\u1ECDn 1 d\xF2ng","chapter":"...","concept":"...","importanceWeight":1|2|3,"knowledgeType":"textbook_core|advanced_extension|insufficient_evidence","evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|UNVERIFIED|AMBIGUOUS|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"...","correctKnowledge":"...","suggestedFix":"...","matchedChunkId":"...","matchedExcerpt":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","referenceExcerpt":"...","referencePage":1,"matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","sourceExcerpt":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
+    const adaptiveModeKey = adaptivePlan.gradeApiCount === 2 ? "adaptive_1_2_1_1500w" : "adaptive_1_1_1_1500w";
     const fullStudentTextHash = crypto6.createHash("sha256").update(formattedStudentBlocks, "utf8").digest("hex");
     const fullPromptHash = crypto6.createHash("sha256").update(analysisPrompt, "utf8").digest("hex");
     const inputHash = crypto6.createHash("sha256").update(
@@ -7728,22 +8304,33 @@ ${h.chunk.content}`
         fullStudentTextHash,
         fullPromptHash,
         ocrTextHash,
-        ocrConfirmed,
+        hasLowConfidenceOcrBlock,
         textbookReferenceId,
         grade,
         subject,
         scope,
-        selectedChapters: [...selectedChapters].sort(),
+        selectedChapters,
         chunkIds: sortedChunkIds,
         rubricHash: fixedRubric.rubricHash,
         enableWebGrounding: Boolean(enableWebGrounding),
         strictModelLock,
-        adaptiveMode: "fixed_1_1_1",
-        adaptiveThreshold: adaptivePlan.thresholdChars,
+        adaptiveMode: adaptiveModeKey,
+        adaptiveThresholdWords: adaptivePlan.thresholdChars,
         seed: DETERMINISTIC_GRADING_SEED
       }),
       "utf8"
     ).digest("hex");
+    const rawConfiguredProviders = {
+      mistral: isMistralConfigured(),
+      cloudflare: isCloudflareConfigured(),
+      groq: isGroqConfigured()
+    };
+    const healthyConfiguredProviders = {
+      mistral: rawConfiguredProviders.mistral && !isProviderCoolingDown("mistral"),
+      cloudflare: rawConfiguredProviders.cloudflare && !isProviderCoolingDown("cloudflare"),
+      groq: rawConfiguredProviders.groq && !isProviderCoolingDown("groq")
+    };
+    const configuredProviders = healthyConfiguredProviders.mistral || healthyConfiguredProviders.cloudflare || healthyConfiguredProviders.groq ? healthyConfiguredProviders : rawConfiguredProviders;
     const runGradeSlot = async (slotParams) => runTaskWithRouter({
       taskType: "knowledge_analysis",
       config: effectiveConfig,
@@ -7768,7 +8355,7 @@ ${h.chunk.content}`
         grade,
         subject,
         scope,
-        ocrConfirmed
+        hasLowConfidenceOcrBlock
       },
       runWithModel: async (modelId) => generateJsonWithProviderDetailed({
         modelId,
@@ -7787,21 +8374,76 @@ ${h.chunk.content}`
         groqSchemaHint: gradeSchemaHint
       })
     });
-    const singleGradeRes = await runGradeSlot({
-      promptText: analysisPrompt,
-      preferredPrimaryModelId: MISTRAL_GRADE_MODEL,
-      preferredFallbackModelId: GROQ_GRADE_FALLBACK_MODEL,
-      slot: 1,
-      partKey: "single_grade",
-      maxOutputTokens: formattedStudentBlocks.length <= 2800 && fixedRubric.criteria.length <= 10 ? 4096 : 6144,
-      thinkingTier: "low"
-    });
-    const primaryRoutedResult = singleGradeRes;
-    const rawEval = singleGradeRes.data.data;
-    const gradeModelsUsed = [singleGradeRes.actualModel];
-    const gradeProvidersUsed = [
-      detectProviderIdFromModel(singleGradeRes.actualModel)
-    ];
+    const maxGradeOutputTokens = formattedStudentBlocks.length <= 2800 && fixedRubric.criteria.length <= 10 ? 4096 : 6144;
+    let primaryRoutedResult;
+    let rawEval;
+    const gradeModelsUsed = [];
+    const gradeProvidersUsed = [];
+    if (adaptivePlan.gradeApiCount === 2) {
+      const slot2Choice = selectSecondGraderModel({
+        slot1Provider: detectProviderIdFromModel(MISTRAL_GRADE_MODEL),
+        configuredProviders
+      });
+      const [slot1Outcome, slot2Outcome] = await Promise.allSettled([
+        runGradeSlot({
+          promptText: analysisPrompt,
+          preferredPrimaryModelId: MISTRAL_GRADE_MODEL,
+          preferredFallbackModelId: GROQ_GRADE_FALLBACK_MODEL,
+          slot: 1,
+          partKey: "dual_full_slot1",
+          maxOutputTokens: maxGradeOutputTokens,
+          thinkingTier: "low"
+        }),
+        runGradeSlot({
+          promptText: analysisPrompt,
+          preferredPrimaryModelId: slot2Choice.primaryModel || CF_GRADE_MODEL,
+          preferredFallbackModelId: slot2Choice.fallbackModel || GROQ_GRADE_FALLBACK_MODEL,
+          slot: 2,
+          partKey: "dual_full_slot2",
+          maxOutputTokens: maxGradeOutputTokens,
+          thinkingTier: "low"
+        })
+      ]);
+      if (slot1Outcome.status === "fulfilled" && slot2Outcome.status === "fulfilled") {
+        const res1 = slot1Outcome.value;
+        const res2 = slot2Outcome.value;
+        primaryRoutedResult = res1;
+        rawEval = reconcileDualFullContextGradings(res1.data.data, res2.data.data);
+        gradeModelsUsed.push(res1.actualModel, res2.actualModel);
+        gradeProvidersUsed.push(
+          detectProviderIdFromModel(res1.actualModel),
+          detectProviderIdFromModel(res2.actualModel)
+        );
+      } else if (slot1Outcome.status === "fulfilled") {
+        const res1 = slot1Outcome.value;
+        primaryRoutedResult = res1;
+        rawEval = res1.data.data;
+        gradeModelsUsed.push(res1.actualModel);
+        gradeProvidersUsed.push(detectProviderIdFromModel(res1.actualModel));
+      } else if (slot2Outcome.status === "fulfilled") {
+        const res2 = slot2Outcome.value;
+        primaryRoutedResult = res2;
+        rawEval = res2.data.data;
+        gradeModelsUsed.push(res2.actualModel);
+        gradeProvidersUsed.push(detectProviderIdFromModel(res2.actualModel));
+      } else {
+        throw slot1Outcome.reason;
+      }
+    } else {
+      const singleGradeRes = await runGradeSlot({
+        promptText: analysisPrompt,
+        preferredPrimaryModelId: MISTRAL_GRADE_MODEL,
+        preferredFallbackModelId: GROQ_GRADE_FALLBACK_MODEL,
+        slot: 1,
+        partKey: "single_grade",
+        maxOutputTokens: maxGradeOutputTokens,
+        thinkingTier: "low"
+      });
+      primaryRoutedResult = singleGradeRes;
+      rawEval = singleGradeRes.data.data;
+      gradeModelsUsed.push(singleGradeRes.actualModel);
+      gradeProvidersUsed.push(detectProviderIdFromModel(singleGradeRes.actualModel));
+    }
     const validStatuses = /* @__PURE__ */ new Set([
       "CORRECT",
       "PARTIALLY_CORRECT",
@@ -7835,8 +8477,8 @@ ${h.chunk.content}`
       const normalizedBlockIds = Array.isArray(c.blockIds) ? c.blockIds.filter((id) => typeof id === "string" && blockMap.has(id)) : [];
       const primaryBlockId = (c.blockId && blockMap.has(c.blockId) ? c.blockId : normalizedBlockIds[0]) || void 0;
       const matchedBlock = primaryBlockId ? blockMap.get(primaryBlockId) : void 0;
-      const rawOcrConf = matchedBlock ? matchedBlock.confidence : 0.9;
-      const ocrConf = ocrConfirmed ? Math.max(rawOcrConf, 0.95) : rawOcrConf;
+      const rawOcrConf = matchedBlock ? matchedBlock.confidence : 0.96;
+      const ocrConf = rawOcrConf < OCR_BLOCK_LOW_CONFIDENCE_THRESHOLD && !ocrConfirmed ? rawOcrConf : 0.96;
       const status = validStatuses.has(c.evaluationStatus) ? c.evaluationStatus : "UNVERIFIED";
       const wRaw = Number(c.importanceWeight);
       const importanceWeight = wRaw === 3 ? 3 : wRaw === 1 ? 1 : 2;
@@ -7898,30 +8540,32 @@ ${h.chunk.content}`
         evidences
       };
     });
-    const rawConfiguredProviders = {
-      mistral: isMistralConfigured(),
-      cloudflare: isCloudflareConfigured(),
-      groq: isGroqConfigured()
-    };
-    const healthyConfiguredProviders = {
-      mistral: rawConfiguredProviders.mistral && !isProviderCoolingDown("mistral"),
-      cloudflare: rawConfiguredProviders.cloudflare && !isProviderCoolingDown("cloudflare"),
-      groq: rawConfiguredProviders.groq && !isProviderCoolingDown("groq")
-    };
-    const configuredProviders = healthyConfiguredProviders.mistral || healthyConfiguredProviders.cloudflare || healthyConfiguredProviders.groq ? healthyConfiguredProviders : rawConfiguredProviders;
     const verifySchemaHint = '{"adjustments":[{"claimIndex":0,"claimId":"...","previousStatus":"CORRECT","evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|UNVERIFIED|AMBIGUOUS|OCR_UNCERTAIN|OUT_OF_SCOPE","reason":"l\xFD do c\u1EE5 th\u1EC3","evidenceBasis":"c\u0103n c\u1EE9 khoa h\u1ECDc/SGK c\u1EE5 th\u1EC3","blockId":"...","sourceText":"...","errorSpan":"tr\xEDch nguy\xEAn v\u0103n t\u1EEB b\xE0i h\u1ECDc sinh","contextBefore":"...","contextAfter":"...","shortFix":"...","explanation":"...","correctKnowledge":"...","suggestedFix":"..."}]}';
     const verifyModelsUsed = [];
     let verifyExecutedApiCount = 0;
     let verifyAdjustmentsCount = 0;
-    const verifierStudentBlocksPayload = pages.flatMap(
+    const VERIFIER_MAX_JSON_CHARS = 48e3;
+    const rawVerifierBlocks = pages.flatMap(
       (page) => (page.blocks || []).map((block) => ({
         blockId: block.blockId,
         pageNumber: page.pageNumber,
-        confidence: Math.round((block.confidence ?? 1) * 100) / 100,
+        ...!ocrConfirmed && block.confidence < OCR_BLOCK_LOW_CONFIDENCE_THRESHOLD ? { confidence: block.confidence } : {},
         text: block.extractedText
       }))
     );
-    const verifierStudentBlocksJson = JSON.stringify(verifierStudentBlocksPayload).slice(0, 12e3);
+    let verifierStudentBlocksJson = JSON.stringify(rawVerifierBlocks);
+    if (verifierStudentBlocksJson.length > VERIFIER_MAX_JSON_CHARS && rawVerifierBlocks.length > 0) {
+      const overheadPerBlock = 64;
+      const availableTextChars = Math.max(
+        4e3,
+        VERIFIER_MAX_JSON_CHARS - rawVerifierBlocks.length * overheadPerBlock
+      );
+      const perBlockCap = Math.max(120, Math.floor(availableTextChars / rawVerifierBlocks.length));
+      const compactBlocks = rawVerifierBlocks.map(
+        (b) => b.text.length > perBlockCap ? { ...b, text: `${b.text.slice(0, perBlockCap - 1)}\u2026` } : b
+      );
+      verifierStudentBlocksJson = JSON.stringify(compactBlocks);
+    }
     const verifierRubricSummary = fixedRubric.criteria.length > 0 ? fixedRubric.criteria.slice(0, 20).map((cr) => `${cr.criterionId}: ${cr.concept} (${cr.chapter})`).join("\n") : "";
     const runVerifySlice = async (verifyParams) => {
       if (verifyParams.indexedClaims.length === 0) {
@@ -7929,6 +8573,7 @@ ${h.chunk.content}`
       }
       const verifierChoice = selectCrossProviderVerifierModel({
         gradedByProvider: verifyParams.gradedByProvider,
+        gradedByProviders: verifyParams.gradedByProviders,
         slot: verifyParams.slot,
         configuredProviders,
         slot1VerifyModel: verifyParams.slot1VerifyModel
@@ -7948,25 +8593,25 @@ ${h.chunk.content}`
       }));
       const verifyPrompt = [
         `B\u1EA1n l\xE0 H\u1ED9i \u0111\u1ED3ng D\xF2 Ch\xE9o \u0110\u1ED9c L\u1EADp (Cross-Provider Verifier) c\u1EE7a StudyCheck AI cho m\xF4n ${subjectName} l\u1EDBp ${grade}.`,
-        "B\u1EAET BU\u1ED8C ki\u1EC3m tra \u0110\u1ED8C L\u1EACP d\u1EF1a tr\xEAn B\xC0I L\xC0M NGUY\xCAN B\u1EA2N C\u1EE6A H\u1ECCC SINH b\xEAn d\u01B0\u1EDBi theo \u0110\u1EE6 2 CHI\u1EC0U:",
+        "B\u1EAET BU\u1ED8C ki\u1EC3m tra \u0110\u1ED8C L\u1EACP d\u1EF1a tr\xEAn TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH B\xC0I L\xC0M NGUY\xCAN B\u1EA2N C\u1EE6A H\u1ECCC SINH t\u1EEB \u0111\u1EA7u \u0111\u1EBFn cu\u1ED1i theo \u0110\u1EE6 2 CHI\u1EC0U:",
         "",
         "CHI\u1EC0U 1 \u2014 S\u0102N L\u1ED6I B\u1ECA B\u1ECE S\xD3T (CH\u1ED0NG CH\u1EA4M D\u1EC4 D\xC3I):",
         '- R\xE0 so\xE1t \u0110\u1ED8C L\u1EACP T\u1EA4T C\u1EA2 c\xE1c m\u1EC7nh \u0111\u1EC1 \u0111ang b\u1ECB ch\u1EA5m "CORRECT" so v\u1EDBi b\xE0i l\xE0m nguy\xEAn b\u1EA3n.',
         '- N\u1EBFu h\u1ECDc sinh vi\u1EBFt sai ki\u1EBFn th\u1EE9c, sai c\xF4ng th\u1EE9c/ph\xE9p to\xE1n (vd: s = v + t), sai quan h\u1EC7 ("t\u1EC9 l\u1EC7 ngh\u1ECBch", "t\u1ED1c \u0111\u1ED9 thay \u0111\u1ED5i"), sai d\u1EA5u/h\u1EC7 s\u1ED1 \u2192 B\u1EAET BU\u1ED8C tr\u1EA3 adjustment chuy\u1EC3n th\xE0nh INCORRECT (k\xE8m previousStatus="CORRECT", reason, evidenceBasis, errorSpan NGUY\xCAN V\u0102N t\u1EEB b\xE0i h\u1ECDc sinh, shortFix chu\u1EA9n).',
-        "- N\u1EBFu h\u1ECDc sinh thi\u1EBFu \u0111\u01A1n v\u1ECB \u0111o b\u1EAFt bu\u1ED9c, thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng ho\u1EB7c thi\u1EBFu gi\u1EA3i th\xEDch k\xFD hi\u1EC7u m\xE0 KH\xD4NG xu\u1EA5t hi\u1EC7n \u1EDF \u0111\xE2u trong ng\u1EEF c\u1EA3nh b\xE0i l\xE0m \u2192 B\u1EAET BU\u1ED8C tr\u1EA3 adjustment chuy\u1EC3n th\xE0nh PARTIALLY_CORRECT.",
+        "- N\u1EBFu x\xE9t tr\xEAn TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U m\xE0 h\u1ECDc sinh ho\xE0n to\xE0n kh\xF4ng n\xEAu \u0111\u01A1n v\u1ECB \u0111o b\u1EAFt bu\u1ED9c, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng ho\u1EB7c gi\u1EA3i th\xEDch k\xFD hi\u1EC7u \u1EDF b\u1EA5t k\u1EF3 \u0111\xE2u \u2192 B\u1EAET BU\u1ED8C tr\u1EA3 adjustment chuy\u1EC3n th\xE0nh PARTIALLY_CORRECT.",
         '- N\u1EBFu ph\xE1t hi\u1EC7n m\xE2u thu\u1EABn gi\u1EEFa explanation (\u0111ang ch\u1EC9 l\u1ED7i) v\xE0 evaluationStatus="CORRECT" \u2192 s\u1EEDa ngay tr\u1EA1ng th\xE1i cho nh\u1EA5t qu\xE1n.',
         "- N\u1EBFu trong b\xE0i l\xE0m nguy\xEAn b\u1EA3n c\xF3 l\u1ED7i r\xF5 r\xE0ng m\xE0 danh s\xE1ch claims ho\xE0n to\xE0n b\u1ECF s\xF3t ch\u01B0a t\u1EA1o claim \u2192 c\xF3 th\u1EC3 th\xEAm ph\u1EA7n t\u1EED v\u1EDBi claimIndex: -1, blockId, sourceText, errorSpan nguy\xEAn v\u0103n, shortFix, reason, evidenceBasis.",
         "",
-        "CHI\u1EC0U 2 \u2014 R\xC0 SO\xC1T L\u1ED6I B\u1EAET OAN, TR\xD9NG L\u1EB6P & \u0110\u1ED8 CH\xCDNH X\xC1C C\u1EE6A errorSpan:",
-        "- Ki\u1EC3m tra m\u1ECDi claim INCORRECT / PARTIALLY_CORRECT / MISSING:",
-        "  + C\xF3 b\u1EAFt oan h\u1ECDc sinh khi \u0111\u01A1n v\u1ECB/\u0111i\u1EC1u ki\u1EC7n \u0111\xE3 n\xEAu r\xF5 \u1EDF c\xE2u tr\u01B0\u1EDBc c\xF9ng ng\u1EEF c\u1EA3nh kh\xF4ng?",
+        "CHI\u1EC0U 2 \u2014 R\xC0 SO\xC1T L\u1ED6I B\u1EAET OAN DO CHIA NH\u1ECE NG\u1EEE C\u1EA2NH, TR\xD9NG L\u1EB6P & \u0110\u1ED8 CH\xCDNH X\xC1C C\u1EE6A errorSpan:",
+        "- Ki\u1EC3m tra m\u1ECDi claim INCORRECT / PARTIALLY_CORRECT / MISSING \u0111\u1EB7t trong TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH T\xC0I LI\u1EC6U T\u1EEA TR\xCAN XU\u1ED0NG D\u01AF\u1EDAI:",
+        '  + N\u1EBFu ph\u1EA7n tr\xEAn c\u1EE7a t\xE0i li\u1EC7u \u0110\xC3 n\xEAu \u0111\xFAng \u0111\u1ECBnh ngh\u0129a, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng, quy \u01B0\u1EDBc k\xFD hi\u1EC7u ho\u1EB7c \u0111\u01A1n v\u1ECB \u0111o, m\xE0 claim \u1EDF ph\u1EA7n d\u01B0\u1EDBi b\u1ECB ch\u1EA5m PARTIALLY_CORRECT / MISSING / INCORRECT ch\u1EC9 v\xEC kh\xF4ng l\u1EB7p l\u1EA1i c\xE2u ch\u1EEF \u0111\xE3 n\xEAu \u1EDF ph\u1EA7n tr\xEAn \u2192 B\u1EAET BU\u1ED8C tr\u1EA3 adjustment n\xE2ng evaluationStatus l\xEAn "CORRECT" (k\xE8m evidenceBasis ch\u1EC9 r\xF5 \u0111\xE3 n\xEAu \u1EDF \u0111o\u1EA1n tr\u01B0\u1EDBc trong b\xE0i).',
         "  + C\xF3 b\u1ECBa MISSING khi kh\xF4ng c\xF3 y\xEAu c\u1EA7u/rubric kh\xF4ng?",
         '  + "errorSpan" c\xF3 ph\u1EA3i l\xE0 chu\u1ED7i con NGUY\xCAN V\u0102N 100% c\xF3 th\u1EADt trong block b\xE0i l\xE0m kh\xF4ng? N\u1EBFu AI ch\u1EA5m l\u1EE1 \u0111i\u1EC1n \u0111\xE1p \xE1n s\u1EEDa v\xE0o errorSpan, h\xE3y s\u1EEDa errorSpan v\u1EC1 \u0111\xFAng c\u1EE5m sai nguy\xEAn v\u0103n tr\xEAn b\xE0i l\xE0m (k\xE8m contextBefore/contextAfter n\u1EBFu c\u1EE5m \u0111\xF3 l\u1EB7p l\u1EA1i).',
         '  + "shortFix" v\xE0 "correctKnowledge" c\xF3 \u0111\xFAng khoa h\u1ECDc kh\xF4ng?',
-        "- QUY T\u1EAEC CH\u1EB6T: KH\xD4NG h\u1EA1 m\u1ED9t l\u1ED7i t\u1EEB INCORRECT xu\u1ED1ng CORRECT n\u1EBFu kh\xF4ng c\xF3 evidenceBasis khoa h\u1ECDc c\u1EE5 th\u1EC3 ch\u1EE9ng minh h\u1ECDc sinh vi\u1EBFt \u0111\xFAng.",
+        "- QUY T\u1EAEC CH\u1EB6T: KH\xD4NG h\u1EA1 m\u1ED9t l\u1ED7i sai ki\u1EBFn th\u1EE9c th\u1EF1c s\u1EF1 (sai c\xF4ng th\u1EE9c, sai \u0111\u1ECBnh lu\u1EADt) t\u1EEB INCORRECT xu\u1ED1ng CORRECT n\u1EBFu kh\xF4ng c\xF3 evidenceBasis khoa h\u1ECDc c\u1EE5 th\u1EC3 ch\u1EE9ng minh h\u1ECDc sinh vi\u1EBFt \u0111\xFAng.",
         '- CH\u1EC8 tr\u1EA3 v\u1EC1 c\xE1c m\u1EE5c th\u1EF1c s\u1EF1 c\u1EA7n \u0111i\u1EC1u ch\u1EC9nh trong m\u1EA3ng "adjustments" (n\u1EBFu t\u1EA5t c\u1EA3 \u0111\xE3 chu\u1EA9n, tr\u1EA3 {"adjustments":[]}).',
         "",
-        "=== B\xC0I L\xC0M NGUY\xCAN B\u1EA2N THEO BLOCK ===",
+        "=== B\xC0I L\xC0M NGUY\xCAN B\u1EA2N THEO BLOCK (TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH) ===",
         verifierStudentBlocksJson,
         "",
         "=== DANH S\xC1CH CLAIMS \u0110\xC3 CH\u1EA4M C\u1EA6N D\xD2 CH\xC9O ===",
@@ -7992,7 +8637,7 @@ ${textbookSlice.slice(0, 4500)}` : ""
             systemFingerprint: out.systemFingerprint
           }),
           cacheInput: {
-            verifyRev: "v4.4_two_way_independent_verify",
+            verifyRev: "v4.5_whole_context_two_way_verify",
             slot: verifyParams.slot,
             inputHash,
             gradedByProvider: verifyParams.gradedByProvider,
@@ -8031,6 +8676,7 @@ ${textbookSlice.slice(0, 4500)}` : ""
       const v1 = await runVerifySlice({
         indexedClaims: indexedAllClaims,
         gradedByProvider: slot1Provider,
+        gradedByProviders: gradeProvidersUsed,
         slot: 1
       });
       if (v1.executed) {
@@ -9269,6 +9915,13 @@ function repairUtf8Mojibake(value) {
 // src/server/app.ts
 init_urlSecurity();
 var filenameScopeServerCache = /* @__PURE__ */ new Map();
+function setBoundedFilenameScopeCache(key, value) {
+  if (filenameScopeServerCache.size >= 200 && !filenameScopeServerCache.has(key)) {
+    const firstKey = filenameScopeServerCache.keys().next().value;
+    if (firstKey) filenameScopeServerCache.delete(firstKey);
+  }
+  filenameScopeServerCache.set(key, value);
+}
 var ALLOWED_UPLOAD_MIMES = /* @__PURE__ */ new Set([
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -9467,14 +10120,13 @@ function mapGeminiErrorResponse(err, includeDebug = false) {
 function createApiApp() {
   const app = express();
   app.disable("x-powered-by");
-  app.use(express.json({ limit: "15mb" }));
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
     res.setHeader(
       "Content-Security-Policy-Report-Only",
-      "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com https://*.firebaseapp.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com"
+      "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://apis.google.com https://accounts.google.com; script-src 'self' 'unsafe-inline' https://apis.google.com https://*.firebaseapp.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com"
     );
     const forwardedProto = String(req.headers["x-forwarded-proto"] || "").toLowerCase();
     if (req.secure || forwardedProto === "https" || process.env.NODE_ENV === "production") {
@@ -9482,6 +10134,7 @@ function createApiApp() {
     }
     next();
   });
+  app.use(express.json({ limit: "15mb" }));
   const envAllowedOrigins = (process.env.ALLOWED_ORIGIN || "").split(",").map((o) => o.trim()).filter(Boolean);
   app.use(async (req, res, next) => {
     try {
@@ -9535,7 +10188,7 @@ function createApiApp() {
   app.post("/api/auth/session", async (req, res) => {
     try {
       const authUser = await verifyFirebaseRequest(req);
-      if (authUser.emailVerified) {
+      if (authUser.isSuperAdmin && authUser.emailVerified) {
         await hydrateSingleKeyForSuperAdmin(authUser.idToken);
       }
       res.json({
@@ -9576,7 +10229,7 @@ function createApiApp() {
           suggestedSubject: heuristic.subject,
           source: "heuristic"
         };
-        filenameScopeServerCache.set(cacheKey, result);
+        setBoundedFilenameScopeCache(cacheKey, result);
         res.json(result);
         return;
       }
@@ -9586,7 +10239,7 @@ function createApiApp() {
           suggestedSubject: heuristic.subject || "auto",
           source: "generic_filename"
         };
-        filenameScopeServerCache.set(cacheKey, result);
+        setBoundedFilenameScopeCache(cacheKey, result);
         res.json(result);
         return;
       }
@@ -9615,11 +10268,7 @@ function createApiApp() {
         suggestedSubject: heuristic.subject || (aiScope.suggestedSubject && aiScope.suggestedSubject !== "khac" ? aiScope.suggestedSubject : "auto"),
         source: "ai"
       };
-      if (filenameScopeServerCache.size >= 200) {
-        const firstKey = filenameScopeServerCache.keys().next().value;
-        if (firstKey) filenameScopeServerCache.delete(firstKey);
-      }
-      filenameScopeServerCache.set(cacheKey, finalResult);
+      setBoundedFilenameScopeCache(cacheKey, finalResult);
       res.json(finalResult);
     } catch {
       const rawNames = Array.isArray(req.body?.fileNames) ? req.body.fileNames : [];
@@ -9636,17 +10285,8 @@ function createApiApp() {
   app.post("/api/ai/extract", requireAuth, upload.array("files", 25), async (req, res) => {
     const user = req.authUser;
     const tokens = { promptTokens: 0, candidateTokens: 0, totalTokens: 0 };
+    let guardPassed = false;
     try {
-      const guard = await checkAiRequestGuard({
-        uid: user.uid,
-        email: user.email,
-        idToken: user.idToken,
-        requestType: "ocr"
-      });
-      if (!guard.allowed) {
-        res.status(guard.httpStatus || 503).json({ code: guard.code, error: guard.message });
-        return;
-      }
       const uploadedFiles = (req.files || []).map((f) => ({
         ...f,
         originalname: repairUtf8Mojibake(f.originalname)
@@ -9655,7 +10295,8 @@ function createApiApp() {
         res.status(400).json({ error: "Vui l\xF2ng ch\u1ECDn \xEDt nh\u1EA5t m\u1ED9t t\xE0i li\u1EC7u h\u1EE3p l\u1EC7." });
         return;
       }
-      const adminMaxFileMb = guard.config.rateLimitConfig.maximumFileSizeMb;
+      const preCfg = await loadAuthoritativeAiConfig(user.idToken);
+      const adminMaxFileMb = preCfg.rateLimitConfig.maximumFileSizeMb;
       for (const f of uploadedFiles) {
         if (!ALLOWED_UPLOAD_MIMES.has(f.mimetype)) {
           res.status(400).json({
@@ -9681,6 +10322,17 @@ function createApiApp() {
           return;
         }
       }
+      const guard = await checkAiRequestGuard({
+        uid: user.uid,
+        email: user.email,
+        idToken: user.idToken,
+        requestType: "ocr"
+      });
+      if (!guard.allowed) {
+        res.status(guard.httpStatus || 503).json({ code: guard.code, error: guard.message });
+        return;
+      }
+      guardPassed = true;
       const bodyParams = req.body || {};
       const pageOffset = Math.max(0, Number(bodyParams.pageOffset) || 0);
       const skipScope = bodyParams.skipScope === "true";
@@ -9805,6 +10457,9 @@ function createApiApp() {
       void persistUsageSnapshot(user.idToken, user.isSuperAdmin, user.uid);
       res.json({ pages, scopeSuggestion, unreadablePages, tokenUsage: tokens });
     } catch (err) {
+      if (guardPassed) {
+        rollbackAiRequestGuard(user.uid, "ocr");
+      }
       const mapped = mapGeminiErrorResponse(err, user.isSuperAdmin);
       recordUsageEvent({
         uid: user.uid,
@@ -9834,27 +10489,77 @@ function createApiApp() {
       ocrConfirmed,
       ocrTextHash
     } = req.body;
-    if (idempotencyKey) {
-      const cached = getIdempotentResult(`${user.uid}:analyze:${idempotencyKey}`);
-      if (cached) {
-        res.json(cached);
-        return;
-      }
-    }
     if (!Array.isArray(pages) || pages.length === 0) {
       res.status(400).json({ error: "Thi\u1EBFu d\u1EEF li\u1EC7u trang t\xE0i li\u1EC7u \u0111\xE3 x\xE1c nh\u1EADn OCR." });
       return;
     }
+    const canonicalPages = normalizePagesForCanonicalGrading(pages);
     let jobStarted = false;
     let guardPassed = false;
     const tokens = { promptTokens: 0, candidateTokens: 0, totalTokens: 0 };
     try {
       const preCfg = await loadAuthoritativeAiConfig(user.idToken);
+      if (!preCfg.enabled) {
+        recordUsageEvent({
+          uid: user.uid,
+          email: user.email,
+          requestType: "analysis",
+          outcome: "blocked",
+          quotaBlocked: false
+        });
+        res.status(503).json({
+          code: "AI_SERVICE_DISABLED",
+          error: preCfg.maintenanceMessage || "StudyCheck AI \u0111ang t\u1EA1m ng\u1EEBng x\u1EED l\xFD AI. Nh\u1EEFng t\xE0i li\u1EC7u v\xE0 k\u1EBFt qu\u1EA3 \u0111\xE3 l\u01B0u v\u1EABn c\xF3 th\u1EC3 \u0111\u01B0\u1EE3c truy c\u1EADp b\xECnh th\u01B0\u1EDDng."
+        });
+        return;
+      }
       if (pages.length > preCfg.rateLimitConfig.maximumPagesPerAnalysis) {
         res.status(400).json({
           error: `S\u1ED1 trang (${pages.length}) v\u01B0\u1EE3t qu\xE1 gi\u1EDBi h\u1EA1n t\u1ED1i \u0111a (${preCfg.rateLimitConfig.maximumPagesPerAnalysis}).`
         });
         return;
+      }
+      const canonicalDocSignature = crypto7.createHash("sha256").update(
+        JSON.stringify({
+          rev: "v4.5_canonical_whole_context_1500w",
+          configVersion: preCfg.configVersion || 1,
+          activeModel: preCfg.activeModel || "",
+          adaptiveThreshold: preCfg.adaptiveLongTextThresholdChars || 1500,
+          enableWebGrounding: enableWebGrounding === true,
+          strictModelLock: strictModelLock === true,
+          pages: canonicalPages.map((p) => ({
+            pageNumber: p.pageNumber,
+            rawText: p.rawText,
+            blocks: p.blocks.map((b) => ({
+              blockId: b.blockId,
+              text: b.extractedText,
+              lowConf: b.confidence < 0.65 ? b.confidence : 0.96
+            }))
+          })),
+          grade: grade || "10",
+          subject: subject || "khac",
+          textbookReferenceId: (textbookReferenceId || "").trim(),
+          selectedChapters: Array.from(
+            new Set(
+              (selectedChapters || []).map((c) => (c || "").trim().normalize("NFC")).filter(Boolean)
+            )
+          ).sort(),
+          scope: (scope || "").trim().normalize("NFC"),
+          chunkIds: (referenceChunks || []).map((c) => c.chunkId).sort()
+        }),
+        "utf8"
+      ).digest("hex").slice(0, 32);
+      const canonicalAnalyzeCacheKey = `global:analyze:${canonicalDocSignature}`;
+      const scopedUserIdempotencyKey = idempotencyKey ? `${user.uid}:analyze:${idempotencyKey}:${canonicalDocSignature.slice(0, 12)}` : "";
+      const hasOneTimeOverride = Boolean(
+        preCfg.taskModels?.knowledge_analysis?.oneTimeOverrideModel
+      );
+      if (!hasOneTimeOverride && scopedUserIdempotencyKey) {
+        const userCached = getIdempotentResult(scopedUserIdempotencyKey);
+        if (userCached) {
+          res.json(userCached);
+          return;
+        }
       }
       const guard = await checkAiRequestGuard({
         uid: user.uid,
@@ -9867,10 +10572,22 @@ function createApiApp() {
         return;
       }
       guardPassed = true;
+      if (!hasOneTimeOverride) {
+        const canonicalCached = getIdempotentResult(canonicalAnalyzeCacheKey);
+        if (canonicalCached) {
+          rollbackAiRequestGuard(user.uid, "analysis");
+          guardPassed = false;
+          if (scopedUserIdempotencyKey) {
+            setIdempotentResult(scopedUserIdempotencyKey, canonicalCached);
+          }
+          res.json(canonicalCached);
+          return;
+        }
+      }
       incrementConcurrentJob(user.uid);
       jobStarted = true;
       const result = await KnowledgeAnalysisService.runFullVerification({
-        pages,
+        pages: canonicalPages,
         grade: grade || "10",
         subject: subject || "khac",
         textbookReferenceId: textbookReferenceId || "",
@@ -9887,8 +10604,15 @@ function createApiApp() {
         idToken: user.idToken
       });
       const payload = { ...result, tokenUsage: tokens };
-      if (idempotencyKey) {
-        setIdempotentResult(`${user.uid}:analyze:${idempotencyKey}`, payload);
+      const adaptiveAudit = result.gradingAudit?.adaptivePlan;
+      const wasDegradedDualGrading = Boolean(
+        adaptiveAudit && adaptiveAudit.gradeApiCount === 2 && (adaptiveAudit.gradeModels?.length ?? 0) < 2
+      );
+      if (scopedUserIdempotencyKey && !wasDegradedDualGrading) {
+        setIdempotentResult(scopedUserIdempotencyKey, payload);
+      }
+      if (!result.gradingAudit?.usedOverride && !wasDegradedDualGrading) {
+        setIdempotentResult(canonicalAnalyzeCacheKey, payload);
       }
       recordUsageEvent({
         uid: user.uid,
@@ -9940,6 +10664,14 @@ function createApiApp() {
       advancedEnabled,
       advancedCount
     } = req.body;
+    const quizSysConfig = getSystemConfig();
+    if (!quizSysConfig.enabled) {
+      res.status(503).json({
+        code: "AI_SERVICE_DISABLED",
+        error: quizSysConfig.maintenanceMessage || "D\u1ECBch v\u1EE5 AI t\u1EA1m ng\u1EEBng \u0111\u1EC3 b\u1EA3o tr\xEC."
+      });
+      return;
+    }
     if (idempotencyKey) {
       const cached = getIdempotentResult(`${user.uid}:quiz:${idempotencyKey}`);
       if (cached) {
@@ -9950,6 +10682,7 @@ function createApiApp() {
     const safeCount = Math.min(20, Math.max(5, Number(count) || 5));
     const safeAdvancedCount = advancedEnabled ? Math.min(6, Math.max(1, Number(advancedCount) || 2)) : 0;
     const tokens = { promptTokens: 0, candidateTokens: 0, totalTokens: 0 };
+    let guardPassed = false;
     try {
       const guard = await checkAiRequestGuard({
         uid: user.uid,
@@ -9961,6 +10694,7 @@ function createApiApp() {
         res.status(guard.httpStatus || 503).json({ code: guard.code, error: guard.message });
         return;
       }
+      guardPassed = true;
       const generated = await QuizGenerationService.generateQuiz({
         subject,
         grade,
@@ -9994,6 +10728,9 @@ function createApiApp() {
       void persistUsageSnapshot(user.idToken, user.isSuperAdmin, user.uid);
       res.json(payload);
     } catch (err) {
+      if (guardPassed) {
+        rollbackAiRequestGuard(user.uid, "quiz");
+      }
       const mapped = mapGeminiErrorResponse(err, user.isSuperAdmin);
       recordUsageEvent({
         uid: user.uid,
@@ -10011,6 +10748,7 @@ function createApiApp() {
     const user = req.authUser;
     const { subject, grade, textbookTitle, claims, coverageItems, count } = req.body || {};
     const tokens = { promptTokens: 0, candidateTokens: 0, totalTokens: 0 };
+    let guardPassed = false;
     try {
       const guard = await checkAiRequestGuard({
         uid: user.uid,
@@ -10022,6 +10760,7 @@ function createApiApp() {
         res.status(guard.httpStatus || 503).json({ code: guard.code, error: guard.message });
         return;
       }
+      guardPassed = true;
       const cards = await FlashcardGenerationService.generateFromAnalysis({
         ownerUid: user.uid,
         subject: subject || "khac",
@@ -10046,6 +10785,9 @@ function createApiApp() {
       void persistUsageSnapshot(user.idToken, user.isSuperAdmin, user.uid);
       res.json({ cards, tokenUsage: tokens });
     } catch (err) {
+      if (guardPassed) {
+        rollbackAiRequestGuard(user.uid, "quiz");
+      }
       const mapped = mapGeminiErrorResponse(err, user.isSuperAdmin);
       recordUsageEvent({
         uid: user.uid,
@@ -11038,7 +11780,7 @@ function createApiApp() {
       void persistUsageSnapshot(user.idToken, user.isSuperAdmin, user.uid);
       res.json(result);
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json({ code: mapped.code, error: mapped.error });
     }
   });
@@ -11086,7 +11828,7 @@ function createApiApp() {
       void persistUsageSnapshot(user.idToken, user.isSuperAdmin, user.uid);
       res.json({ chunks });
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json({ code: mapped.code, error: mapped.error });
     }
   });
@@ -11148,7 +11890,7 @@ function createApiApp() {
         void persistUsageSnapshot(user.idToken, user.isSuperAdmin, user.uid);
         res.json({ pages });
       } catch (err) {
-        const mapped = mapGeminiErrorResponse(err);
+        const mapped = mapGeminiErrorResponse(err, true);
         res.status(mapped.status).json({ code: mapped.code, error: mapped.error });
       }
     }
@@ -11190,7 +11932,7 @@ function createApiApp() {
       });
       res.json({ blueprint, tokenUsage: tokens });
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json(mapped);
     }
   });
@@ -11236,7 +11978,7 @@ function createApiApp() {
       };
       res.json({ exam, ...generated, tokenUsage: tokens });
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json(mapped);
     }
   });
@@ -11298,7 +12040,7 @@ function createApiApp() {
       });
       res.json({ ...result, tokenUsage: tokens });
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json(mapped);
     }
   });
@@ -11324,7 +12066,7 @@ function createApiApp() {
       });
       res.json({ question: updatedQuestion, tokenUsage: tokens });
     } catch (err) {
-      const mapped = mapGeminiErrorResponse(err);
+      const mapped = mapGeminiErrorResponse(err, true);
       res.status(mapped.status).json(mapped);
     }
   });
@@ -11342,6 +12084,13 @@ function createApiApp() {
   });
   app.get("/api/experience-ratings/stream", (req, res) => {
     const cleanup = attachExperienceRatingsSseClient(res);
+    if (!cleanup) {
+      res.status(503).json({
+        code: "SSE_CAPACITY_REACHED",
+        error: "Lu\u1ED3ng c\u1EADp nh\u1EADt tr\u1EF1c ti\u1EBFp \u0111ang \u0111\u1EA7y. Vui l\xF2ng th\u1EED l\u1EA1i sau \xEDt gi\xE2y."
+      });
+      return;
+    }
     req.on("close", cleanup);
   });
   app.get("/api/experience-ratings/:ratingId", (req, res) => {
@@ -11362,16 +12111,25 @@ function createApiApp() {
       } catch {
       }
     }
+    const forwardedFor = String(req.headers["x-forwarded-for"] || "").split(",")[0]?.trim();
+    const clientIp = forwardedFor || req.socket.remoteAddress || "unknown";
     const result = saveStoredExperienceRating({
       input: body,
       ratingId: typeof body.ratingId === "string" ? body.ratingId.trim() : "",
-      authenticatedUid
+      authenticatedUid,
+      clientIp
     });
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;
     }
     res.status(201).json({ rating: result.record });
+  });
+  app.all("/api/*", (_req, res) => {
+    res.status(404).json({
+      code: "API_NOT_FOUND",
+      error: "\u0110\u01B0\u1EDDng d\u1EABn API kh\xF4ng t\u1ED3n t\u1EA1i."
+    });
   });
   app.use((err, _req, res, _next) => {
     if (res.headersSent) return;
@@ -11401,6 +12159,13 @@ function createApiApp() {
       res.status(413).json({
         code: "PAYLOAD_TOO_LARGE",
         error: "G\xF3i d\u1EEF li\u1EC7u g\u1EEDi l\xEAn v\u01B0\u1EE3t qu\xE1 gi\u1EDBi h\u1EA1n m\xE1y ch\u1EE7 (413). H\xE3y n\xE9n t\u1EC7p nh\u1ECF h\u01A1n ho\u1EB7c chia \xEDt trang h\u01A1n."
+      });
+      return;
+    }
+    if (bodyErr && (bodyErr.type === "entity.parse.failed" || (err instanceof SyntaxError || bodyErr.status === 400 || bodyErr.statusCode === 400) && "body" in err)) {
+      res.status(400).json({
+        code: "INVALID_JSON",
+        error: "D\u1EEF li\u1EC7u JSON g\u1EEDi l\xEAn kh\xF4ng \u0111\xFAng c\xFA ph\xE1p."
       });
       return;
     }

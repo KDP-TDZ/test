@@ -360,19 +360,27 @@ export async function runSmartClientPdfIngest(params: {
         );
 
         const page = await pdfDoc.getPage(pageNum);
-        const extractedText = await extractTextFromPdfPage(page);
+        try {
+          const extractedText = await extractTextFromPdfPage(page);
 
-        if (isReadableExtractedPageText(extractedText)) {
-          directTextPages += 1;
-          processedPages += 1;
-          batchPagesText.push({ pageNumber: pageNum, text: extractedText });
-        } else {
-          emitProgress(
-            pageNum,
-            `Trang ${pageNum} là bản scan/ảnh — đang kết xuất ảnh nén để đọc OCR AI...`
-          );
-          const blob = await renderPdfPageToJpegBlob(page);
-          scannedToOcr.push({ pageNumber: pageNum, blob });
+          if (isReadableExtractedPageText(extractedText)) {
+            directTextPages += 1;
+            processedPages += 1;
+            batchPagesText.push({ pageNumber: pageNum, text: extractedText });
+          } else {
+            emitProgress(
+              pageNum,
+              `Trang ${pageNum} là bản scan/ảnh — đang kết xuất ảnh nén để đọc OCR AI...`
+            );
+            const blob = await renderPdfPageToJpegBlob(page);
+            scannedToOcr.push({ pageNumber: pageNum, blob });
+          }
+        } finally {
+          try {
+            (page as { cleanup?: () => void }).cleanup?.();
+          } catch {
+            // Ignore cleanup errors on already-released page
+          }
         }
       }
 

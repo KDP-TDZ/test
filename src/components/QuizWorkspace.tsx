@@ -85,7 +85,8 @@ export const QuizWorkspace: React.FC<QuizWorkspaceProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   // Active quiz runner state
-  const [sessionId] = useState(() => `sess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+  const createQuizSessionId = () => `sess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const [sessionId, setSessionId] = useState(createQuizSessionId);
   const [answers, setAnswers] = useState<Record<string, 'A' | 'B' | 'C' | 'D'>>({});
   const [focusedQuestionIdx, setFocusedQuestionIdx] = useState<number>(0);
   const [lastAnsweredId, setLastAnsweredId] = useState<string | null>(null);
@@ -186,6 +187,7 @@ export const QuizWorkspace: React.FC<QuizWorkspaceProps> = ({
       await saveQuizSet(newSet);
       setSavedQuizSets((prev) => [newSet, ...prev]);
       setActiveQuiz(newSet);
+      setSessionId(createQuizSessionId());
       setAnswers({});
       setSavedWrongCount(0);
       setFlaggedMap({});
@@ -203,15 +205,12 @@ export const QuizWorkspace: React.FC<QuizWorkspaceProps> = ({
       btnEl?: HTMLButtonElement | null
     ) => {
       if (!user || !activeQuiz || answers[question.questionId]) return;
-      if (btnEl) {
-        const mm = gsap.matchMedia();
-        mm.add(MOTION_ALLOWED_MEDIA, () => {
-          gsap.fromTo(
-            btnEl,
-            { scale: 0.97 },
-            { scale: 1, duration: 0.22, ease: 'power2.out', clearProps: 'transform' }
-          );
-        });
+      if (btnEl && typeof window !== 'undefined' && window.matchMedia(MOTION_ALLOWED_MEDIA).matches) {
+        gsap.fromTo(
+          btnEl,
+          { scale: 0.97 },
+          { scale: 1, duration: 0.22, ease: 'power2.out', clearProps: 'transform' }
+        );
       }
       setSubmittingQuestionId(question.questionId);
       setLastAnsweredId(question.questionId);
@@ -776,6 +775,7 @@ export const QuizWorkspace: React.FC<QuizWorkspaceProps> = ({
                   type="button"
                   onClick={() => {
                     setActiveQuiz(set);
+                    setSessionId(createQuizSessionId());
                     setAnswers({});
                     setSavedWrongCount(0);
                     setFlaggedMap({});

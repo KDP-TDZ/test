@@ -103,6 +103,7 @@ export const PracticeBankView: React.FC<PracticeBankViewProps> = ({
   const [newSubject, setNewSubject] = useState<SubjectId>('toan');
   const [newGrade, setNewGrade] = useState<GradeLevel>(profile?.grade || '10');
   const [newChapter, setNewChapter] = useState('Tổng hợp');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     setSubTab(initialSubTab);
@@ -177,36 +178,35 @@ export const PracticeBankView: React.FC<PracticeBankViewProps> = ({
     setCardFlipped(nextFlipped);
     if (!cardInnerRef.current) return;
     gsap.killTweensOf(cardInnerRef.current);
-    const mm = gsap.matchMedia();
-    mm.add(MOTION_ALLOWED_MEDIA, () => {
-      const tl = gsap.timeline();
-      tl.to(cardInnerRef.current, {
-        scale: 0.97,
-        rotationY: 90,
-        duration: 0.16,
-        ease: 'power2.out',
-        overwrite: 'auto',
-      }).to(cardInnerRef.current, {
-        scale: 1,
-        rotationY: nextFlipped ? 180 : 0,
-        duration: 0.22,
-        ease: 'power3.inOut',
-        overwrite: 'auto',
-      });
-    });
-    mm.add(REDUCED_MOTION_MEDIA, () => {
+    const reducedMotion =
+      typeof window !== 'undefined' && window.matchMedia(REDUCED_MOTION_MEDIA).matches;
+    if (reducedMotion) {
       gsap.set(cardInnerRef.current, {
         rotationY: nextFlipped ? 180 : 0,
         scale: 1,
       });
+      return;
+    }
+    const tl = gsap.timeline();
+    tl.to(cardInnerRef.current, {
+      scale: 0.97,
+      rotationY: 90,
+      duration: 0.16,
+      ease: 'power2.out',
+      overwrite: 'auto',
+    }).to(cardInnerRef.current, {
+      scale: 1,
+      rotationY: nextFlipped ? 180 : 0,
+      duration: 0.22,
+      ease: 'power3.inOut',
+      overwrite: 'auto',
     });
   });
 
-  const nowIso = new Date().toISOString();
-  const dueCount = useMemo(
-    () => items.filter((i) => !i.nextReviewAt || i.nextReviewAt <= nowIso).length,
-    [items, nowIso]
-  );
+  const dueCount = useMemo(() => {
+    const now = new Date().toISOString();
+    return items.filter((i) => !i.nextReviewAt || i.nextReviewAt <= now).length;
+  }, [items]);
 
   const filtered = useMemo(() => {
     const now = new Date().toISOString();
@@ -301,13 +301,20 @@ export const PracticeBankView: React.FC<PracticeBankViewProps> = ({
   };
 
   const handleConfirmDelete = async (itemId: string) => {
-    await manuallyDeletePracticeItem(itemId);
-    onItemsChange((prev) => prev.filter((i) => i.itemId !== itemId));
-    if (practicingItem?.itemId === itemId) {
-      setPracticingItem(null);
-      setSelectedChoice(null);
+    setActionError(null);
+    try {
+      await manuallyDeletePracticeItem(itemId);
+      onItemsChange((prev) => prev.filter((i) => i.itemId !== itemId));
+      if (practicingItem?.itemId === itemId) {
+        setPracticingItem(null);
+        setSelectedChoice(null);
+      }
+      setConfirmDeleteId(null);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Không thể xóa câu hỏi lúc này. Vui lòng thử lại.'
+      );
     }
-    setConfirmDeleteId(null);
   };
 
   const startSprint10 = () => {
@@ -363,6 +370,7 @@ export const PracticeBankView: React.FC<PracticeBankViewProps> = ({
   const handleCreateManualCard = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !newFront.trim() || !newBack.trim()) return;
+    setActionError(null);
     const now = new Date().toISOString();
     const card: FlashcardItem = {
       flashcardId: `fc_${user.uid}_${Date.now()}`,
@@ -381,13 +389,19 @@ export const PracticeBankView: React.FC<PracticeBankViewProps> = ({
       createdAt: now,
       updatedAt: now,
     };
-    await saveFlashcard(card);
-    setFlashcards((prev) => [card, ...prev]);
-    setNewFront('');
-    setNewBack('');
-    setShowNewCardForm(false);
-    setActiveCardIndex(0);
-    setCardFlipped(false);
+    try {
+      await saveFlashcard(card);
+      setFlashcards((prev) => [card, ...prev]);
+      setNewFront('');
+      setNewBack('');
+      setShowNewCardForm(false);
+      setActiveCardIndex(0);
+      setCardFlipped(false);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Không thể lưu thẻ ghi nhớ mới. Vui lòng thử lại.'
+      );
+    }
   };
 
   const handleRateCard = async (
@@ -395,32 +409,46 @@ export const PracticeBankView: React.FC<PracticeBankViewProps> = ({
     mastery: FlashcardItem['masteryStatus'],
     stage: 0 | 1 | 2 | 3
   ) => {
+    setActionError(null);
     const staysInFilter = flashcardFilter === 'all' || mastery === flashcardFilter;
     const currentLen = filteredCards.length;
-    await updateFlashcardMastery(card.flashcardId, mastery, stage);
-    setFlashcards((prev) =>
-      prev.map((c) =>
-        c.flashcardId === card.flashcardId
-          ? { ...c, masteryStatus: mastery, reviewStage: stage }
-          : c
-      )
-    );
-    setCardFlipped(false);
-    setActiveCardIndex((idx) => {
-      if (staysInFilter) {
-        return currentLen > 1 ? (idx + 1) % currentLen : 0;
-      }
-      const nextLen = Math.max(0, currentLen - 1);
-      if (nextLen === 0) return 0;
-      return idx >= nextLen ? 0 : idx;
-    });
+    try {
+      await updateFlashcardMastery(card.flashcardId, mastery, stage);
+      setFlashcards((prev) =>
+        prev.map((c) =>
+          c.flashcardId === card.flashcardId
+            ? { ...c, masteryStatus: mastery, reviewStage: stage }
+            : c
+        )
+      );
+      setCardFlipped(false);
+      setActiveCardIndex((idx) => {
+        if (staysInFilter) {
+          return currentLen > 1 ? (idx + 1) % currentLen : 0;
+        }
+        const nextLen = Math.max(0, currentLen - 1);
+        if (nextLen === 0) return 0;
+        return idx >= nextLen ? 0 : idx;
+      });
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Không thể cập nhật tiến độ thẻ ghi nhớ. Vui lòng thử lại.'
+      );
+    }
   };
 
   const handleDeleteCard = async (flashcardId: string) => {
-    await deleteFlashcard(flashcardId);
-    setFlashcards((prev) => prev.filter((c) => c.flashcardId !== flashcardId));
-    setActiveCardIndex(0);
-    setCardFlipped(false);
+    setActionError(null);
+    try {
+      await deleteFlashcard(flashcardId);
+      setFlashcards((prev) => prev.filter((c) => c.flashcardId !== flashcardId));
+      setActiveCardIndex(0);
+      setCardFlipped(false);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Không thể xóa thẻ ghi nhớ lúc này. Vui lòng thử lại.'
+      );
+    }
   };
 
   return (
@@ -459,6 +487,22 @@ export const PracticeBankView: React.FC<PracticeBankViewProps> = ({
           ]}
         />
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/90 dark:bg-rose-950/40 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-rose-800 dark:text-rose-200"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="text-rose-700 dark:text-rose-300 font-semibold hover:underline cursor-pointer shrink-0"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
 
       <TabContentFade activeKey={subTab} className="space-y-4 sm:space-y-6">
       {/* SUBTAB 1: Question Bank + Spaced Repetition */}
@@ -959,9 +1003,9 @@ export const PracticeBankView: React.FC<PracticeBankViewProps> = ({
                       <span className="text-[11px] font-mono font-semibold text-sky-700 dark:text-sky-400">
                         Mặt trước · Chạm để lật thẻ
                       </span>
-                      <p className="text-base sm:text-lg font-semibold text-[#16243E] dark:text-[#E6EFFC] max-w-2xl leading-[1.6] whitespace-pre-wrap">
-                        {currentCard.front}
-                      </p>
+                      <div className="text-base sm:text-lg font-semibold text-[#16243E] dark:text-[#E6EFFC] max-w-2xl leading-[1.6] whitespace-pre-wrap">
+                        <MathText text={currentCard.front} />
+                      </div>
                       <span className="inline-flex items-center gap-1 text-xs text-[#475B78] dark:text-[#B4C7E2] mt-1">
                         <RotateCw className="w-3.5 h-3.5" />
                         {currentCard.sourceReference}
@@ -973,9 +1017,9 @@ export const PracticeBankView: React.FC<PracticeBankViewProps> = ({
                       <span className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                         Mặt sau · Giải thích chuẩn
                       </span>
-                      <p className="text-sm sm:text-base font-medium text-[#16243E] dark:text-[#E6EFFC] max-w-2xl leading-[1.6] whitespace-pre-wrap">
-                        {currentCard.back}
-                      </p>
+                      <div className="text-sm sm:text-base font-medium text-[#16243E] dark:text-[#E6EFFC] max-w-2xl leading-[1.6] whitespace-pre-wrap">
+                        <MathText text={currentCard.back} />
+                      </div>
                       <span className="inline-flex items-center gap-1 text-xs text-[#475B78] dark:text-[#B4C7E2] mt-1">
                         <RotateCw className="w-3.5 h-3.5" />
                         Chạm để lật lại mặt trước

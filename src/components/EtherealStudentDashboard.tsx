@@ -23,7 +23,6 @@ import {
   type PracticeItem,
   type SubjectId,
 } from '../core/types';
-import { gsap, MOTION_ALLOWED_MEDIA, useGSAP } from '../lib/gsapSetup';
 import { updateUserPreferences } from '../services/firestoreService';
 import { Carousel } from './LiquidGlass/Carousel';
 import { WaterRippleButton } from './LiquidGlass/WaterRippleButton';
@@ -61,6 +60,7 @@ export const EtherealStudentDashboard: React.FC<EtherealStudentDashboardProps> =
     profile?.preferredSubjects || ['toan', 'hoa_hoc']
   );
   const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const completed = analyses.filter((a) => a.analysisStatus === 'completed');
   const compValues = completed
@@ -106,6 +106,7 @@ export const EtherealStudentDashboard: React.FC<EtherealStudentDashboardProps> =
     e.preventDefault();
     if (!user) return;
     setSavingProfile(true);
+    setProfileError(null);
     try {
       await updateUserPreferences(user.uid, {
         displayName: displayName.trim() || profile?.displayName,
@@ -114,6 +115,12 @@ export const EtherealStudentDashboard: React.FC<EtherealStudentDashboardProps> =
       });
       await refreshProfile();
       setEditingProfile(false);
+    } catch (err) {
+      setProfileError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể lưu thay đổi hồ sơ lúc này. Vui lòng thử lại.'
+      );
     } finally {
       setSavingProfile(false);
     }
@@ -323,13 +330,24 @@ export const EtherealStudentDashboard: React.FC<EtherealStudentDashboardProps> =
                     })}
                   </div>
                 </div>
+                {profileError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/90 dark:bg-rose-950/40 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-200"
+                  >
+                    {profileError}
+                  </div>
+                )}
                 <div className="flex items-center gap-3 pt-1">
                   <WaterRippleButton type="submit" size="sm" disabled={savingProfile}>
                     {savingProfile ? 'Đang lưu...' : 'Lưu thay đổi'}
                   </WaterRippleButton>
                   <button
                     type="button"
-                    onClick={() => setEditingProfile(false)}
+                    onClick={() => {
+                      setProfileError(null);
+                      setEditingProfile(false);
+                    }}
                     className="min-h-[36px] px-3 text-xs font-medium text-[#525E75] dark:text-[#94A3B8] hover:text-[#172033] dark:hover:text-[#E6EFFC] cursor-pointer"
                   >
                     Hủy
