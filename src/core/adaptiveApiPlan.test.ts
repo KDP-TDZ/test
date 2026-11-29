@@ -5,16 +5,23 @@ import {
   ADAPTIVE_LONG_TEXT_WORD_THRESHOLD,
   CF_GRADE_MODEL,
   CF_VERIFY_MODEL,
+  GROQ_GRADE_FALLBACK_MODEL,
   GROQ_VERIFY_SLOT1_MODEL,
   GROQ_VERIFY_SLOT2_MODEL,
   MAX_ADAPTIVE_THRESHOLD_CHARS,
   MIN_ADAPTIVE_THRESHOLD_CHARS,
   MISTRAL_VERIFY_MODEL,
+  buildAdaptiveGradingClusters,
+  buildCompactReadOnlyContext,
   clampAdaptiveThresholdChars,
   computeAdaptiveApiPlan,
   computeNormalizedTextLength,
   computeNormalizedWordCount,
+  filterClaimsToAssignedCluster,
+  findUncoveredGradableBlocks,
   formatStudentBlocksForPrompt,
+  groupBlocksIntoAtomicUnits,
+  mergeClusterGradings,
   mergeGradedHalves,
   reconcileDualFullContextGradings,
   resolveScopedStageApiKey,
@@ -167,8 +174,17 @@ describe('adaptiveApiPlan — threshold clamping & short/long classification (15
       slot1Provider: 'mistral',
       configuredProviders: { mistral: true, cloudflare: true, groq: true },
     });
-    assert.equal(secondGrader.primaryProvider, 'cloudflare');
-    assert.equal(secondGrader.primaryModel, CF_GRADE_MODEL);
+    // Cross-provider default pair: Mistral (Slot 1) + Groq (Slot 2), with Cloudflare 70B fallback
+    assert.equal(secondGrader.primaryProvider, 'groq');
+    assert.equal(secondGrader.primaryModel, GROQ_GRADE_FALLBACK_MODEL);
+    assert.equal(secondGrader.fallbackModel, CF_GRADE_MODEL);
+
+    const secondGraderNoGroq = selectSecondGraderModel({
+      slot1Provider: 'mistral',
+      configuredProviders: { mistral: true, cloudflare: true, groq: false },
+    });
+    assert.equal(secondGraderNoGroq.primaryProvider, 'cloudflare');
+    assert.equal(secondGraderNoGroq.primaryModel, CF_GRADE_MODEL);
   });
 });
 
@@ -361,3 +377,236 @@ describe('adaptiveApiPlan — scoped stage & slot API key resolution priority', 
     );
   });
 });
+
+describe('adaptiveApiPlan — 3-tier split cluster planner, scope fence & coverage check', () => {
+  const makeSimplePage = (pageNumber: number, blockCount = 3, fillerLen = 90) => ({
+    pageNumber,
+    blocks: Array.from({ length: blockCount }, (_, idx) => ({
+      blockId: `p${pageNumber}_b${idx + 1}`,
+      pageNumber,
+      textType: 'paragraph',
+      extractedText: `Nội dung kiến thức trang ${pageNumber} đoạn ${idx + 1}: ${'kiến thức '.repeat(Math.max(1, Math.floor(fillerLen / 10)))}`,
+    })),
+  });
+
+  it('implements default page split matrix: 1p->API1 only, 2p->P1/P2, 3p->P1-2/P3, 4p->P1-2/P3-4', () => {
+    // 1 page -> 1 cluster on API 1 only
+    const c1 = buildAdaptiveGradingClusters([makeSimplePage(1)]);
+    assert.equal(c1.length, 1);
+    assert.equal(c1[0].slot, 1);
+    assert.deepEqual(c1[0].pageNumbers, [1]);
+
+    // 2 pages -> Page 1 (API 1) and Page 2 (API 2)
+    const c2 = buildAdaptiveGradingClusters([makeSimplePage(1), makeSimplePage(2)]);
+    assert.equal(c2.length, 2);
+    assert.equal(c2[0].slot, 1);
+    assert.deepEqual(c2[0].pageNumbers, [1]);
+    assert.equal(c2[1].slot, 2);
+    assert.deepEqual(c2[1].pageNumbers, [2]);
+
+    // 3 balanced pages -> Pages 1–2 (API 1) and Page 3 (API 2)
+    const c3 = buildAdaptiveGradingClusters([
+      makeSimplePage(1),
+      makeSimplePage(2),
+      makeSimplePage(3),
+    ]);
+    assert.equal(c3.length, 2);
+    assert.equal(c3[0].slot, 1);
+    assert.deepEqual(c3[0].pageNumbers, [1, 2]);
+    assert.equal(c3[1].slot, 2);
+    assert.deepEqual(c3[1].pageNumbers, [3]);
+
+    // 3 pages where Page 1 is very heavy (>= 55% load) -> server rebalances to Page 1 (API 1) vs Pages 2–3 (API 2)
+    const c3HeavyP1 = buildAdaptiveGradingClusters([
+      makeSimplePage(1, 6, 300),
+      makeSimplePage(2, 2, 80),
+      makeSimplePage(3, 2, 80),
+    ]);
+    assert.equal(c3HeavyP1.length, 2);
+    assert.deepEqual(c3HeavyP1[0].pageNumbers, [1]);
+    assert.deepEqual(c3HeavyP1[1].pageNumbers, [2, 3]);
+
+    // 4 normal pages -> Pages 1–2 (API 1) and Pages 3–4 (API 2)
+    const c4 = buildAdaptiveGradingClusters([
+      makeSimplePage(1),
+      makeSimplePage(2),
+      makeSimplePage(3),
+      makeSimplePage(4),
+    ]);
+    assert.equal(c4.length, 2);
+    assert.equal(c4[0].slot, 1);
+    assert.deepEqual(c4[0].pageNumbers, [1, 2]);
+    assert.equal(c4[1].slot, 2);
+    assert.deepEqual(c4[1].pageNumbers, [3, 4]);
+  });
+
+  it('subdivides dense Pages 1–2 by blockId without splitting a formula from its explanation and alternates across API 1 & API 2', () => {
+    const densePage1 = {
+      pageNumber: 1,
+      blocks: [
+        { blockId: 'p1_b1', textType: 'heading', extractedText: '1. Định luật II Newton:' },
+        { blockId: 'p1_b2', textType: 'formula', extractedText: 'F = m . a (lực tác dụng lên vật có khối lượng m gây ra gia tốc a).' },
+        { blockId: 'p1_b3', textType: 'paragraph', extractedText: 'Trong đó: F là hợp lực (N), m là khối lượng (kg), a là gia tốc (m/s²). ' + 'Giải thích chi tiết '.repeat(25) },
+        { blockId: 'p1_b4', textType: 'heading', extractedText: '2. Công thức vận tốc chuyển động thẳng biến đổi đều:' },
+        { blockId: 'p1_b5', textType: 'formula', extractedText: 'v = v0 + a.t và s = v0.t + 1/2 a.t^2' },
+        { blockId: 'p1_b6', textType: 'paragraph', extractedText: 'Trong đó: v0 là vận tốc ban đầu (m/s), a là gia tốc không đổi (m/s²), t là thời gian (s). ' + 'Phân tích bổ sung '.repeat(25) },
+        { blockId: 'p1_b7', textType: 'formula', extractedText: 'v^2 - v0^2 = 2.a.s (công thức độc lập thời gian).' },
+        { blockId: 'p1_b8', textType: 'paragraph', extractedText: 'Do đó khi vật chuyển động chậm dần đều thì a và v trái dấu. ' + 'Ví dụ minh họa '.repeat(25) },
+      ],
+    };
+    const densePage2 = {
+      pageNumber: 2,
+      blocks: [
+        { blockId: 'p2_b1', textType: 'heading', extractedText: '3. Định luật vạn vật hấp dẫn:' },
+        { blockId: 'p2_b2', textType: 'formula', extractedText: 'F_hd = G . (m1 . m2) / r^2' },
+        { blockId: 'p2_b3', textType: 'paragraph', extractedText: 'Trong đó: G = 6,67.10^-11 N.m²/kg², r là khoảng cách giữa hai chất điểm (m). ' + 'Áp dụng '.repeat(25) },
+        { blockId: 'p2_b4', textType: 'formula', extractedText: 'P = m.g với g = G.M / (R + h)^2' },
+        { blockId: 'p2_b5', textType: 'paragraph', extractedText: 'Trong đó: g là gia tốc rơi tự do tại độ cao h so với mặt đất. ' + 'Chú ý thêm '.repeat(25) },
+      ],
+    };
+    const lightPage3 = makeSimplePage(3, 2, 100);
+    const lightPage4 = makeSimplePage(4, 2, 100);
+
+    // Atomic unit check: formula + "Trong đó:" MUST remain in the same atomic unit
+    const p1Units = groupBlocksIntoAtomicUnits(
+      densePage1.blocks.map((b) => ({
+        pageNumber: 1,
+        blockId: b.blockId,
+        text: b.extractedText,
+        textType: b.textType,
+      }))
+    );
+    const newtonUnit = p1Units.find((u) => u.blocks.some((b) => b.blockId === 'p1_b2'));
+    assert.ok(newtonUnit);
+    assert.ok(newtonUnit.blocks.some((b) => b.blockId === 'p1_b1'), 'heading stays with formula');
+    assert.ok(newtonUnit.blocks.some((b) => b.blockId === 'p1_b3'), 'explanation stays with formula');
+
+    const clusters = buildAdaptiveGradingClusters([densePage1, densePage2, lightPage3, lightPage4]);
+    // Pages 1–2 got subdivided into smaller clusters, total <= 4, no cluster spans > 2 pages
+    assert.ok(clusters.length >= 3 && clusters.length <= 4);
+    for (const cl of clusters) {
+      assert.ok(cl.pageNumbers.length <= 2, 'No cluster may exceed 2 pages');
+    }
+
+    // Verify formula p1_b2 and its explanation p1_b3 ended up in the EXACT same cluster
+    const clusterOfFormula = clusters.find((cl) => cl.blockIds.includes('p1_b2'));
+    assert.ok(clusterOfFormula);
+    assert.ok(clusterOfFormula.blockIds.includes('p1_b3'));
+
+    // Verify all blockIds are disjoint and cover 100% of blocks
+    const allIds = clusters.flatMap((cl) => cl.blockIds);
+    assert.equal(new Set(allIds).size, allIds.length, 'Clusters must be strictly disjoint');
+    assert.equal(allIds.length, 8 + 5 + 2 + 2);
+
+    // Verify both API 1 and API 2 receive alternating clusters
+    assert.equal(clusters[0].slot, 1);
+    assert.equal(clusters[1].slot, 2);
+  });
+
+  it('enforces hard server-side blockId scope fence and detects uncovered pages/blocks for compensation', () => {
+    const fenced = filterClaimsToAssignedCluster(
+      [
+        { blockId: 'p1_b1', sourcePage: 1, sourceText: 'Ngữ cảnh trang 1 (bị chấm lấn)' },
+        { blockId: 'p3_b1', sourcePage: 3, sourceText: 'Mệnh đề đúng phạm vi trang 3' },
+        { blockIds: ['p1_b2', 'p3_b2'], sourcePage: 3, sourceText: 'Mệnh đề giao biên' },
+        { sourcePage: 4, sourceText: 'Mệnh đề không có blockId thuộc trang 4 được giao' },
+        { sourcePage: 2, sourceText: 'Mệnh đề không có blockId thuộc trang 2 ngoài phạm vi' },
+      ],
+      ['p3_b1', 'p3_b2', 'p4_b1'],
+      [3, 4]
+    );
+
+    assert.equal(fenced.length, 3);
+    assert.deepEqual(
+      fenced.map((c) => c.blockId || `page_${c.sourcePage}`),
+      ['p3_b1', 'p3_b2', 'page_4']
+    );
+
+    // Coverage detector catches when Page 2 inside a [Page 1, Page 2] cluster is completely skipped
+    const clusterBlocks = [
+      { pageNumber: 1, blockId: 'p1_b1', text: 'Chuyển động thẳng đều có vận tốc không đổi theo thời gian.' },
+      { pageNumber: 1, blockId: 'p1_b2', text: 'Công thức quãng đường s = v.t với v (m/s), t (s).' },
+      { pageNumber: 2, blockId: 'p2_b1', text: 'Phương trình tọa độ chuyển động thẳng đều là x = x0 + v.t.' },
+      { pageNumber: 2, blockId: 'p2_b2', text: 'Đồ thị tọa độ theo thời gian là một đường thẳng xiên góc.' },
+    ];
+    const covSkippedPage2 = findUncoveredGradableBlocks(clusterBlocks, [
+      { blockId: 'p1_b1', sourcePage: 1, sourceText: 'Chuyển động thẳng đều có vận tốc không đổi theo thời gian.' },
+      { blockId: 'p1_b2', sourcePage: 1, sourceText: 'Công thức quãng đường s = v.t với v (m/s), t (s).' },
+    ]);
+    assert.equal(covSkippedPage2.needsCompensation, true);
+    assert.deepEqual(covSkippedPage2.missingPageNumbers, [2]);
+    assert.deepEqual(
+      covSkippedPage2.uncoveredBlocks.map((b) => b.blockId),
+      ['p2_b1', 'p2_b2']
+    );
+
+    // Full coverage needs no compensation
+    const covFull = findUncoveredGradableBlocks(clusterBlocks, [
+      { blockId: 'p1_b1', sourcePage: 1, sourceText: 'Chuyển động thẳng đều' },
+      { blockId: 'p1_b2', sourcePage: 1, sourceText: 's = v.t' },
+      { blockId: 'p2_b1', sourcePage: 2, sourceText: 'x = x0 + v.t' },
+      { blockId: 'p2_b2', sourcePage: 2, sourceText: 'Đồ thị tọa độ' },
+    ]);
+    assert.equal(covFull.needsCompensation, false);
+    assert.equal(covFull.missingPageNumbers.length, 0);
+
+    // Read-only context excludes assigned blocks and stays within maxChars
+    const roCtx = buildCompactReadOnlyContext(
+      [makeSimplePage(1, 2, 120), makeSimplePage(2, 2, 120)],
+      ['p2_b1', 'p2_b2'],
+      1000
+    );
+    assert.match(roCtx, /TRANG 1 \(CHỈ ĐỌC NGỮ CẢNH\)/);
+    assert.doesNotMatch(roCtx, /p2_b1/);
+    assert.ok(roCtx.length <= 1000);
+
+    // Merging multiple clusters preserves order, deduplicates overlap preferring higher severity, and merges coverage
+    const merged = mergeClusterGradings([
+      {
+        claims: [
+          {
+            blockId: 'p1_b1',
+            sourcePage: 1,
+            sourceText: 'Mệnh đề 1',
+            chapter: 'C1',
+            concept: 'K1',
+            importanceWeight: 3,
+            evaluationStatus: 'CORRECT',
+            explanation: 'Đúng',
+            correctKnowledge: 'Đúng',
+          },
+        ],
+        coverageItems: [{ criterionId: 'KT01', concept: 'A', status: 'MISSING' }],
+        strengths: [{ title: 'Mạch lạc', detail: 'Tốt' }],
+        weaknesses: [],
+        suggestions: [],
+      },
+      {
+        claims: [
+          {
+            blockId: 'p3_b1',
+            sourcePage: 3,
+            sourceText: 's = v + t',
+            chapter: 'C1',
+            concept: 'Quãng đường',
+            importanceWeight: 3,
+            evaluationStatus: 'INCORRECT',
+            errorSpan: 's = v + t',
+            explanation: 'Sai phép toán',
+            correctKnowledge: 's = v.t',
+          },
+        ],
+        coverageItems: [{ criterionId: 'KT01', concept: 'A', status: 'COVERED' }],
+        strengths: [{ title: 'mạch lạc', detail: 'Tốt' }],
+        weaknesses: [{ title: 'Sai công thức trang 3', detail: 's = v + t' }],
+        suggestions: [{ priority: 1, title: 'Ôn lại công thức', description: 'Sửa s = v.t' }],
+      },
+    ]);
+    assert.equal(merged.claims.length, 2);
+    assert.equal(merged.claims[1].evaluationStatus, 'INCORRECT');
+    assert.equal(merged.coverageItems[0].status, 'COVERED');
+    assert.equal(merged.strengths.length, 1);
+    assert.equal(merged.weaknesses.length, 1);
+  });
+});
+

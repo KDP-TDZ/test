@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildFileNameSuggestionCacheKey,
   DEFAULT_MAX_BATCH_BYTES,
+  DEFAULT_MAX_FILES_PER_BATCH,
   getEffectiveUploadLimits,
   inferGradeAndSubjectFromFileNames,
   isGenericCameraFileNames,
@@ -11,6 +12,21 @@ import {
 } from './uploadBatching.js';
 
 const MB = 1024 * 1024;
+
+test('DEFAULT_MAX_FILES_PER_BATCH caps image OCR uploads at 2 files per request wave', () => {
+  assert.equal(DEFAULT_MAX_FILES_PER_BATCH, 2);
+  const fourSmallImages = [
+    { id: 1, size: 300 * 1024 },
+    { id: 2, size: 300 * 1024 },
+    { id: 3, size: 300 * 1024 },
+    { id: 4, size: 300 * 1024 },
+  ];
+  const batches = splitFilesIntoByteBudgetBatches(fourSmallImages);
+  assert.deepEqual(
+    batches.map((b) => b.map((f) => f.id)),
+    [[1, 2], [3, 4]]
+  );
+});
 
 test('getEffectiveUploadLimits caps images at 5MB and documents at 4MB while respecting smaller admin cap', () => {
   const standard = getEffectiveUploadLimits(20);

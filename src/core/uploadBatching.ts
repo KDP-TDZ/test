@@ -4,7 +4,7 @@ export const MAX_IMAGE_UPLOAD_MB = 5;
 export const MAX_DOCUMENT_UPLOAD_MB = 4;
 export const TARGET_COMPRESSED_IMAGE_BYTES = 900 * 1024;
 export const DEFAULT_MAX_BATCH_BYTES = Math.floor(2.6 * 1024 * 1024);
-export const DEFAULT_MAX_FILES_PER_BATCH = 4;
+export const DEFAULT_MAX_FILES_PER_BATCH = 2;
 
 export interface UploadLimits {
   maxImageMb: number;

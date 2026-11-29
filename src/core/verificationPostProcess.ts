@@ -413,34 +413,36 @@ function extractAcademicContextTokens(text: string): string[] {
 }
 
 function isOmissionOnlyExplanation(claim: ExtractedClaim): boolean {
+  // NEVER downgrade concrete INCORRECT claims via regex/context heuristics.
+  // Real factual/formula errors must only be overturned by the cross-provider Verifier with explicit evidenceBasis.
+  if (claim.evaluationStatus !== 'PARTIALLY_CORRECT' && claim.evaluationStatus !== 'MISSING') {
+    return false;
+  }
+
   const text = `${claim.explanation || ''} ${claim.shortFix || ''}`
     .normalize('NFC')
     .toLowerCase();
   if (!text.trim()) return false;
 
-  const hasOmissionCue =
-    /(thiếu|chưa\s+nêu|chưa\s+ghi|không\s+nêu|không\s+nhắc\s+lại|chưa\s+giải\s+thích|bỏ\s+sót|cần\s+bổ\s+sung|bổ\s+sung\s+đơn\s+vị|bổ\s+sung\s+điều\s+kiện|chưa\s+có\s+đơn\s+vị|chưa\s+nêu\s+điều\s+kiện)/i.test(
+  const hasContextOmissionCue =
+    /(thiếu\s+(đơn\s+vị|điều\s+kiện|ký\s+hiệu|kí\s+hiệu|giải\s+thích|nêu|chú\s+thích)|chưa\s+(nêu|ghi|giải\s+thích|có\s+đơn\s+vị|có\s+điều\s+kiện)|không\s+(nêu|nhắc\s+lại|ghi\s+đơn\s+vị)|bổ\s+sung\s+(đơn\s+vị|điều\s+kiện|ký\s+hiệu|kí\s+hiệu)|đơn\s+vị\s+đo|điều\s+kiện\s+áp\s+dụng)/i.test(
       text
     );
   const hasFactualContradiction =
-    /(sai\s+công\s+thức|sai\s+phép\s+toán|sai\s+bản\s+chất|sai\s+dấu|ngược\s+lại|mâu\s+thuẫn|tỉ\s+lệ\s+nghịch|tốc\s+độ\s+thay\s+đổi|không\s+thể\s+cộng)/i.test(
+    /(sai\s+công\s+thức|sai\s+phép\s+toán|sai\s+bản\s+chất|sai\s+dấu|sai\s+định\s+luật|sai\s+kết\s+quả|sai\s+đơn\s+vị|ngược\s+lại|mâu\s+thuẫn|nhầm\s+lẫn|tỉ\s+lệ\s+nghịch|tốc\s+độ\s+thay\s+đổi|không\s+thể\s+cộng)/i.test(
       text
     );
 
-  if (claim.evaluationStatus === 'PARTIALLY_CORRECT' || claim.evaluationStatus === 'MISSING') {
-    return hasOmissionCue && !hasFactualContradiction;
-  }
-  if (claim.evaluationStatus === 'INCORRECT') {
-    return hasOmissionCue && !hasFactualContradiction;
-  }
-  return false;
+  return hasContextOmissionCue && !hasFactualContradiction;
 }
 
 /**
- * Reconciles claims against the WHOLE DOCUMENT CONTEXT:
- * If an earlier/other section of the student's document already stated a definition, condition,
- * assumption, symbol meaning, or unit correctly, downstream related sentences/formulas that omit
- * repeating that context must NOT be flagged as wrong/missing (`PARTIALLY_CORRECT` / `MISSING` / omission-only `INCORRECT`).
+ * Reconciles PARTIALLY_CORRECT / MISSING omission-only claims against proximate/topical upstream context:
+ * - NEVER touches INCORRECT claims.
+ * - Matches exact academic/unit tokens (never raw `.includes()` substring collisions across unrelated pages).
+ * - Checks same-page upstream/adjacent blocks plus immediately preceding page blocks that share topic/symbol
+ *   overlap with the claim, so downstream formulas inherit upstream definitions/units while genuine errors on
+ *   pages 2–4 are NEVER falsely wiped by unrelated words from earlier pages.
  */
 export function reconcileClaimsWithWholeDocumentContext(
   claims: ExtractedClaim[],
@@ -450,14 +452,22 @@ export function reconcileClaimsWithWholeDocumentContext(
     return { claims: claims || [], contextUpgradedCount: 0 };
   }
 
-  const orderedBlocks: Array<{ blockId: string; pageNumber: number; text: string; globalIdx: number }> = [];
+  const orderedBlocks: Array<{
+    blockId: string;
+    pageNumber: number;
+    text: string;
+    tokens: Set<string>;
+    globalIdx: number;
+  }> = [];
   const sortedPages = [...pages].sort((a, b) => a.pageNumber - b.pageNumber);
   for (const page of sortedPages) {
     for (const block of page.blocks || []) {
+      const normalizedText = (block.extractedText || '').normalize('NFC');
       orderedBlocks.push({
         blockId: block.blockId,
         pageNumber: page.pageNumber,
-        text: (block.extractedText || '').normalize('NFC'),
+        text: normalizedText,
+        tokens: new Set(extractAcademicContextTokens(normalizedText)),
         globalIdx: orderedBlocks.length,
       });
     }
@@ -483,33 +493,67 @@ export function reconcileClaimsWithWholeDocumentContext(
       continue;
     }
 
+    const claimPage = claim.sourcePage || 1;
     const claimBlockIdx =
       claim.blockId && blockIndexById.has(claim.blockId)
         ? blockIndexById.get(claim.blockId)!
-        : orderedBlocks.findIndex((b) => b.pageNumber === (claim.sourcePage || 1));
+        : orderedBlocks.findIndex((b) => b.pageNumber === claimPage);
 
-    // Only consider inheriting context when there is actual upstream or sibling document context outside this claim
-    const otherBlocksText = orderedBlocks
-      .filter((b) => {
-        if (claim.blockId && b.blockId === claim.blockId) return false;
-        // Prefer upstream blocks (or any block on the same/earlier page)
-        if (claimBlockIdx >= 0) return b.globalIdx < claimBlockIdx || b.pageNumber <= (claim.sourcePage || 1);
-        return true;
-      })
-      .map((b) => b.text)
-      .join('\n')
-      .normalize('NFC')
-      .toLowerCase();
+    const claimTopicTokens = new Set(
+      extractAcademicContextTokens(`${claim.sourceText || ''} ${claim.concept || ''}`)
+    );
 
-    const correctClaimsText = claims
-      .filter((c, idx) => idx !== i && c.evaluationStatus === 'CORRECT')
-      .map((c) => `${c.sourceText || ''} ${c.concept || ''}`)
-      .join('\n')
-      .normalize('NFC')
-      .toLowerCase();
+    const sharesTopicWithBlock = (blockTokens: Set<string>): boolean => {
+      if (claimTopicTokens.size === 0) return false;
+      let shared = 0;
+      for (const tok of claimTopicTokens) {
+        if (blockTokens.has(tok)) {
+          shared += 1;
+          if (shared >= 2 || (shared >= 1 && tok.length >= 5)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
 
-    const globalContextCorpus = `${otherBlocksText}\n${correctClaimsText}`.trim();
-    if (!globalContextCorpus) {
+    // Scope context strictly to:
+    // 1. Upstream blocks on the SAME page (or immediate next-block annotation like "Trong đó:" within +1)
+    // 2. Blocks on the IMMEDIATELY PRECEDING page ONLY when they share topical vocabulary with this claim
+    const relevantContextBlocks = orderedBlocks.filter((b) => {
+      if (claim.blockId && b.blockId === claim.blockId) return false;
+      if (b.pageNumber === claimPage) {
+        if (claimBlockIdx < 0) return true;
+        return b.globalIdx < claimBlockIdx || b.globalIdx === claimBlockIdx + 1;
+      }
+      if (b.pageNumber === claimPage - 1) {
+        return sharesTopicWithBlock(b.tokens);
+      }
+      return false;
+    });
+
+    const relevantCorrectClaims = claims.filter((c, idx) => {
+      if (idx === i || c.evaluationStatus !== 'CORRECT') return false;
+      const otherPage = c.sourcePage || 1;
+      if (otherPage === claimPage) return true;
+      if (otherPage === claimPage - 1) {
+        const otherTokens = new Set(extractAcademicContextTokens(`${c.sourceText || ''} ${c.concept || ''}`));
+        return sharesTopicWithBlock(otherTokens);
+      }
+      return false;
+    });
+
+    const corpusTokenSet = new Set<string>();
+    for (const b of relevantContextBlocks) {
+      for (const tok of b.tokens) corpusTokenSet.add(tok);
+    }
+    for (const c of relevantCorrectClaims) {
+      for (const tok of extractAcademicContextTokens(`${c.sourceText || ''} ${c.concept || ''}`)) {
+        corpusTokenSet.add(tok);
+      }
+    }
+
+    if (corpusTokenSet.size === 0) {
       outClaims.push(claim);
       continue;
     }
@@ -530,26 +574,26 @@ export function reconcileClaimsWithWholeDocumentContext(
       continue;
     }
 
-    const corpusTokenSet = new Set(extractAcademicContextTokens(globalContextCorpus));
-    const matchedInContext = candidateMissingTokens.filter(
-      (tok) => corpusTokenSet.has(tok) || globalContextCorpus.includes(tok)
-    );
+    // Strict exact token match ONLY (no raw `.includes()` substring false positives!)
+    const matchedInContext = candidateMissingTokens.filter((tok) => corpusTokenSet.has(tok));
 
     const coverageRatio = matchedInContext.length / candidateMissingTokens.length;
-    const isCoveredByWholeContext =
-      (candidateMissingTokens.length >= 2 && coverageRatio >= 0.75) ||
+    const isCoveredByProximateContext =
+      (candidateMissingTokens.length >= 2 && coverageRatio >= 0.8) ||
       (candidateMissingTokens.length === 1 &&
         matchedInContext.length === 1 &&
-        (candidateMissingTokens[0].includes('/') || candidateMissingTokens[0].length >= 4));
+        (candidateMissingTokens[0].includes('/') ||
+          /[²³°]/.test(candidateMissingTokens[0]) ||
+          candidateMissingTokens[0].length >= 5));
 
-    if (!isCoveredByWholeContext) {
+    if (!isCoveredByProximateContext) {
       outClaims.push(claim);
       continue;
     }
 
     contextUpgradedCount += 1;
 
-    // If a MISSING claim was already covered earlier in the document, omit the false MISSING claim
+    // If a MISSING claim was already covered in proximate upstream context, omit the false MISSING claim
     if (claim.evaluationStatus === 'MISSING') {
       continue;
     }

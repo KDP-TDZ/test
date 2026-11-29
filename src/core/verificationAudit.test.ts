@@ -751,3 +751,93 @@ test('Case J: downstream formula/paragraph inherits conditions and units already
   assert.equal(annotations.length, 0);
 });
 
+// ============================================================================
+// CASE K: Multi-page (3-4 pages) real errors on Pages 3-4 must NEVER be wiped
+// ============================================================================
+test('Case K: multi-page INCORRECT errors and distinct-section PARTIALLY_CORRECT omissions on page 3 are NEVER falsely erased by page 1 vocabulary', () => {
+  const pages = [
+    makePage(1, [
+      {
+        blockId: 'p1_b1',
+        pageNumber: 1,
+        textType: 'paragraph',
+        extractedText:
+          'Chương 1: Chuyển động thẳng đều có tốc độ v (m/s) không đổi theo thời gian t (s), quãng đường s (m) và khối lượng vật tham chiếu tính theo kg.',
+        confidence: 0.98,
+      },
+    ]),
+    makePage(2, [
+      {
+        blockId: 'p2_b1',
+        pageNumber: 2,
+        textType: 'paragraph',
+        extractedText:
+          'Chương 2: Đồ thị độ dịch chuyển theo thời gian của chuyển động thẳng đều là đường thẳng.',
+        confidence: 0.98,
+      },
+    ]),
+    makePage(3, [
+      {
+        blockId: 'p3_b1',
+        pageNumber: 3,
+        textType: 'formula',
+        extractedText: 'Định luật II Newton có công thức F = m / a.',
+        confidence: 0.98,
+      },
+      {
+        blockId: 'p3_b2',
+        pageNumber: 3,
+        textType: 'formula',
+        extractedText: 'Động lượng của vật được tính bằng công thức p = m.v.',
+        confidence: 0.98,
+      },
+    ]),
+  ];
+
+  const { claims, annotations } = anchorClaimsAndBuildAnnotations({
+    pages,
+    ocrConfirmed: false,
+    claims: [
+      makeClaim({
+        claimId: 'c_p1_ok',
+        blockId: 'p1_b1',
+        sourcePage: 1,
+        sourceText:
+          'Chương 1: Chuyển động thẳng đều có tốc độ v (m/s) không đổi theo thời gian t (s), quãng đường s (m) và khối lượng vật tham chiếu tính theo kg.',
+        evaluationStatus: 'CORRECT',
+        explanation: 'Đúng.',
+      }),
+      makeClaim({
+        claimId: 'c_p3_incorrect',
+        blockId: 'p3_b1',
+        sourcePage: 3,
+        sourceText: 'Định luật II Newton có công thức F = m / a.',
+        errorSpan: 'F = m / a',
+        evaluationStatus: 'INCORRECT',
+        // Deliberately includes "thiếu" in explanation to verify INCORRECT is NEVER touched by omission reconciliation
+        explanation: 'Viết nhầm phép chia thay vì phép nhân và thiếu đơn vị N, kg.',
+        shortFix: 'Sửa thành F = m.a (đơn vị N, kg, m/s²).',
+      }),
+      makeClaim({
+        claimId: 'c_p3_partial_distinct_section',
+        blockId: 'p3_b2',
+        sourcePage: 3,
+        sourceText: 'Động lượng của vật được tính bằng công thức p = m.v.',
+        errorSpan: 'p = m.v',
+        evaluationStatus: 'PARTIALLY_CORRECT',
+        explanation: 'Thiếu đơn vị kg.m/s của động lượng p và chưa nêu điều kiện hệ kín.',
+        shortFix: 'Bổ sung đơn vị kg.m/s cho động lượng p.',
+      }),
+    ],
+  });
+
+  const p3Incorrect = claims.find((c) => c.claimId === 'c_p3_incorrect');
+  const p3Partial = claims.find((c) => c.claimId === 'c_p3_partial_distinct_section');
+
+  assert.equal(p3Incorrect?.evaluationStatus, 'INCORRECT', 'INCORRECT claim on page 3 must never be downgraded to CORRECT');
+  assert.equal(p3Incorrect?.errorSpan, 'F = m / a');
+  assert.equal(p3Partial?.evaluationStatus, 'PARTIALLY_CORRECT', 'Distinct-section PARTIALLY_CORRECT on page 3 must not be erased by page 1 words');
+  assert.equal(annotations.length, 2, 'Both genuine errors on page 3 must remain annotated');
+});
+
+
