@@ -32,6 +32,13 @@ import {
   isCloudflareModelId,
 } from './cloudflareProvider.js';
 import {
+  callIteracomputeChatCompletion,
+  isIteracomputeConfigured,
+  isIteracomputeModelId,
+  ITERACOMPUTE_PRIMARY_MODEL,
+  normalizeIteracomputeModelId,
+} from './iteracomputeProvider.js';
+import {
   DEFAULT_TASK_MODELS,
   MODEL_CATALOG,
   UNIFIED_FALLBACK_MODEL,
@@ -78,13 +85,18 @@ function defaultCloudflareRescueModelForTask(taskType: AiTaskType): string {
   }
 }
 
+function defaultIteracomputeRescueModelForTask(_taskType: AiTaskType): string {
+  return ITERACOMPUTE_PRIMARY_MODEL;
+}
+
 /**
- * Normalize model IDs across Mistral, Groq, and Cloudflare.
+ * Normalize model IDs across Mistral, Groq, Cloudflare, and IteraCompute.
  * Automatically migrates any retired/legacy Gemini model IDs stored in old configs to Mistral Primary.
  */
 export function normalizeSupportedModelId(modelId: string | null | undefined): string {
   const trimmed = String(modelId || '').trim();
   if (!trimmed) return UNIFIED_PRIMARY_MODEL;
+  if (isIteracomputeModelId(trimmed)) return normalizeIteracomputeModelId(trimmed);
   if (isGroqModelId(trimmed)) return normalizeGroqModelId(trimmed);
   if (isCloudflareModelId(trimmed)) return trimmed;
   if (trimmed.toLowerCase().startsWith('@cf/')) return `cf:${trimmed}`;
@@ -156,6 +168,7 @@ const BILLING_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes — auto-cleared when 
 const AUTH_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 
 export function getProviderForModel(modelId: string): AiProviderId {
+  if (isIteracomputeModelId(modelId)) return 'iteracompute';
   if (isGroqModelId(modelId)) return 'groq';
   if (isCloudflareModelId(modelId)) return 'cloudflare';
   return 'mistral';
@@ -291,6 +304,7 @@ export function getProviderHealthSnapshot(): Record<AiProviderId, ProviderHealth
     mistral: build('mistral', isMistralConfigured()),
     groq: build('groq', isGroqConfigured()),
     cloudflare: build('cloudflare', isCloudflareConfigured()),
+    iteracompute: build('iteracompute', isIteracomputeConfigured()),
   };
 }
 
@@ -382,6 +396,7 @@ export interface ResolvedModelDecision {
 }
 
 export function isModelProviderConfigured(modelId: string): boolean {
+  if (isIteracomputeModelId(modelId)) return isIteracomputeConfigured();
   if (isGroqModelId(modelId)) return isGroqConfigured();
   if (isCloudflareModelId(modelId)) return isCloudflareConfigured();
   if (isMistralModelId(modelId)) return isMistralConfigured();
@@ -400,30 +415,68 @@ function pickConfiguredProviderModel(
 ): string {
   const normPreferred = normalizeSupportedModelId(preferredModel);
   const normActive = normalizeSupportedModelId(activeModel);
+  const excludeProvider = excludeModel ? getProviderForModel(excludeModel) : null;
 
   // Pass 1: Prefer configured AND healthy (non-cooling-down) providers
   if (isModelProviderHealthy(normPreferred) && normPreferred !== excludeModel) {
     return normPreferred;
   }
-  if (isModelProviderHealthy(normActive) && normActive !== excludeModel) {
+  if (
+    isModelProviderHealthy(normActive) &&
+    normActive !== excludeModel &&
+    (!excludeProvider || getProviderForModel(normActive) !== excludeProvider)
+  ) {
     return normActive;
   }
-  if (isMistralConfigured() && !isProviderCoolingDown('mistral')) {
-    const mistralPrimary = defaultMistralRescueModelForTask(taskType);
-    if (mistralPrimary !== excludeModel) return mistralPrimary;
-    return mistralPrimary === MISTRAL_PRIMARY_MODEL ? MISTRAL_FAST_MODEL : MISTRAL_PRIMARY_MODEL;
+
+  const healthyCandidates: Array<{ provider: AiProviderId; configured: boolean; pick: () => string }> = [
+    {
+      provider: 'mistral',
+      configured: isMistralConfigured(),
+      pick: () => {
+        const m = defaultMistralRescueModelForTask(taskType);
+        return m !== excludeModel ? m : m === MISTRAL_PRIMARY_MODEL ? MISTRAL_FAST_MODEL : MISTRAL_PRIMARY_MODEL;
+      },
+    },
+    {
+      provider: 'groq',
+      configured: isGroqConfigured(),
+      pick: () => {
+        const g = defaultGroqRescueModelForTask(taskType);
+        return g !== excludeModel ? g : g === GROQ_RESCUE_MODEL_STRONG ? GROQ_RESCUE_MODEL_FAST : GROQ_VISION_MODEL;
+      },
+    },
+    {
+      provider: 'iteracompute',
+      configured: isIteracomputeConfigured(),
+      pick: () => defaultIteracomputeRescueModelForTask(taskType),
+    },
+    {
+      provider: 'cloudflare',
+      configured: isCloudflareConfigured(),
+      pick: () => {
+        const cf = defaultCloudflareRescueModelForTask(taskType);
+        return cf !== excludeModel ? cf : cf === CF_RESCUE_MODEL_STRONG ? CF_RESCUE_MODEL_FAST : CF_RESCUE_MODEL_STRONG;
+      },
+    },
+  ];
+
+  // Pass 1a: Distinct healthy provider first when picking a fallback for excludeModel
+  if (excludeProvider) {
+    for (const c of healthyCandidates) {
+      if (c.provider === excludeProvider) continue;
+      if (c.configured && !isProviderCoolingDown(c.provider)) {
+        const candidate = c.pick();
+        if (candidate !== excludeModel) return candidate;
+      }
+    }
   }
-  if (isGroqConfigured() && !isProviderCoolingDown('groq')) {
-    const groqPrimary = defaultGroqRescueModelForTask(taskType);
-    if (groqPrimary !== excludeModel) return groqPrimary;
-    return groqPrimary === GROQ_RESCUE_MODEL_STRONG
-      ? GROQ_RESCUE_MODEL_FAST
-      : GROQ_VISION_MODEL;
-  }
-  if (isCloudflareConfigured() && !isProviderCoolingDown('cloudflare')) {
-    const cfPrimary = defaultCloudflareRescueModelForTask(taskType);
-    if (cfPrimary !== excludeModel) return cfPrimary;
-    return cfPrimary === CF_RESCUE_MODEL_STRONG ? CF_RESCUE_MODEL_FAST : CF_RESCUE_MODEL_STRONG;
+  // Pass 1b: Any healthy configured provider (including another model on the same provider)
+  for (const c of healthyCandidates) {
+    if (c.configured && !isProviderCoolingDown(c.provider)) {
+      const candidate = c.pick();
+      if (candidate !== excludeModel) return candidate;
+    }
   }
 
   // Pass 2: If all configured providers are cooling down, still return a configured model rather than failing prematurely
@@ -444,6 +497,10 @@ function pickConfiguredProviderModel(
     return groqPrimary === GROQ_RESCUE_MODEL_STRONG
       ? GROQ_RESCUE_MODEL_FAST
       : GROQ_VISION_MODEL;
+  }
+  if (isIteracomputeConfigured()) {
+    const icPrimary = defaultIteracomputeRescueModelForTask(taskType);
+    if (icPrimary !== excludeModel) return icPrimary;
   }
   if (isCloudflareConfigured()) {
     const cfPrimary = defaultCloudflareRescueModelForTask(taskType);
@@ -723,11 +780,13 @@ export async function executeRoutedAiTask<T>(params: {
     try {
       if (primaryUnconfigured) {
         throw new Error(
-          isGroqModelId(requestedModel)
-            ? 'GROQ_API_KEY_UNCONFIGURED'
-            : isCloudflareModelId(requestedModel)
-              ? 'CLOUDFLARE_CREDENTIALS_UNCONFIGURED'
-              : 'MISTRAL_API_KEY_UNCONFIGURED'
+          isIteracomputeModelId(requestedModel)
+            ? 'ITERACOMPUTE_API_KEY_UNCONFIGURED'
+            : isGroqModelId(requestedModel)
+              ? 'GROQ_API_KEY_UNCONFIGURED'
+              : isCloudflareModelId(requestedModel)
+                ? 'CLOUDFLARE_CREDENTIALS_UNCONFIGURED'
+                : 'MISTRAL_API_KEY_UNCONFIGURED'
         );
       }
       // When fallback is active, transition immediately on transient 429/503 within Vercel's timeout budget
@@ -764,6 +823,7 @@ export async function executeRoutedAiTask<T>(params: {
           reason.includes('GROQ_API_KEY_UNCONFIGURED') ||
           reason.includes('MISTRAL_API_KEY_UNCONFIGURED') ||
           reason.includes('CLOUDFLARE_CREDENTIALS_UNCONFIGURED') ||
+          reason.includes('ITERACOMPUTE_API_KEY_UNCONFIGURED') ||
           reason.includes('MISTRAL_BILLING_REQUIRED')
         ) {
           if (primaryErr instanceof Error) {
@@ -803,12 +863,17 @@ export async function executeRoutedAiTask<T>(params: {
       }
 
       if (allowCrossProviderRescue && !isBudgetExhausted()) {
-        // Cross-provider rescue hops across Mistral <-> Groq <-> Cloudflare (skip cooling-down providers)
+        // Cross-provider rescue hops across Mistral <-> Groq <-> IteraCompute <-> Cloudflare (skip cooling-down providers)
         const rescueHops: Array<{ provider: AiProviderId; configured: boolean; modelId: string }> = [
           {
             provider: 'groq',
             configured: isGroqConfigured(),
             modelId: groqRescueModelId || defaultGroqRescueModelForTask(taskType),
+          },
+          {
+            provider: 'iteracompute',
+            configured: isIteracomputeConfigured(),
+            modelId: defaultIteracomputeRescueModelForTask(taskType),
           },
           {
             provider: 'cloudflare',
@@ -895,6 +960,38 @@ export async function testModelConnectivity(modelId: string): Promise<{
   const start = Date.now();
   const targetModel = normalizeSupportedModelId(modelId);
   try {
+    if (isIteracomputeModelId(targetModel)) {
+      if (!isIteracomputeConfigured()) {
+        return {
+          ok: false,
+          modelId: targetModel,
+          latencyMs: Date.now() - start,
+          message:
+            'Chưa cấu hình IteraCompute API Key. Super Admin có thể thêm trực tiếp tại tab "API Key & Bảo mật" trong web hoặc biến ITERACOMPUTE_API_KEY.',
+        };
+      }
+      const resp = await callWithTimeout(
+        (signal) =>
+          callIteracomputeChatCompletion({
+            modelId: targetModel,
+            prompt: 'Trả lời duy nhất 1 từ: OK',
+            maxOutputTokens: 128,
+            signal,
+          }),
+        15_000
+      );
+      const text = (resp.text || '').trim();
+      const effectiveModel = resp.resolvedModel || targetModel;
+      return {
+        ok: Boolean(text),
+        modelId: effectiveModel,
+        latencyMs: Date.now() - start,
+        message: text
+          ? `Model ${effectiveModel} (IteraCompute · 128K · 160K TPM · Vision) hoạt động bình thường (${Date.now() - start}ms).`
+          : `Model ${targetModel} trả về nội dung rỗng.`,
+      };
+    }
+
     if (isGroqModelId(targetModel)) {
       if (!isGroqConfigured()) {
         return {

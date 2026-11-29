@@ -195,3 +195,90 @@ test('executeRoutedAiTask attaches multi-hop attemptTrace when all configured pr
     else process.env.CLOUDFLARE_API_TOKEN = prevCfTok;
   }
 });
+
+test('IteraCompute (Qwen3.8-27B) normalizes model IDs, appears in health snapshot, and rescues failed Mistral/Groq hops', async () => {
+  const { normalizeSupportedModelId, getProviderForModel } = await import('./modelRouter.js');
+  const { selectSecondGraderModel, selectCrossProviderVerifierModel } = await import(
+    '../core/adaptiveApiPlan.js'
+  );
+
+  assert.equal(
+    normalizeSupportedModelId('iteracompute:qwen/qwen3.8-27b'),
+    'iteracompute:qwen/qwen3.8-27b'
+  );
+  assert.equal(
+    normalizeSupportedModelId('ic:qwen/qwen3.8-27b'),
+    'iteracompute:qwen/qwen3.8-27b'
+  );
+  assert.equal(normalizeSupportedModelId('iteracompute:Auto'), 'iteracompute:Auto');
+  assert.equal(getProviderForModel('iteracompute:qwen/qwen3.8-27b'), 'iteracompute');
+
+  const secondGrader = selectSecondGraderModel({
+    slot1Provider: 'mistral',
+    configuredProviders: { mistral: true, groq: false, cloudflare: false, iteracompute: true },
+  });
+  assert.equal(secondGrader.primaryProvider, 'iteracompute');
+  assert.equal(secondGrader.primaryModel, 'iteracompute:qwen/qwen3.8-27b');
+
+  const verifier = selectCrossProviderVerifierModel({
+    gradedByProvider: 'mistral',
+    gradedByProviders: ['mistral', 'groq'],
+    slot: 1,
+    configuredProviders: { mistral: true, groq: true, cloudflare: false, iteracompute: true },
+  });
+  assert.equal(verifier.primaryProvider, 'iteracompute');
+  assert.equal(verifier.primaryModel, 'iteracompute:qwen/qwen3.8-27b');
+
+  const prevMistral = process.env.MISTRAL_API_KEY;
+  const prevGroq = process.env.GROQ_API_KEY;
+  const prevCfAcc = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const prevCfTok = process.env.CLOUDFLARE_API_TOKEN;
+  const prevIc = process.env.ITERACOMPUTE_API_KEY;
+
+  process.env.MISTRAL_API_KEY = 'mistral_test_key_for_unit_test_123456';
+  delete process.env.GROQ_API_KEY;
+  delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  delete process.env.CLOUDFLARE_API_TOKEN;
+  process.env.ITERACOMPUTE_API_KEY = 'ick_test_unit_placeholder_key_1234567890';
+
+  clearProviderCooldown();
+  clearAiResponseCache();
+
+  try {
+    const snapBefore = getProviderHealthSnapshot();
+    assert.equal(snapBefore.iteracompute.configured, true);
+    assert.equal(snapBefore.iteracompute.status, 'healthy');
+
+    const cfg = createBaseConfig();
+    const called: string[] = [];
+    const res = await executeRoutedAiTask({
+      taskType: 'knowledge_analysis',
+      config: cfg,
+      bypassCache: true,
+      runWithModel: async (modelId) => {
+        called.push(modelId);
+        if (!modelId.startsWith('iteracompute:')) {
+          throw new Error('Mistral 429 RESOURCE_EXHAUSTED (mistral-small-latest): rate limit');
+        }
+        return { ok: true, used: modelId };
+      },
+    });
+
+    assert.equal(res.usedFallback, true);
+    assert.equal(res.actualModel, 'iteracompute:qwen/qwen3.8-27b');
+    assert.deepEqual(called, ['mistral:mistral-small-latest', 'iteracompute:qwen/qwen3.8-27b']);
+  } finally {
+    clearProviderCooldown();
+    clearAiResponseCache();
+    if (prevMistral === undefined) delete process.env.MISTRAL_API_KEY;
+    else process.env.MISTRAL_API_KEY = prevMistral;
+    if (prevGroq === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = prevGroq;
+    if (prevCfAcc === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    else process.env.CLOUDFLARE_ACCOUNT_ID = prevCfAcc;
+    if (prevCfTok === undefined) delete process.env.CLOUDFLARE_API_TOKEN;
+    else process.env.CLOUDFLARE_API_TOKEN = prevCfTok;
+    if (prevIc === undefined) delete process.env.ITERACOMPUTE_API_KEY;
+    else process.env.ITERACOMPUTE_API_KEY = prevIc;
+  }
+});

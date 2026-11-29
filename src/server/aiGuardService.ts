@@ -3,7 +3,6 @@ import type {
   AiTaskType,
   ApiUsageDaily,
   AuditLogEntry,
-  RateLimitConfig,
   SystemAiConfig,
   TaskModelConfig,
 } from '../core/types.js';
@@ -20,20 +19,15 @@ import {
   clampAdaptiveThresholdChars,
 } from '../core/adaptiveApiPlan.js';
 import {
+  DEFAULT_RATE_LIMITS,
+  sanitizeRateLimitConfig,
+} from '../core/rateLimitConfig.js';
+import {
   getExperienceRatingConfig,
   setExperienceRatingEnabled,
 } from './experienceRatingStore.js';
 
-export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
-  requestsPerMinute: 15,
-  requestsPerHour: 120,
-  analysesPerDay: 35,
-  cooldownSeconds: 2,
-  maximumConcurrentJobs: 3,
-  maximumPagesPerAnalysis: 25,
-  maximumFileSizeMb: 20,
-  adaptiveLongTextThresholdChars: ADAPTIVE_LONG_TEXT_CHAR_THRESHOLD,
-};
+export { DEFAULT_RATE_LIMITS };
 
 export const DEFAULT_MAINTENANCE_MESSAGE =
   'StudyCheck AI đang tạm ngừng xử lý AI. Những tài liệu và kết quả đã lưu vẫn có thể được truy cập bình thường.';
@@ -76,11 +70,14 @@ function serializeSystemConfigForFirestore(cfg: SystemAiConfig): Record<string, 
     maintenanceMessage: String(cfg.maintenanceMessage || DEFAULT_MAINTENANCE_MESSAGE).slice(0, 400),
     updatedAt: cfg.updatedAt || new Date().toISOString(),
     updatedBy: String(cfg.updatedBy || SUPER_ADMIN_EMAIL).slice(0, 128),
-    rateLimitConfig: {
-      ...DEFAULT_RATE_LIMITS,
-      ...(cfg.rateLimitConfig || {}),
-      adaptiveLongTextThresholdChars: threshold,
-    },
+    rateLimitConfig: sanitizeRateLimitConfig(
+      {
+        ...(cfg.rateLimitConfig || {}),
+        adaptiveLongTextThresholdChars: threshold,
+      },
+      DEFAULT_RATE_LIMITS,
+      { healCorruptedOnes: true }
+    ),
     activeModel: normalizeSupportedModelId(cfg.activeModel),
     configVersion: typeof cfg.configVersion === 'number' && cfg.configVersion >= 1 ? cfg.configVersion : 1,
     allowedOrigins: Array.isArray(cfg.allowedOrigins) ? cfg.allowedOrigins.slice(0, 50) : [],
@@ -101,7 +98,8 @@ const minuteWindows = new Map<string, number[]>();
 const hourWindows = new Map<string, number[]>();
 const dailyAnalyses = new Map<string, { date: string; count: number }>();
 const lastAnalysisTime = new Map<string, number>();
-const concurrentJobs = new Map<string, number>();
+const CONCURRENT_JOB_TTL_MS = 90_000;
+const concurrentJobs = new Map<string, number[]>();
 const idempotencyCache = new Map<string, { expiresAt: number; payload: unknown }>();
 
 const usageDailyStore = new Map<string, ApiUsageDaily>();
@@ -192,7 +190,7 @@ function mergeTaskModels(
 }
 
 let lastRemoteConfigSyncAt = 0;
-const CONFIG_SYNC_TTL_MS = 60_000;
+const CONFIG_SYNC_TTL_MS = 15_000;
 const pendingConsumedOverrides = new Set<AiTaskType>();
 
 export function getAuthoritativeAiConfigSnapshot(): SystemAiConfig {
@@ -257,11 +255,14 @@ export async function loadAuthoritativeAiConfig(
             ? remote.allowedOrigins
             : authoritativeAiConfig.allowedOrigins,
           taskModels: migratedTaskModels,
-          rateLimitConfig: {
-            ...DEFAULT_RATE_LIMITS,
-            ...(remote.rateLimitConfig || {}),
-            adaptiveLongTextThresholdChars: resolvedThreshold,
-          },
+          rateLimitConfig: sanitizeRateLimitConfig(
+            {
+              ...(remote.rateLimitConfig || {}),
+              adaptiveLongTextThresholdChars: resolvedThreshold,
+            },
+            DEFAULT_RATE_LIMITS,
+            { healCorruptedOnes: true }
+          ),
         };
         if (typeof remote.experienceRatingEnabled === 'boolean') {
           if (remote.experienceRatingEnabled !== getExperienceRatingConfig().enabled) {
@@ -300,12 +301,17 @@ export async function consumeOneTimeModelOverride(
   const cur = authoritativeAiConfig.taskModels[taskType];
   if (!cur?.oneTimeOverrideModel) return;
   pendingConsumedOverrides.add(taskType);
+  if (idToken) {
+    // Sync latest Firestore config first so we never clobber rateLimitConfig or other fields on cold instances
+    await loadAuthoritativeAiConfig(idToken, true);
+  }
+  const latestTask = authoritativeAiConfig.taskModels[taskType] || cur;
   authoritativeAiConfig = {
     ...authoritativeAiConfig,
     taskModels: {
       ...authoritativeAiConfig.taskModels,
       [taskType]: {
-        ...cur,
+        ...latestTask,
         oneTimeOverrideModel: null,
       },
     },
@@ -334,6 +340,10 @@ export async function setOneTimeTaskOverride(params: {
   idToken: string;
 }): Promise<SystemAiConfig> {
   const { taskType, modelId, actorUid, actorEmail, idToken } = params;
+  // Always hydrate latest Firestore config first to avoid overwriting saved rateLimitConfig from a cold instance
+  if (idToken) {
+    await loadAuthoritativeAiConfig(idToken, true);
+  }
   if (modelId && modelId.trim()) {
     pendingConsumedOverrides.delete(taskType);
   } else {
@@ -352,14 +362,12 @@ export async function setOneTimeTaskOverride(params: {
     updatedAt: new Date().toISOString(),
     updatedBy: actorUid,
   };
-  authoritativeAiConfig = next;
-  lastRemoteConfigSyncAt = Date.now();
-  try {
+  if (idToken) {
     await firestoreRestSet('systemConfig/aiService', serializeSystemConfigForFirestore(next), idToken);
     pendingConsumedOverrides.delete(taskType);
-  } catch (err) {
-    console.warn('Warning: unable to persist 1-run model override via REST:', err);
   }
+  authoritativeAiConfig = next;
+  lastRemoteConfigSyncAt = Date.now();
   await recordAuditLog(
     {
       actorUid,
@@ -384,12 +392,22 @@ export async function updateAuthoritativeAiConfig(
   actorEmail: string,
   idToken: string
 ): Promise<SystemAiConfig> {
+  // Always hydrate latest Firestore config first so partial admin patches on a cold
+  // serverless instance NEVER overwrite previously saved rateLimitConfig (e.g. 100/100/100).
+  if (idToken) {
+    await loadAuthoritativeAiConfig(idToken, true);
+  }
+
   const hasThresholdPatch =
     patch.adaptiveLongTextThresholdChars !== undefined ||
     patch.rateLimitConfig?.adaptiveLongTextThresholdChars !== undefined;
 
   const shouldBumpVersion = Boolean(
-    patch.taskModels || patch.activeModel || patch.allowedOrigins || hasThresholdPatch
+    patch.taskModels ||
+      patch.activeModel ||
+      patch.allowedOrigins ||
+      patch.rateLimitConfig ||
+      hasThresholdPatch
   );
   if (patch.taskModels || patch.activeModel || hasThresholdPatch || patch.enabled === false) {
     clearAiResponseCache();
@@ -419,6 +437,15 @@ export async function updateAuthoritativeAiConfig(
       authoritativeAiConfig.adaptiveLongTextThresholdChars
   );
 
+  const sanitizedLimits = sanitizeRateLimitConfig(
+    {
+      ...(patch.rateLimitConfig || {}),
+      adaptiveLongTextThresholdChars: nextThreshold,
+    },
+    authoritativeAiConfig.rateLimitConfig,
+    { healCorruptedOnes: false }
+  );
+
   const next: SystemAiConfig = {
     ...authoritativeAiConfig,
     ...patch,
@@ -433,11 +460,7 @@ export async function updateAuthoritativeAiConfig(
       ? patch.allowedOrigins.map((o) => o.trim()).filter(Boolean)
       : authoritativeAiConfig.allowedOrigins,
     taskModels: updatedTaskModels,
-    rateLimitConfig: {
-      ...authoritativeAiConfig.rateLimitConfig,
-      ...(patch.rateLimitConfig || {}),
-      adaptiveLongTextThresholdChars: nextThreshold,
-    },
+    rateLimitConfig: sanitizedLimits,
     experienceRatingEnabled:
       typeof patch.experienceRatingEnabled === 'boolean'
         ? patch.experienceRatingEnabled
@@ -445,18 +468,37 @@ export async function updateAuthoritativeAiConfig(
     updatedAt: new Date().toISOString(),
     updatedBy: actorUid,
   };
+
+  if (idToken) {
+    const serialized = serializeSystemConfigForFirestore(next);
+    let lastPersistErr: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await firestoreRestSet('systemConfig/aiService', serialized, idToken);
+        lastPersistErr = null;
+        break;
+      } catch (err) {
+        lastPersistErr = err;
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+    }
+    if (lastPersistErr) {
+      const detail =
+        lastPersistErr instanceof Error ? lastPersistErr.message : String(lastPersistErr);
+      throw new Error(
+        `Không thể lưu cấu hình lên Firestore (chưa được áp dụng để tránh lệch dữ liệu). Chi tiết: ${detail.slice(0, 180)}`
+      );
+    }
+  }
+
   authoritativeAiConfig = next;
   if (typeof patch.experienceRatingEnabled === 'boolean') {
     setExperienceRatingEnabled(patch.experienceRatingEnabled, actorEmail);
   }
   lastRemoteConfigSyncAt = Date.now();
   pendingConsumedOverrides.clear();
-
-  try {
-    await firestoreRestSet('systemConfig/aiService', serializeSystemConfigForFirestore(next), idToken);
-  } catch (err) {
-    console.warn('Warning: unable to persist systemConfig/aiService via REST:', err);
-  }
 
   await recordAuditLog(
     {
@@ -580,7 +622,15 @@ export async function checkAiRequestGuard(params: {
       };
     }
 
-    const activeJobs = concurrentJobs.get(uid) || 0;
+    const activeJobTimestamps = (concurrentJobs.get(uid) || []).filter(
+      (ts) => now - ts < CONCURRENT_JOB_TTL_MS
+    );
+    if (activeJobTimestamps.length === 0) {
+      concurrentJobs.delete(uid);
+    } else {
+      concurrentJobs.set(uid, activeJobTimestamps);
+    }
+    const activeJobs = activeJobTimestamps.length;
     if (activeJobs >= limits.maximumConcurrentJobs) {
       recordUsageEvent({ uid, email, requestType, outcome: 'blocked', quotaBlocked: true });
       return {
@@ -609,12 +659,24 @@ export async function checkAiRequestGuard(params: {
 }
 
 export function incrementConcurrentJob(uid: string): void {
-  concurrentJobs.set(uid, (concurrentJobs.get(uid) || 0) + 1);
+  const now = Date.now();
+  const active = (concurrentJobs.get(uid) || []).filter((ts) => now - ts < CONCURRENT_JOB_TTL_MS);
+  active.push(now);
+  concurrentJobs.set(uid, active);
+  trimMapToLimit(concurrentJobs, MAX_TRACKED_USERS);
 }
 
 export function decrementConcurrentJob(uid: string): void {
-  const cur = concurrentJobs.get(uid) || 0;
-  concurrentJobs.set(uid, Math.max(0, cur - 1));
+  const now = Date.now();
+  const active = (concurrentJobs.get(uid) || []).filter((ts) => now - ts < CONCURRENT_JOB_TTL_MS);
+  if (active.length > 0) {
+    active.pop();
+  }
+  if (active.length === 0) {
+    concurrentJobs.delete(uid);
+  } else {
+    concurrentJobs.set(uid, active);
+  }
 }
 
 export function rollbackAiRequestGuard(

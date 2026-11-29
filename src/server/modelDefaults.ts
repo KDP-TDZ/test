@@ -91,6 +91,26 @@ export const MODEL_CATALOG: ModelCatalogItem[] = [
     supportsMultimodal: false,
     supportsGoogleSearch: false,
   },
+  {
+    modelId: 'iteracompute:qwen/qwen3.8-27b',
+    displayName: 'IteraCompute · Qwen 3.8 27B Vision (128K · 160K TPM · 8.192 out Free)',
+    provider: 'iteracompute',
+    tier: 'free',
+    strengths:
+      'Ngữ cảnh 128K, tối đa 8.192 token đầu ra, tốc độ 160.000 token/phút không giới hạn ngày — hỗ trợ lập trình, phân tích hình ảnh OCR và chấm bài chéo nhà cung cấp.',
+    supportsMultimodal: true,
+    supportsGoogleSearch: false,
+  },
+  {
+    modelId: 'iteracompute:Auto',
+    displayName: 'IteraCompute · Auto Router (Đa phương thức · Tự phân bổ tài nguyên)',
+    provider: 'iteracompute',
+    tier: 'free',
+    strengths:
+      'Tự động chọn model rảnh tối ưu trên IteraCompute — hỗ trợ Vision, JSON Mode và ngữ cảnh lớn.',
+    supportsMultimodal: true,
+    supportsGoogleSearch: false,
+  },
 ];
 
 export const UNIFIED_PRIMARY_MODEL = 'mistral:mistral-small-latest';

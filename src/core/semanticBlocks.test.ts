@@ -161,3 +161,29 @@ test('isGenericCameraFileNames filters UUID and hex filenames from redundant AI 
   assert.equal(isGenericCameraFileNames(['5611a480-cad6-4806-9620-b13bee039a7a_4fd6e1b3.jpg']), true);
   assert.equal(isGenericCameraFileNames(['vat_ly_10_chuyen_dong_thang_deu.jpg']), false);
 });
+
+test('groupRawTextIntoSemanticBlocks rejoins soft-wrapped PDF sentences and ALL-CAPS headings without merging formulas', () => {
+  const pdfPageText = [
+    'HÓA HỌC 10 — TRANG 2: BẢNG TUẦN HOÀN & LIÊN KẾT HÓA',
+    'HỌC',
+    '3. Xu hướng biến đổi tính chất trong một chu kì',
+    'Trong một chu kì, đi từ trái sang phải theo chiều tăng dần điện tích hạt nhân, tính kim loại của',
+    'các nguyên tố tăng dần còn tính phi kim giảm dần.',
+    'A = Z - N',
+    'Ghi chú ôn tập tự soạn — Trang 2 / 4',
+  ].join('\n');
+
+  const blocks = groupRawTextIntoSemanticBlocks(pdfPageText, 2, 0.98);
+  assert.equal(blocks.length, 5);
+  assert.equal(blocks[0].textType, 'heading');
+  assert.equal(blocks[0].extractedText, 'HÓA HỌC 10 — TRANG 2: BẢNG TUẦN HOÀN & LIÊN KẾT HÓA HỌC');
+  assert.equal(blocks[1].textType, 'list');
+  assert.equal(
+    blocks[2].extractedText,
+    'Trong một chu kì, đi từ trái sang phải theo chiều tăng dần điện tích hạt nhân, tính kim loại của các nguyên tố tăng dần còn tính phi kim giảm dần.'
+  );
+  assert.equal(blocks[3].textType, 'formula');
+  assert.equal(blocks[3].extractedText, 'A = Z - N');
+  assert.equal(blocks[4].extractedText, 'Ghi chú ôn tập tự soạn — Trang 2 / 4');
+});
+

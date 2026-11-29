@@ -121,6 +121,12 @@ import {
   isCloudflareConfigured,
   isCloudflareModelId,
 } from './cloudflareProvider.js';
+import {
+  callIteracomputeChatCompletion,
+  isIteracomputeConfigured,
+  isIteracomputeModelId,
+  ITERACOMPUTE_VISION_MODEL,
+} from './iteracomputeProvider.js';
 import { resolveScopedApiKeyForStage } from './singleKeyService.js';
 
 export interface TokenTelemetry {
@@ -449,6 +455,32 @@ async function generateJsonWithProviderDetailed<T>(params: {
     };
   }
 
+  if (isIteracomputeModelId(params.modelId)) {
+    const apiKeyOverride =
+      params.stage && params.slot
+        ? resolveScopedApiKeyForStage('iteracompute', params.stage, params.slot) || undefined
+        : undefined;
+    const resp = await callWithTimeout(
+      (signal) =>
+        callIteracomputeChatCompletion({
+          modelId: params.modelId,
+          prompt: params.prompt,
+          jsonMode: true,
+          jsonSchemaHint: params.groqSchemaHint,
+          maxOutputTokens: params.maxOutputTokens,
+          temperature: params.temperature ?? 0,
+          apiKeyOverride,
+          signal,
+        }),
+      params.timeoutMs
+    );
+    accumulateRawTokens(params.tokensOut, resp);
+    return {
+      data: parseOutput(resp.text),
+      resolvedModel: resp.resolvedModel || params.modelId,
+    };
+  }
+
   if (isCloudflareModelId(params.modelId)) {
     const resp = await callWithTimeout(
       (signal) =>
@@ -540,6 +572,27 @@ async function generatePlainTextWithProvider(params: {
     const resp = await callWithTimeout(
       (signal) =>
         callGroqChatCompletion({
+          modelId: params.modelId,
+          prompt: params.prompt,
+          jsonMode: false,
+          maxOutputTokens: params.maxOutputTokens,
+          apiKeyOverride,
+          signal,
+        }),
+      params.timeoutMs
+    );
+    accumulateRawTokens(params.tokensOut, resp);
+    return resp.text.trim();
+  }
+
+  if (isIteracomputeModelId(params.modelId)) {
+    const apiKeyOverride =
+      params.stage && params.slot
+        ? resolveScopedApiKeyForStage('iteracompute', params.stage, params.slot) || undefined
+        : undefined;
+    const resp = await callWithTimeout(
+      (signal) =>
+        callIteracomputeChatCompletion({
           modelId: params.modelId,
           prompt: params.prompt,
           jsonMode: false,
@@ -676,11 +729,11 @@ export class DocumentExtractionService {
       base64: string;
       mimeType: string;
       prompt: string;
-      order: Array<'groq' | 'cloudflare' | 'mistral'>;
+      order: Array<'groq' | 'iteracompute' | 'cloudflare' | 'mistral'>;
       slot: AdaptiveSlotNumber;
     }): Promise<ParsedOcrPayload> => {
       const runners: Record<
-        'groq' | 'cloudflare' | 'mistral',
+        'groq' | 'iteracompute' | 'cloudflare' | 'mistral',
         { name: string; enabled: boolean; run: () => Promise<ParsedOcrPayload> }
       > = {
         groq: {
@@ -700,6 +753,31 @@ export class DocumentExtractionService {
                   maxOutputTokens: 3500,
                   temperature: 0,
                   seed: DETERMINISTIC_GRADING_SEED,
+                  apiKeyOverride,
+                  signal,
+                }),
+              OCR_FAST_TIMEOUT_MS
+            );
+            accumulateRawTokens(tokensOut, resp);
+            return parseOcrResponsePayload(resp.text || '');
+          },
+        },
+        iteracompute: {
+          name: 'IteraCompute',
+          enabled: isIteracomputeConfigured(),
+          run: async () => {
+            const apiKeyOverride =
+              resolveScopedApiKeyForStage('iteracompute', 'QUET', params.slot) || undefined;
+            const resp = await callWithTimeout(
+              (signal) =>
+                callIteracomputeChatCompletion({
+                  modelId: ITERACOMPUTE_VISION_MODEL,
+                  prompt: params.prompt,
+                  images: [{ mimeType: params.mimeType, base64: params.base64 }],
+                  jsonMode: true,
+                  jsonSchemaHint: jsonHint,
+                  maxOutputTokens: 3500,
+                  temperature: 0,
                   apiKeyOverride,
                   signal,
                 }),
@@ -838,11 +916,14 @@ export class DocumentExtractionService {
                 '- Nhận diện luôn lớp ("10"|"11"|"12"), môn học THPT, tên chương và tiêu đề bài ghi.',
               ].join('\n');
 
-              const order: Array<'groq' | 'cloudflare' | 'mistral'> = isCloudflareModelId(modelId)
-                ? ['cloudflare', 'groq', 'mistral']
-                : isMistralModelId(modelId)
-                  ? ['mistral', 'groq', 'cloudflare']
-                  : ['groq', 'cloudflare', 'mistral'];
+              const order: Array<'groq' | 'iteracompute' | 'cloudflare' | 'mistral'> =
+                isIteracomputeModelId(modelId)
+                  ? ['iteracompute', 'groq', 'cloudflare', 'mistral']
+                  : isCloudflareModelId(modelId)
+                    ? ['cloudflare', 'iteracompute', 'groq', 'mistral']
+                    : isMistralModelId(modelId)
+                      ? ['mistral', 'iteracompute', 'groq', 'cloudflare']
+                      : ['groq', 'iteracompute', 'cloudflare', 'mistral'];
 
               return runVisionWithFallback({
                 base64,
@@ -1451,16 +1532,19 @@ export class KnowledgeAnalysisService {
       mistral: isMistralConfigured(),
       cloudflare: isCloudflareConfigured(),
       groq: isGroqConfigured(),
+      iteracompute: isIteracomputeConfigured(),
     };
     const healthyConfiguredProviders = {
       mistral: rawConfiguredProviders.mistral && !isProviderCoolingDown('mistral'),
       cloudflare: rawConfiguredProviders.cloudflare && !isProviderCoolingDown('cloudflare'),
       groq: rawConfiguredProviders.groq && !isProviderCoolingDown('groq'),
+      iteracompute: rawConfiguredProviders.iteracompute && !isProviderCoolingDown('iteracompute'),
     };
     const configuredProviders =
       healthyConfiguredProviders.mistral ||
       healthyConfiguredProviders.cloudflare ||
-      healthyConfiguredProviders.groq
+      healthyConfiguredProviders.groq ||
+      healthyConfiguredProviders.iteracompute
         ? healthyConfiguredProviders
         : rawConfiguredProviders;
 
@@ -3253,6 +3337,25 @@ export class ExamPipelineService {
           const resp = await callWithTimeout((signal) =>
             callGroqChatCompletion({
               modelId: imageParts.length > 0 ? GROQ_SCAN_VISION_MODEL : modelId,
+              prompt: promptText,
+              images: imageParts.length > 0 ? imageParts : undefined,
+              jsonMode: true,
+              jsonSchemaHint: sampleSchemaHint,
+              maxOutputTokens: 6144,
+              signal,
+            })
+          );
+          accumulateRawTokens(tokensOut, resp);
+          return safeParseModelJson<{
+            detectedTitle?: string;
+            questions: RawCopiedQuestion[];
+          }>(resp.text || '', '{"questions":[]}');
+        }
+
+        if (isIteracomputeModelId(modelId)) {
+          const resp = await callWithTimeout((signal) =>
+            callIteracomputeChatCompletion({
+              modelId: imageParts.length > 0 ? ITERACOMPUTE_VISION_MODEL : modelId,
               prompt: promptText,
               images: imageParts.length > 0 ? imageParts : undefined,
               jsonMode: true,

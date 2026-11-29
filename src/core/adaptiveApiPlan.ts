@@ -19,6 +19,10 @@ export const GROQ_VERIFY_SLOT1_MODEL = 'groq:openai/gpt-oss-20b';
 export const GROQ_VERIFY_SLOT2_MODEL = 'groq:qwen/qwen3.8-27b';
 export const GROQ_GRADE_FALLBACK_MODEL = 'groq:openai/gpt-oss-120b';
 
+export const ITERACOMPUTE_GRADE_MODEL = 'iteracompute:qwen/qwen3.8-27b';
+export const ITERACOMPUTE_VERIFY_MODEL = 'iteracompute:qwen/qwen3.8-27b';
+export const ITERACOMPUTE_VISION_MODEL = 'iteracompute:qwen/qwen3.8-27b';
+
 export type AdaptiveStageCode = 'QUET' | 'CHAM' | 'DO';
 export type AdaptiveSlotNumber = 1 | 2;
 
@@ -51,6 +55,7 @@ export interface ConfiguredProvidersMap {
   mistral: boolean;
   groq: boolean;
   cloudflare: boolean;
+  iteracompute?: boolean;
 }
 
 export interface CoverageMergeCandidate {
@@ -668,14 +673,15 @@ export function selectSecondGraderModel(params: {
 }): { primaryModel: string; fallbackModel: string; primaryProvider: AiProviderId } {
   const { slot1Provider, configuredProviders } = params;
   const modelForGraderProvider = (p: AiProviderId): string => {
+    if (p === 'iteracompute') return ITERACOMPUTE_GRADE_MODEL;
     if (p === 'cloudflare') return CF_GRADE_MODEL;
     if (p === 'groq') return GROQ_GRADE_FALLBACK_MODEL;
     return MISTRAL_GRADE_MODEL;
   };
 
-  const preferredOrder: AiProviderId[] = ['groq', 'cloudflare', 'mistral'];
+  const preferredOrder: AiProviderId[] = ['groq', 'iteracompute', 'cloudflare', 'mistral'];
   const crossConfigured = preferredOrder.filter(
-    (p) => p !== slot1Provider && configuredProviders[p]
+    (p) => p !== slot1Provider && Boolean(configuredProviders[p])
   );
 
   if (crossConfigured.length >= 2) {
@@ -708,6 +714,7 @@ export function selectSecondGraderModel(params: {
  */
 export function detectProviderIdFromModel(modelId: string): AiProviderId {
   const clean = String(modelId || '').trim().toLowerCase();
+  if (clean.startsWith('iteracompute:') || clean.startsWith('ic:')) return 'iteracompute';
   if (clean.startsWith('groq:')) return 'groq';
   if (clean.startsWith('cf:') || clean.startsWith('cloudflare:') || clean.startsWith('@cf/')) {
     return 'cloudflare';
@@ -736,8 +743,8 @@ export function selectCrossProviderVerifierModel(params: {
     ...(Array.isArray(gradedByProviders) ? gradedByProviders : []),
   ]);
 
-  const configuredList = (['mistral', 'groq', 'cloudflare'] as AiProviderId[]).filter(
-    (p) => configuredProviders[p]
+  const configuredList = (['mistral', 'groq', 'cloudflare', 'iteracompute'] as AiProviderId[]).filter(
+    (p) => Boolean(configuredProviders[p])
   );
 
   // Ordered candidate models tailored to slot and avoiding Groq 8K-TPM bucket collision
@@ -748,22 +755,21 @@ export function selectCrossProviderVerifierModel(params: {
       : GROQ_VERIFY_SLOT1_MODEL;
 
   const modelForProvider = (p: AiProviderId): string => {
+    if (p === 'iteracompute') return ITERACOMPUTE_VERIFY_MODEL;
     if (p === 'groq') return slot === 1 ? slot1GroqModel : slot2GroqModel;
     if (p === 'cloudflare') return CF_VERIFY_MODEL;
     return MISTRAL_VERIFY_MODEL;
   };
 
   // Preferred provider priority per slot
-  // Slot 1 (typically verifying Mistral): Groq -> Cloudflare -> Mistral
-  // Slot 2 (typically verifying Cloudflare): Groq (qwen3.8-27b bucket) -> Mistral -> Cloudflare
   const preferredOrder: AiProviderId[] =
     slot === 1
-      ? ['groq', 'cloudflare', 'mistral']
-      : ['groq', 'mistral', 'cloudflare'];
+      ? ['groq', 'iteracompute', 'cloudflare', 'mistral']
+      : ['groq', 'iteracompute', 'mistral', 'cloudflare'];
 
   // Step 1: Strictly exclude ALL grading providers (Slot 1 + Slot 2) if an independent configured provider exists
   const strictlyIndependent = preferredOrder.filter(
-    (p) => !excludedSet.has(p) && configuredProviders[p]
+    (p) => !excludedSet.has(p) && Boolean(configuredProviders[p])
   );
   // Step 2: If all configured providers participated in dual grading, at least avoid Slot 1's primary grader
   const crossConfigured =
@@ -813,7 +819,7 @@ export function selectCrossProviderVerifierModel(params: {
  * 4. Default provider key (`defaultKey` or `<PROVIDER>_API_KEY`)
  */
 export function resolveScopedStageApiKey(params: {
-  provider: 'groq' | 'mistral';
+  provider: 'groq' | 'mistral' | 'iteracompute';
   stage: AdaptiveStageCode;
   slot: AdaptiveSlotNumber;
   env?: Record<string, string | undefined>;
@@ -821,7 +827,8 @@ export function resolveScopedStageApiKey(params: {
 }): string | null {
   const { provider, stage, slot, defaultKey } = params;
   const env = params.env || (typeof process !== 'undefined' ? process.env : {});
-  const prefix = provider === 'groq' ? 'GROQ' : 'MISTRAL';
+  const prefix =
+    provider === 'groq' ? 'GROQ' : provider === 'iteracompute' ? 'ITERACOMPUTE' : 'MISTRAL';
 
   const pick = (name: string): string | null => {
     const val = env[name]?.trim();
@@ -836,7 +843,12 @@ export function resolveScopedStageApiKey(params: {
   const shortAlias = pick(`KEY_${stage}_${slot}`);
   if (shortAlias) {
     const looksLikeGroqKey = shortAlias.startsWith('gsk_');
-    if (!(provider === 'mistral' && looksLikeGroqKey)) {
+    const looksLikeIteracomputeKey = shortAlias.startsWith('ick_');
+    if (
+      (provider === 'groq' && !looksLikeIteracomputeKey) ||
+      (provider === 'iteracompute' && looksLikeIteracomputeKey) ||
+      (provider === 'mistral' && !looksLikeGroqKey && !looksLikeIteracomputeKey)
+    ) {
       return shortAlias;
     }
   }

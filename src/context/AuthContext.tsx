@@ -56,7 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const run = (async () => {
       try {
         const { authorizedFetch } = await import('../services/apiClient');
-        const res = await authorizedFetch('/api/system/status');
+        const res = await authorizedFetch(force ? '/api/system/status?force=1' : '/api/system/status');
         if (res.ok) {
           const data = (await res.json()) as SystemAiConfig;
           setSystemStatus(data);
