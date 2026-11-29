@@ -226,7 +226,7 @@ function normalizeJsonEscapeAndControlChars(jsonCandidate: string): string {
 }
 
 export const DETERMINISTIC_GRADING_SEED = 20261123;
-export const GRADING_PROMPT_VERSION = 'v4.6_split_cluster_3tier';
+export const GRADING_PROMPT_VERSION = 'v4.7_fast_3tier_budget';
 export const MAX_STUDENT_GRADING_CHARS = 48_000;
 export const MAX_TEXTBOOK_GRADING_CHARS = 24_000;
 
@@ -1212,6 +1212,11 @@ export class KnowledgeAnalysisService {
       idToken,
     } = params;
 
+    const analysisStartMs = Date.now();
+    const ANALYSIS_HARD_BUDGET_MS = 44_000;
+    const remainingBudgetMs = (reserveMs = 0): number =>
+      Math.max(0, ANALYSIS_HARD_BUDGET_MS - (Date.now() - analysisStartMs) - reserveMs);
+
     const pages = normalizePagesForCanonicalGrading(rawPages);
     const textbookReferenceId = (rawTextbookReferenceId || '').trim();
     const textbookTitle = (rawTextbookTitle || '').trim().normalize('NFC');
@@ -1345,77 +1350,44 @@ export class KnowledgeAnalysisService {
       const isScopedCluster = assignedBlockIds.length > 0;
 
       return [
-        'Bạn là chuyên gia kiểm định kiến thức giáo dục THPT Việt Nam của StudyCheck AI. Hãy chấm cực kỳ chính xác, chặt chẽ, khách quan theo sự thật khoa học — TUYỆT ĐỐI CHỐNG CHẤM DỄ DÃI nhưng BẮT BUỘC CHẤM THEO TOÀN BỘ NGỮ CẢNH TÀI LIỆU.',
-        `Môn học: ${subjectName} | Lớp: ${grade} | Sách tham chiếu: ${textbookTitle || 'Chuẩn chương trình GDPT 2018 & kiến thức khoa học phổ thông'} | Phạm vi: ${scope || selectedChapters.join(', ') || 'Theo đúng chủ đề chính trong tài liệu'}`,
-        partNote ? `PHẠM VI ĐƯỢC GIAO CHẤM: ${partNote}` : '',
+        `Bạn là chuyên gia kiểm định kiến thức THPT Việt Nam (StudyCheck AI). Môn: ${subjectName} | Lớp: ${grade} | Sách: ${textbookTitle || 'Chuẩn GDPT 2018'} | Phạm vi: ${scope || selectedChapters.join(', ') || 'Theo chủ đề bài làm'}.`,
+        partNote ? `PHẠM VI GIAO CHẤM: ${partNote}` : '',
         isScopedCluster
-          ? `GIỚI HẠN PHẠM VI BẮT BUỘC (KHÔNG CHẤM LẤN): Bạn CHỈ được chấm và tạo claims cho đúng danh sách blockId sau: [${assignedBlockIds.join(', ')}]. Phần "NGỮ CẢNH TOÀN BÀI (CHỈ ĐỌC)" chỉ dùng để tham chiếu định nghĩa/ký hiệu/điều kiện xuyên trang — TUYỆT ĐỐI KHÔNG tạo claim cho blockId nằm ngoài danh sách được giao, và BẮT BUỘC chấm kỹ TỪNG mệnh đề/công thức trong TẤT CẢ các blockId được giao (không bỏ sót trang hay đoạn nào).`
+          ? `KHÓA PHẠM VI: CHỈ tạo claims cho đúng các blockId [${assignedBlockIds.join(', ')}]. Phần "NGỮ CẢNH TOÀN BÀI (CHỈ ĐỌC)" chỉ để tra cứu định nghĩa/ký hiệu/điều kiện xuyên trang — CẤM tạo claim ngoài danh sách này, và KHÔNG bỏ sót mệnh đề/công thức nào trong phần được giao.`
           : '',
-        '',
-        'NGUYÊN TẮC SỐ 1 — CHẤM THEO NGỮ CẢNH TOÀN BỘ TÀI LIỆU (WHOLE-DOCUMENT CONTEXT INHERITANCE):',
-        '- Đọc kỹ ngữ cảnh toàn bài trước khi chấm phần được giao.',
-        '- KẾ THỪA NGỮ CẢNH XUYÊN SUỐT TỪ TRÊN XUỐNG DƯỚI: Mọi định nghĩa, giả thiết, điều kiện áp dụng, quy ước ký hiệu, miền xác định hoặc đơn vị đo đã được nêu đúng ở phần trên của tài liệu đều có hiệu lực cho các đoạn, công thức và hệ quả liên quan ở phía dưới.',
-        '- CẤM CHIA CẮT QUÁ NHỎ GÂY BẮT LỖI OAN: Nếu phần trên đã nêu đúng định nghĩa/điều kiện/đơn vị, còn phần dưới áp dụng tiếp nối mạch đó mà không nhắc lại → KHÔNG báo sai (INCORRECT) hoặc thiếu (PARTIALLY_CORRECT / MISSING). Hãy chấm CORRECT nếu bản chất khoa học đúng.',
-        '- Gom các câu liên kết chặt chẽ trong cùng một ý/luận điểm (câu dẫn + công thức + chú thích đi kèm) theo cụm ngữ cảnh hợp lý, không xé lẻ từng dòng rời rạc.',
-        '',
-        'NGUYÊN TẮC SỐ 2 — CHỐNG CHẤM DỄ DÃI (ANTI-LENIENCY) VỚI LỖI SAI THỰC SỰ:',
-        '- KHÔNG BAO GIỜ mặc định nội dung học sinh là CORRECT. Phải tự kiểm chứng lại từng định nghĩa, tính chất, quan hệ, công thức, phép toán, đơn vị, điều kiện áp dụng và suy luận dựa trên kiến thức khoa học chuẩn xác.',
-        '- Nếu xét trên TOÀN BỘ TÀI LIỆU mà học sinh hoàn toàn KHÔNG nêu đơn vị bắt buộc, điều kiện áp dụng hoặc giải thích ký hiệu ở bất kỳ đâu → đánh PARTIALLY_CORRECT.',
-        '- CẤM hạ nhẹ lỗi sai kiến thức/sai công thức thực sự (ví dụ "s = v + t", "tốc độ thay đổi" trong chuyển động thẳng đều, "tỉ lệ nghịch", sai nguyên tắc bổ sung A-U trong DNA) xuống PARTIALLY_CORRECT hay CORRECT.',
-        '- KHÔNG suy đoán các vùng có ký hiệu "[KHÔNG NHÌN RÕ]" hoặc chữ OCR quá mờ để ép chấm CORRECT/INCORRECT — hãy gắn OCR_UNCERTAIN cho đoạn mờ đó, đồng thời VẪN chấm nghiêm túc các đoạn đọc rõ khác trong cùng bài.',
-        '',
-        'NGUỒN CĂN CỨ ĐỐI CHIẾU:',
-        hasIndexedTextbookChunks
-          ? '- Ưu tiên đối chiếu trực tiếp các đoạn trích SGK bên dưới và chỉ gắn matchedChunkId, matchedPage khi trích đúng từ đoạn trích SGK có thật bên dưới. Với kiến thức khoa học phổ thông chuẩn GDPT 2018 ngoài đoạn trích, vẫn kiểm định dứt khoát theo khoa học phổ thông nhưng KHÔNG bịa matchedPage.'
-          : '- Hiện chưa có đoạn trích SGK trong kho cho bài này. BẮT BUỘC dùng chuẩn kiến thức khoa học chính thống và chương trình GDPT 2018 của Bộ GD&ĐT để kiểm định dứt khoát mọi định nghĩa, định luật, công thức, tính chất và đơn vị đo. TUYỆT ĐỐI KHÔNG đánh UNVERIFIED cho lỗi sai kiến thức/công thức phổ thông rõ ràng, và KHÔNG bịa matchedPage/matchedChunkId.',
-        '',
-        'QUY TRÌNH KIỂM ĐỊNH 4 LỚP BẮT BUỘC:',
-        'LỚP 1 — TÁCH MỆNH ĐỀ THEO CỤM NGỮ CẢNH HỢP LÝ & CẤM CHẤM TIÊU ĐỀ DẪN NHẬP:',
-        '- Tách phần được giao thành các đơn vị kiến thức hoàn chỉnh theo ngữ cảnh (không xé lẻ vụn vặt, và cũng không gộp nhiều lỗi sai khác nhau vào chung 1 claim). Gắn đúng blockId từ [blockId=...].',
-        '- TUYỆT ĐỐI KHÔNG tạo claim độc lập cho dòng nhãn dẫn nhập / tiêu đề ngắn kết thúc bằng dấu hai chấm (ví dụ: "Công thức tính quãng đường:", "Trong đó:", "Định nghĩa:"). Hãy giữ nhãn dẫn nhập gắn liền với công thức hoặc nội dung phía sau thành 1 claim duy nhất.',
-        '- Soi kỹ mọi từ khóa bản chất: "không đổi" vs "thay đổi", "tỉ lệ thuận" vs "tỉ lệ nghịch", "tăng" vs "giảm", "cùng chiều" vs "ngược chiều", "bảo toàn" vs "không bảo toàn", miền xác định, điều kiện áp dụng, nguyên nhân – hệ quả.',
-        '- Chấp nhận cách diễn đạt tương đương nếu đúng bản chất khoa học; không bắt bẻ lỗi chính tả vặt nếu không làm sai nghĩa học thuật.',
-        '',
-        'LỚP 2 — SOI TỪNG CÔNG THỨC, PHÉP TOÁN & TRÍCH NGUYÊN VĂN errorSpan (CẤM SỬA BẢN GỐC):',
-        '- NGUYÊN TẮC BẤT DI BẤT DỊCH: "sourceText" và "errorSpan" BẮT BUỘC phải là bản SAO CHÉP NGUYÊN VĂN 100% từ bài làm học sinh — CẤM tự sửa chữ, sửa công thức, đổi dấu hay điền đáp án đúng vào errorSpan! Ví dụ: nếu học sinh viết "s = v + t", thì errorSpan PHẢI là "s = v + t". Phần sửa đúng chỉ ghi ở "shortFix" và "suggestedFix".',
-        '- Kiểm tra từng dấu phép toán (+, -, ×, ., /, ^), dấu âm/dương, hệ số, chỉ số dưới/trên, cân bằng phương trình hóa học, thứ nguyên vật lý/toán học.',
-        '- Với MỌI claim INCORRECT hoặc PARTIALLY_CORRECT:',
-        '  + BẮT BUỘC điền "errorSpan" là chuỗi con NGUYÊN VĂN ngắn gọn, chính xác của phần bị sai/thiếu trong block tương ứng.',
-        '  + Nếu cụm từ lỗi có thể lặp lại nhiều lần trong cùng đoạn, BẮT BUỘC điền thêm "contextBefore" và "contextAfter" (5–20 ký tự nguyên văn ngay trước/sau errorSpan).',
-        '  + BẮT BUỘC điền "shortFix" (1 câu ngắn gọn, trực diện cách sửa chuẩn, tối đa 15–20 từ).',
-        '',
-        'LỚP 3 — KIỂM TRA CHÚ THÍCH KÝ HIỆU, ĐƠN VỊ & ĐIỀU KIỆN TRONG TOÀN BỘ TÀI LIỆU:',
-        '- Với MỌI công thức xuất hiện trong phần được giao, đối chiếu biến số/ký hiệu với phần giải thích và đơn vị trong TOÀN BỘ TÀI LIỆU (kể cả phần ngữ cảnh chỉ đọc).',
-        '- Chỉ đánh PARTIALLY_CORRECT khi biến số/đơn vị/điều kiện thực sự bị thiếu trên toàn bài.',
-        '',
-        'LỚP 4 — RANH GIỚI TRẠNG THÁI CHẶT CHẼ & TỰ KIỂM CHÉO NHẤT QUÁN:',
-        '- CORRECT: Đúng bản chất kiến thức, đúng công thức/phép toán/lập luận, đầy đủ đơn vị & điều kiện bắt buộc khi xét trong ngữ cảnh toàn bài.',
-        '- INCORRECT: Sai bản chất kiến thức, sai quan hệ, sai công thức/phép toán/dấu/định luật, sai phương trình hoặc sai bước suy luận.',
-        '- PARTIALLY_CORRECT: Ý cốt lõi đúng nhưng thiếu đơn vị, thiếu điều kiện áp dụng, thiếu miền xác định, thiếu giải thích biến số mà toàn bộ tài liệu chưa nêu ở đâu.',
+        'QUY TẮC KIỂM ĐỊNH CỐT LÕI:',
+        '1) NGỮ CẢNH TOÀN BÀI: Mọi định nghĩa, giả thiết, điều kiện, quy ước ký hiệu hoặc đơn vị đo đã nêu đúng ở phần trên/ngữ cảnh chỉ đọc đều có hiệu lực cho phần dưới. KHÔNG bắt lỗi thiếu (PARTIALLY_CORRECT/MISSING) nếu bài đã nêu ở chỗ khác; gom câu dẫn + công thức + chú thích thành cụm hợp lý và KHÔNG tạo claim độc lập cho dòng nhãn dẫn nhập kết thúc bằng ":" (như "Công thức:", "Trong đó:").',
+        '2) CHỐNG DỄ DÃI & SOI CÔNG THỨC: Tự kiểm chứng mọi định nghĩa, tính chất, quan hệ ("không đổi/thay đổi", "tỉ lệ thuận/nghịch", "tăng/giảm", "cùng/ngược chiều"), dấu phép toán (+,-,×,/,^), hệ số, cân bằng phương trình, thứ nguyên. Lỗi sai bản chất/công thức BẮT BUỘC đánh INCORRECT (không hạ nhẹ).',
+        '3) NGUYÊN VĂN 100%: "sourceText" và "errorSpan" PHẢI sao chép nguyên văn từ bài học sinh — CẤM tự sửa chữ/điền đáp án đúng vào errorSpan (vd: viết "s = v + t" thì errorSpan="s = v + t"). Mọi claim INCORRECT/PARTIALLY_CORRECT bắt buộc có errorSpan nguyên văn + shortFix (1 câu ngắn ≤18 từ), thêm contextBefore/contextAfter (5–15 ký tự) nếu cụm lỗi lặp lại.',
+        '4) TRẠNG THÁI & NHẤT QUÁN:',
+        '- CORRECT: Đúng bản chất, đúng công thức/lập luận và đủ đơn vị/điều kiện xét trên toàn bài.',
+        '- INCORRECT: Sai kiến thức, sai công thức/phép toán/dấu/quan hệ/lập luận.',
+        '- PARTIALLY_CORRECT: Ý chính đúng nhưng thiếu đơn vị, điều kiện hoặc giải thích ký hiệu trên toàn bộ bài.',
         rubricMode === 'unscoped'
-          ? '- MISSING: KHÔNG tự bịa claim MISSING khi không có đề bài hay phạm vi rubric cố định yêu cầu.'
-          : '- MISSING: CHỈ dùng khi thiếu hẳn một ý/yêu cầu bắt buộc theo phạm vi hoặc rubric đã cho mà toàn bài chưa trình bày ở đâu; KHÔNG tạo errorSpan giả cho MISSING.',
-        '- UNVERIFIED / AMBIGUOUS: CHỈ dùng khi mệnh đề thực sự mơ hồ hoặc không đủ ngữ cảnh xác minh. CẤM dùng cho kiến thức/công thức phổ thông cơ bản.',
+          ? '- MISSING: KHÔNG tự bịa claim MISSING khi không có rubric/phạm vi cố định.'
+          : '- MISSING: Chỉ dùng khi thiếu hẳn yêu cầu bắt buộc của rubric/phạm vi trên toàn bài; không tạo errorSpan giả.',
         hasLowConfidenceOcrBlock
-          ? '- OCR_UNCERTAIN: Dùng khi đoạn chứa "[KHÔNG NHÌN RÕ]" hoặc chữ OCR quá mờ/độ tin cậy < 0.65 — không đoán bừa.'
-          : '- OCR_UNCERTAIN: CHỈ dùng khi còn dấu "[KHÔNG NHÌN RÕ]" hoặc mất ký tự không đọc được nghĩa.',
-        '- OUT_OF_SCOPE: Nội dung hoàn toàn lạc đề ngoài môn học.',
-        '- KIỂM TRA CHÉO NHẤT QUÁN: Nếu explanation nêu lỗi sai → evaluationStatus BẮT BUỘC là INCORRECT. Nếu explanation nêu thiếu đơn vị/ký hiệu/điều kiện (chưa có ở toàn bài) → evaluationStatus BẮT BUỘC là PARTIALLY_CORRECT. CẤM giải thích chỉ lỗi mà lại gắn CORRECT.',
-        '- Gán importanceWeight: 3 (định nghĩa/định luật/công thức cốt lõi), 2 (chú thích ký hiệu/đơn vị/điều kiện), 1 (ví dụ/chi tiết phụ).',
+          ? '- OCR_UNCERTAIN: Dùng cho đoạn chứa "[KHÔNG NHÌN RÕ]" hoặc ocrConf < 0.65 (không đoán bừa); vẫn chấm nghiêm túc các đoạn rõ.'
+          : '- OCR_UNCERTAIN: Chỉ dùng khi có "[KHÔNG NHÌN RÕ]" hoặc mất ký tự không đọc được.',
+        '- UNVERIFIED/AMBIGUOUS: CẤM dùng cho kiến thức/công thức phổ thông rõ ràng. OUT_OF_SCOPE: Lạc đề ngoài môn.',
+        '- NHẤT QUÁN: Nếu explanation chỉ ra lỗi sai → BẮT BUỘC INCORRECT; chỉ ra thiếu trên toàn bài → PARTIALLY_CORRECT. Cấm explanation chê lỗi mà gắn CORRECT.',
+        '- importanceWeight: 3 (định nghĩa/định luật/công thức cốt lõi), 2 (ký hiệu/đơn vị/điều kiện), 1 (ví dụ/ý phụ).',
+        hasIndexedTextbookChunks
+          ? '- Chỉ gắn matchedChunkId/matchedPage khi có thật trong đoạn trích SGK bên dưới; kiến thức GDPT 2018 ngoài đoạn trích vẫn chấm dứt khoát nhưng không bịa số trang.'
+          : '- Chưa có đoạn trích SGK: dùng chuẩn GDPT 2018 & khoa học phổ thông để chấm dứt khoát, không bịa matchedChunkId/matchedPage.',
         coverageInstruction,
-        '- Tuyệt đối KHÔNG bịa URL, tên sách, hay số trang SGK nếu không có trong đoạn trích SGK thật bên dưới.',
-        '- Viết súc tích, đi thẳng vào bản chất (shortFix 1 dòng ngắn; explanation/correctKnowledge/suggestedFix tối đa 2-3 câu; weaknesses tối đa 10 ý; strengths tối đa 5 ý; suggestions tối đa 5 ý).',
+        '- Viết súc tích (explanation/correctKnowledge/suggestedFix ≤2 câu; weaknesses ≤8; strengths ≤4; suggestions ≤4).',
         '',
         rubricSection,
         readOnlyContext
-          ? `=== NGỮ CẢNH TOÀN BÀI (CHỈ ĐỌC ĐỂ HIỂU ĐỊNH NGHĨA/KÝ HIỆU/ĐIỀU KIỆN — TUYỆT ĐỐI KHÔNG CHẤM PHẦN NÀY) ===\n${readOnlyContext}\n`
+          ? `=== NGỮ CẢNH TOÀN BÀI (CHỈ ĐỌC — KHÔNG CHẤM) ===\n${readOnlyContext}\n`
           : '',
         isScopedCluster
-          ? `=== PHẦN ĐƯỢC GIAO CHẤM (${partNote || 'Cụm được giao'}) — CHỈ TẠO CLAIMS CHO CÁC BLOCK NÀY ===`
-          : '=== TÀI LIỆU CỦA HỌC SINH (ĐỌC TOÀN BỘ NGỮ CẢNH TỪ TRÊN XUỐNG DƯỚI) ===',
+          ? `=== PHẦN ĐƯỢC GIAO CHẤM (${partNote || 'Cụm'}) ===`
+          : '=== TÀI LIỆU HỌC SINH ===',
         studentBodyText,
         '',
-        '=== ĐOẠN TRÍCH SÁCH GIÁO KHOA THAM CHIẾU ===',
+        '=== SGK THAM CHIẾU ===',
         effectiveTextbook,
       ]
         .filter((line) => line !== undefined && line !== '')
@@ -1501,8 +1473,13 @@ export class KnowledgeAnalysisService {
       maxOutputTokens: number;
       thinkingTier: 'low' | 'medium';
       timeoutMs?: number;
-    }) =>
-      runTaskWithRouter<ProviderJsonResult<RawKnowledgeEvalResult>>({
+      overallTimeoutMs?: number;
+    }) => {
+      const slotDeadlineMs =
+        typeof slotParams.overallTimeoutMs === 'number' && slotParams.overallTimeoutMs > 0
+          ? Date.now() + slotParams.overallTimeoutMs
+          : null;
+      return runTaskWithRouter<ProviderJsonResult<RawKnowledgeEvalResult>>({
         taskType: 'knowledge_analysis',
         config: effectiveConfig,
         idToken,
@@ -1510,6 +1487,8 @@ export class KnowledgeAnalysisService {
         allowGroqRescue: !strictModelLock,
         preferredPrimaryModelId: slotParams.preferredPrimaryModelId,
         preferredFallbackModelId: slotParams.preferredFallbackModelId,
+        overallTimeoutMs: slotParams.overallTimeoutMs,
+        maxFallbackRetries: 0,
         extractExecutionMeta: (res) => ({
           actualModel: res.resolvedModel,
           systemFingerprint: res.systemFingerprint,
@@ -1527,13 +1506,21 @@ export class KnowledgeAnalysisService {
           scope,
           hasLowConfidenceOcrBlock,
         },
-        runWithModel: async (modelId) =>
-          generateJsonWithProviderDetailed<RawKnowledgeEvalResult>({
+        runWithModel: async (modelId) => {
+          const remainingForSlot = slotDeadlineMs !== null ? slotDeadlineMs - Date.now() : null;
+          if (remainingForSlot !== null && remainingForSlot < 2_500) {
+            throw new Error('AI_TIMEOUT: Hết ngân sách thời gian cho cụm kiểm định này.');
+          }
+          const hopTimeoutMs =
+            remainingForSlot !== null
+              ? Math.max(3_500, Math.min(slotParams.timeoutMs ?? 16_000, remainingForSlot - 250))
+              : slotParams.timeoutMs ?? 18_000;
+          return generateJsonWithProviderDetailed<RawKnowledgeEvalResult>({
             modelId,
             prompt: slotParams.promptText,
             thinkingTier: slotParams.thinkingTier,
             maxOutputTokens: slotParams.maxOutputTokens,
-            timeoutMs: slotParams.timeoutMs ?? 28_000,
+            timeoutMs: hopTimeoutMs,
             temperature: 0,
             seed: DETERMINISTIC_GRADING_SEED,
             strictModelLock,
@@ -1543,18 +1530,20 @@ export class KnowledgeAnalysisService {
             tokensOut,
             fallbackJson: '{"claims":[],"coverageItems":[],"strengths":[],"weaknesses":[],"suggestions":[]}',
             groqSchemaHint: gradeSchemaHint,
-          }),
+          });
+        },
       });
+    };
 
     const maxGradeOutputTokens =
-      formattedStudentBlocks.length <= 2800 && fixedRubric.criteria.length <= 10 ? 4096 : 6144;
+      formattedStudentBlocks.length <= 2800 && fixedRubric.criteria.length <= 10 ? 3584 : 4608;
 
     // Stage 2 — 3-Tier Cross-Provider Split Grading:
     // - 1 cluster (1 normal page): API 1 only (API 2 not called).
     // - >= 2 clusters (2-4 pages or dense page split by blockId):
     //   API 1 (e.g. Mistral) and API 2 (distinct provider, e.g. Groq) grade disjoint clusters in parallel waves,
     //   each receiving targeted SGK chunks + compact read-only whole-document context, with a hard server-side
-    //   blockId scope fence and automatic targeted compensation retry if any cluster fails or skips blocks/pages.
+    //   blockId scope fence and parallel targeted compensation retry within the hard wall-clock budget.
     let primaryRoutedResult!: RoutedAiTaskResult<ProviderJsonResult<RawKnowledgeEvalResult>>;
     let rawEval: RawKnowledgeEvalResult;
     const gradeModelsUsed: string[] = [];
@@ -1581,10 +1570,10 @@ export class KnowledgeAnalysisService {
             ? retrieveRelevantChunks(clusterText, referenceChunks, {
                 referenceId: textbookReferenceId || undefined,
                 selectedChapters: selectedChapters.length > 0 ? selectedChapters : undefined,
-                topK: 8,
+                topK: 5,
               })
             : [];
-        const effectiveHits = clusterHits.length > 0 ? clusterHits : retrievedHits.slice(0, 8);
+        const effectiveHits = clusterHits.length > 0 ? clusterHits : retrievedHits.slice(0, 5);
         const clusterTextbookSlice =
           effectiveHits.length > 0
             ? effectiveHits
@@ -1593,10 +1582,10 @@ export class KnowledgeAnalysisService {
                     `[chunkId=${h.chunk.chunkId} | Trang ${h.chunk.pageNumber} | ${h.chunk.chapter} - ${h.chunk.lesson} | ${h.chunk.sectionTitle}]\n${h.chunk.content}`
                 )
                 .join('\n\n')
-                .slice(0, 8_000)
-            : textbookSlice.slice(0, 4_000);
+                .slice(0, 3_800)
+            : textbookSlice.slice(0, 2_400);
 
-        const readOnlyContext = buildCompactReadOnlyContext(pages, assignedBlockIds, 3_000);
+        const readOnlyContext = buildCompactReadOnlyContext(pages, assignedBlockIds, 1_600);
         const formattedTarget = formatClusterBlocksForPrompt(
           targetBlocks,
           ocrConfirmed,
@@ -1619,11 +1608,39 @@ export class KnowledgeAnalysisService {
         gradingClusters.length
       ).fill(null);
       const clusterErrors: unknown[] = [];
-      const clusterOutputTokens = 4096;
+      const clusterOutputTokens = 3072;
+
+      type WaveFollowUpJob =
+        | {
+            kind: 'compensation';
+            clusterIndex: number;
+            clusterId: string;
+            label: string;
+            targetBlocks: GradingClusterBlock[];
+            targetPages: number[];
+            alternateSlot: AdaptiveSlotNumber;
+            alternateModels: { primary: string; fallback: string };
+          }
+        | {
+            kind: 'retry';
+            clusterIndex: number;
+            clusterId: string;
+            label: string;
+            targetBlocks: GradingClusterBlock[];
+            targetPages: number[];
+            alternateSlot: AdaptiveSlotNumber;
+            alternateModels: { primary: string; fallback: string };
+          };
 
       // Execute clusters in parallel waves of 2 (API 1 || API 2 on distinct providers)
       for (let waveStart = 0; waveStart < gradingClusters.length; waveStart += 2) {
         const waveClusters = gradingClusters.slice(waveStart, waveStart + 2);
+        const wavePerHopTimeout = waveStart === 0 ? 15_000 : 12_500;
+        const waveOverallTimeout = Math.min(
+          waveStart === 0 ? 20_000 : 15_500,
+          Math.max(7_500, remainingBudgetMs(10_000))
+        );
+
         const waveOutcomes = await Promise.allSettled(
           waveClusters.map(async (cluster) => {
             const models = slotModelsFor(cluster.slot);
@@ -1636,11 +1653,14 @@ export class KnowledgeAnalysisService {
               partKey: `split_${cluster.clusterId}_s${cluster.slot}`,
               maxOutputTokens: clusterOutputTokens,
               thinkingTier: 'low',
-              timeoutMs: 25_000,
+              timeoutMs: wavePerHopTimeout,
+              overallTimeoutMs: waveOverallTimeout,
             });
             return { cluster, res };
           })
         );
+
+        const followUpJobs: WaveFollowUpJob[] = [];
 
         for (let i = 0; i < waveClusters.length; i += 1) {
           const cluster = waveClusters[i];
@@ -1666,81 +1686,90 @@ export class KnowledgeAnalysisService {
               isNonGradableLeadInClaim
             );
 
-            let combinedClusterPayload: RawKnowledgeEvalResult = {
+            clusterPayloadsByIndex[cluster.index] = {
               ...res.data.data,
               claims: fencedClaims,
             };
 
-            // Server coverage check: if the grader skipped an entire page or >50% of gradable blocks,
-            // run targeted compensation grading ONLY for the uncovered blocks on the alternate provider.
             if (coverage.needsCompensation && coverage.uncoveredBlocks.length > 0) {
-              try {
-                const missingPages = Array.from(
-                  new Set(coverage.uncoveredBlocks.map((b) => b.pageNumber))
-                ).sort((a, b) => a - b);
-                const compLabel = `Chấm bù phần bị bỏ sót (${cluster.label})`;
-                const compPrompt = buildClusterPrompt(coverage.uncoveredBlocks, compLabel);
-                const compRes = await runGradeSlot({
-                  promptText: compPrompt,
-                  preferredPrimaryModelId: alternateModels.primary,
-                  preferredFallbackModelId: alternateModels.fallback,
-                  slot: alternateSlot,
-                  partKey: `comp_${cluster.clusterId}_s${alternateSlot}`,
-                  maxOutputTokens: 3072,
-                  thinkingTier: 'low',
-                  timeoutMs: 22_000,
-                });
-                gradeModelsUsed.push(compRes.actualModel);
-                gradeProvidersUsed.push(detectProviderIdFromModel(compRes.actualModel));
-                const compFencedClaims = filterClaimsToAssignedCluster(
-                  compRes.data.data.claims || [],
-                  coverage.uncoveredBlocks.map((b) => b.blockId),
-                  missingPages
-                );
-                combinedClusterPayload = mergeClusterGradings([
-                  combinedClusterPayload,
-                  { ...compRes.data.data, claims: compFencedClaims },
-                ]);
-              } catch (compErr) {
-                console.warn(`Targeted coverage compensation skipped for ${cluster.clusterId}:`, compErr);
-              }
-            }
-
-            clusterPayloadsByIndex[cluster.index] = combinedClusterPayload;
-          } else {
-            // Cluster failed -> automatic compensation retry on the alternate provider
-            clusterErrors.push(outcome.reason);
-            try {
-              const retryPrompt = buildClusterPrompt(
-                cluster.blocks,
-                `${cluster.label} (chấm bù tự động)`
-              );
-              const retryRes = await runGradeSlot({
-                promptText: retryPrompt,
-                preferredPrimaryModelId: alternateModels.primary,
-                preferredFallbackModelId: alternateModels.fallback,
-                slot: alternateSlot,
-                partKey: `retry_${cluster.clusterId}_s${alternateSlot}`,
-                maxOutputTokens: clusterOutputTokens,
-                thinkingTier: 'low',
-                timeoutMs: 25_000,
+              const missingPages = Array.from(
+                new Set(coverage.uncoveredBlocks.map((b) => b.pageNumber))
+              ).sort((a, b) => a - b);
+              followUpJobs.push({
+                kind: 'compensation',
+                clusterIndex: cluster.index,
+                clusterId: cluster.clusterId,
+                label: `Chấm bù phần bị bỏ sót (${cluster.label})`,
+                targetBlocks: coverage.uncoveredBlocks,
+                targetPages: missingPages,
+                alternateSlot,
+                alternateModels,
               });
-              if (!primaryRoutedResult) primaryRoutedResult = retryRes;
-              gradeModelsUsed.push(retryRes.actualModel);
-              gradeProvidersUsed.push(detectProviderIdFromModel(retryRes.actualModel));
-              const retryFencedClaims = filterClaimsToAssignedCluster(
-                retryRes.data.data.claims || [],
-                cluster.blockIds,
-                cluster.pageNumbers
-              );
-              clusterPayloadsByIndex[cluster.index] = {
-                ...retryRes.data.data,
-                claims: retryFencedClaims,
-              };
-            } catch (retryErr) {
-              clusterErrors.push(retryErr);
             }
+          } else {
+            clusterErrors.push(outcome.reason);
+            followUpJobs.push({
+              kind: 'retry',
+              clusterIndex: cluster.index,
+              clusterId: cluster.clusterId,
+              label: `${cluster.label} (chấm bù tự động)`,
+              targetBlocks: cluster.blocks,
+              targetPages: cluster.pageNumbers,
+              alternateSlot,
+              alternateModels,
+            });
           }
+        }
+
+        // Run all needed compensation/retry jobs for this wave IN PARALLEL within remaining wall-clock budget
+        if (followUpJobs.length > 0 && remainingBudgetMs(8_500) >= 5_500) {
+          const followUpHopTimeout = Math.min(11_500, Math.max(5_000, remainingBudgetMs(7_500)));
+          const followUpOverallTimeout = Math.min(13_500, Math.max(5_500, remainingBudgetMs(6_500)));
+
+          await Promise.allSettled(
+            followUpJobs.map(async (job) => {
+              try {
+                const jobPrompt = buildClusterPrompt(job.targetBlocks, job.label);
+                const jobRes = await runGradeSlot({
+                  promptText: jobPrompt,
+                  preferredPrimaryModelId: job.alternateModels.primary,
+                  preferredFallbackModelId: job.alternateModels.fallback,
+                  slot: job.alternateSlot,
+                  partKey: `${job.kind === 'compensation' ? 'comp' : 'retry'}_${job.clusterId}_s${job.alternateSlot}`,
+                  maxOutputTokens: job.kind === 'compensation' ? 2304 : clusterOutputTokens,
+                  thinkingTier: 'low',
+                  timeoutMs: followUpHopTimeout,
+                  overallTimeoutMs: followUpOverallTimeout,
+                });
+                if (!primaryRoutedResult) primaryRoutedResult = jobRes;
+                gradeModelsUsed.push(jobRes.actualModel);
+                gradeProvidersUsed.push(detectProviderIdFromModel(jobRes.actualModel));
+                const jobFencedClaims = filterClaimsToAssignedCluster(
+                  jobRes.data.data.claims || [],
+                  job.targetBlocks.map((b) => b.blockId),
+                  job.targetPages
+                );
+                const existingPayload = clusterPayloadsByIndex[job.clusterIndex];
+                if (existingPayload && job.kind === 'compensation') {
+                  clusterPayloadsByIndex[job.clusterIndex] = mergeClusterGradings([
+                    existingPayload,
+                    { ...jobRes.data.data, claims: jobFencedClaims },
+                  ]);
+                } else {
+                  clusterPayloadsByIndex[job.clusterIndex] = {
+                    ...jobRes.data.data,
+                    claims: jobFencedClaims,
+                  };
+                }
+              } catch (jobErr) {
+                if (job.kind === 'retry') {
+                  clusterErrors.push(jobErr);
+                } else {
+                  console.warn(`Targeted coverage compensation skipped for ${job.clusterId}:`, jobErr);
+                }
+              }
+            })
+          );
         }
       }
 
@@ -1767,6 +1796,8 @@ export class KnowledgeAnalysisService {
         partKey: 'single_grade',
         maxOutputTokens: maxGradeOutputTokens,
         thinkingTier: 'low',
+        timeoutMs: 18_000,
+        overallTimeoutMs: Math.min(25_000, Math.max(10_000, remainingBudgetMs(10_000))),
       });
       primaryRoutedResult = singleGradeRes;
       rawEval = singleGradeRes.data.data;
@@ -1929,7 +1960,7 @@ export class KnowledgeAnalysisService {
     let verifyAdjustmentsCount = 0;
 
     // Build compact verbatim student blocks payload for the lightweight Holistic Verifier (Tier 3)
-    const VERIFIER_MAX_JSON_CHARS = 14_000;
+    const VERIFIER_MAX_JSON_CHARS = 9_000;
     const rawVerifierBlocks = pages.flatMap((page) =>
       (page.blocks || []).map((block) => ({
         blockId: block.blockId,
@@ -1945,10 +1976,10 @@ export class KnowledgeAnalysisService {
       // Proportionally trim overly long individual blocks while preserving every page/block and valid JSON syntax
       const overheadPerBlock = 64;
       const availableTextChars = Math.max(
-        3_200,
+        2_800,
         VERIFIER_MAX_JSON_CHARS - rawVerifierBlocks.length * overheadPerBlock
       );
-      const perBlockCap = Math.max(100, Math.floor(availableTextChars / rawVerifierBlocks.length));
+      const perBlockCap = Math.max(90, Math.floor(availableTextChars / rawVerifierBlocks.length));
       const compactBlocks = rawVerifierBlocks.map((b) =>
         b.text.length > perBlockCap
           ? { ...b, text: `${b.text.slice(0, perBlockCap - 1)}…` }
@@ -1959,8 +1990,8 @@ export class KnowledgeAnalysisService {
     const verifierRubricSummary =
       fixedRubric.criteria.length > 0
         ? fixedRubric.criteria
-            .slice(0, 16)
-            .map((cr) => `${cr.criterionId}: ${cr.concept} (${cr.chapter})`)
+            .slice(0, 12)
+            .map((cr) => `${cr.criterionId}: ${cr.concept}`)
             .join('\n')
         : '';
 
@@ -1974,6 +2005,14 @@ export class KnowledgeAnalysisService {
       if (verifyParams.indexedClaims.length === 0) {
         return { adjustments: [], executed: false };
       }
+      const verifyRemainingMs = remainingBudgetMs(2_000);
+      if (verifyRemainingMs < 4_500) {
+        console.warn(
+          `Holistic Verifier skipped cleanly due to tight wall-clock budget (${verifyRemainingMs}ms remaining).`
+        );
+        return { adjustments: [], executed: false };
+      }
+
       const verifierChoice = selectCrossProviderVerifierModel({
         gradedByProvider: verifyParams.gradedByProvider,
         gradedByProviders: verifyParams.gradedByProviders,
@@ -1982,48 +2021,39 @@ export class KnowledgeAnalysisService {
         slot1VerifyModel: verifyParams.slot1VerifyModel,
       });
 
-      // Keep claims payload compact (drop verbose correctKnowledge/concept) so Tier 3 stays fast and focused
+      // Keep claims payload compact so Tier 3 stays fast and focused
       const fullClaimsPayload = verifyParams.indexedClaims.map(({ index, claim }) => ({
         claimIndex: index,
         claimId: claim.claimId,
         blockId: claim.blockId || '',
         sourcePage: claim.sourcePage,
-        sourceText: (claim.sourceText || '').slice(0, 260),
+        sourceText: (claim.sourceText || '').slice(0, 220),
         evaluationStatus: claim.evaluationStatus,
         ...(claim.errorSpan ? { errorSpan: claim.errorSpan } : {}),
-        ...(claim.shortFix ? { shortFix: claim.shortFix.slice(0, 140) } : {}),
-        explanation: (claim.explanation || '').slice(0, 180),
+        ...(claim.shortFix ? { shortFix: claim.shortFix.slice(0, 120) } : {}),
+        explanation: (claim.explanation || '').slice(0, 140),
       }));
 
       const verifyPrompt = [
-        `Bạn là Tầng 3 — API Dò Tổng Thể Độc Lập (Holistic Cross-Provider Verifier) của StudyCheck AI cho môn ${subjectName} lớp ${grade}.`,
-        'VAI TRÒ CỐT LÕI (KHÔNG CHẤM LẠI TOÀN BỘ): Tài liệu đã được chia cụm và chấm chi tiết bởi các API chấm độc lập. Bạn CHỈ tập trung 3 nhiệm vụ sau và CHỈ trả về các mục thực sự cần chỉnh trong mảng "adjustments":',
+        `Tầng 3 — API Dò Tổng Thể Độc Lập (${subjectName} lớp ${grade}). KHÔNG chấm lại toàn bộ; CHỈ trả về các mục thực sự cần chỉnh trong "adjustments" (nếu đã đúng và nhất quán trả ngay {"adjustments":[]}):`,
+        '1) RÀ BỎ SÓT: Rà claims đang "CORRECT" và các đoạn chưa có claim. Nếu sai kiến thức/công thức/quan hệ/dấu hoặc explanation đang chỉ lỗi mà status="CORRECT" → chuyển sang INCORRECT (errorSpan NGUYÊN VĂN từ bài, shortFix chuẩn). Nếu bỏ sót lỗi rõ ràng chưa có claim → thêm claimIndex: -1 kèm blockId, sourceText, errorSpan nguyên văn, shortFix, reason, evidenceBasis.',
+        '2) RÀ MÂU THUẪN: Sửa mâu thuẫn chấm giữa các trang/cụm; nếu errorSpan bị điền nhầm đáp án đúng thay vì cụm sai nguyên văn thì sửa về nguyên văn.',
+        '3) LIÊN KẾT XUYÊN TRANG: Nếu trang trước đã nêu đúng định nghĩa/điều kiện/ký hiệu/đơn vị mà trang sau bị chấm PARTIALLY_CORRECT/MISSING oan → nâng lên CORRECT (nêu rõ blockId/trang trước). CẤM hạ lỗi sai kiến thức thực sự từ INCORRECT xuống CORRECT nếu không có evidenceBasis khoa học chứng minh học sinh đúng.',
         '',
-        '1. RÀ LỖI BỊ BỎ SÓT (CHỐNG CHẤM DỄ DÃI):',
-        '- Rà nhanh các mệnh đề đang mang trạng thái "CORRECT" hoặc các đoạn/trang chưa có claim tương ứng so với bài làm nguyên bản.',
-        '- Nếu học sinh viết sai kiến thức, sai công thức/phép toán (vd: s = v + t), sai quan hệ ("tỉ lệ nghịch", "tốc độ thay đổi"), sai dấu/hệ số → trả adjustment chuyển thành INCORRECT (kèm previousStatus="CORRECT", reason, evidenceBasis, errorSpan NGUYÊN VĂN từ bài học sinh, shortFix chuẩn).',
-        '- Nếu phát hiện mâu thuẫn giữa explanation (đang chỉ lỗi) và evaluationStatus="CORRECT" → sửa ngay trạng thái.',
-        '- Nếu có lỗi rõ ràng trên bài làm nguyên bản mà các API chấm hoàn toàn bỏ sót → thêm phần tử với claimIndex: -1, blockId, sourceText, errorSpan nguyên văn, shortFix, reason, evidenceBasis.',
-        '',
-        '2. RÀ MÂU THUẪN GIỮA CÁC PHẦN / CÁC TRANG:',
-        '- Phát hiện mâu thuẫn tiêu chuẩn chấm giữa các cụm (ví dụ cùng một quy ước ký hiệu hoặc cùng một mệnh đề lặp lại nhưng phần trước chấm khác phần sau).',
-        '- Kiểm tra "errorSpan" có phải là chuỗi con NGUYÊN VĂN 100% có thật trong block bài làm không; nếu API chấm lỡ điền đáp án đúng vào errorSpan, sửa lại về đúng cụm sai nguyên văn.',
-        '',
-        '3. KIỂM TRA LIÊN KẾT NGỮ CẢNH XUYÊN TRANG (CHỐNG BẮT LỖI OAN):',
-        '- Nếu trang/phần trước ĐÃ nêu đúng định nghĩa, điều kiện áp dụng, quy ước ký hiệu hoặc đơn vị đo, mà claim ở trang/phần sau bị chấm PARTIALLY_CORRECT / MISSING chỉ vì không lặp lại → nâng lên "CORRECT" (kèm evidenceBasis chỉ rõ blockId/trang trước đã nêu).',
-        '- QUY TẮC CHẶT: TUYỆT ĐỐI KHÔNG hạ một lỗi sai kiến thức/sai công thức thực sự từ INCORRECT xuống CORRECT nếu không có evidenceBasis khoa học cụ thể chứng minh học sinh viết đúng.',
-        '- Nếu mọi thứ đã chính xác và nhất quán, trả ngay {"adjustments":[]}.',
-        '',
-        '=== BÀI LÀM NGUYÊN BẢN THEO BLOCK (TOÀN BỘ NGỮ CẢNH) ===',
+        '=== BÀI LÀM NGUYÊN BẢN ===',
         verifierStudentBlocksJson,
         '',
-        '=== TÓM TẮT CLAIMS ĐÃ CHẤM CẦN RÀ TỔNG THỂ ===',
+        '=== CLAIMS ĐÃ CHẤM ===',
         JSON.stringify(fullClaimsPayload),
-        verifierRubricSummary ? `\n=== RUBRIC YÊU CẦU ===\n${verifierRubricSummary}` : '',
-        textbookSlice ? `\n=== ĐOẠN TRÍCH SGK THAM CHIẾU ===\n${textbookSlice.slice(0, 2800)}` : '',
+        verifierRubricSummary ? `\n=== RUBRIC ===\n${verifierRubricSummary}` : '',
+        textbookSlice ? `\n=== SGK THAM CHIẾU ===\n${textbookSlice.slice(0, 1_800)}` : '',
       ]
         .filter(Boolean)
         .join('\n');
+
+      const verifyOverallTimeoutMs = Math.min(13_500, verifyRemainingMs);
+      const verifyHopTimeoutMs = Math.min(11_000, Math.max(4_000, verifyOverallTimeoutMs - 1_000));
+      const verifyDeadlineMs = Date.now() + verifyOverallTimeoutMs;
 
       try {
         const res = await runTaskWithRouter<ProviderJsonResult<VerifyBatchOutput>>({
@@ -2034,12 +2064,14 @@ export class KnowledgeAnalysisService {
           allowGroqRescue: true,
           preferredPrimaryModelId: verifierChoice.primaryModel,
           preferredFallbackModelId: verifierChoice.fallbackModel,
+          overallTimeoutMs: verifyOverallTimeoutMs,
+          maxFallbackRetries: 0,
           extractExecutionMeta: (out) => ({
             actualModel: out.resolvedModel,
             systemFingerprint: out.systemFingerprint,
           }),
           cacheInput: {
-            verifyRev: 'v4.6_holistic_3tier_verify',
+            verifyRev: 'v4.7_holistic_fast_budget',
             slot: verifyParams.slot,
             inputHash,
             gradedByProvider: verifyParams.gradedByProvider,
@@ -2049,13 +2081,17 @@ export class KnowledgeAnalysisService {
               .digest('hex')
               .slice(0, 24),
           },
-          runWithModel: async (modelId) =>
-            generateJsonWithProviderDetailed<VerifyBatchOutput>({
+          runWithModel: async (modelId) => {
+            const remMs = verifyDeadlineMs - Date.now();
+            if (remMs < 2_500) {
+              throw new Error('AI_TIMEOUT: Hết ngân sách thời gian cho tầng dò tổng thể.');
+            }
+            return generateJsonWithProviderDetailed<VerifyBatchOutput>({
               modelId,
               prompt: verifyPrompt,
               thinkingTier: 'low',
-              maxOutputTokens: 2560,
-              timeoutMs: 22_000,
+              maxOutputTokens: 1536,
+              timeoutMs: Math.max(3_500, Math.min(verifyHopTimeoutMs, remMs - 250)),
               temperature: 0,
               seed: DETERMINISTIC_GRADING_SEED,
               strictModelLock: false,
@@ -2064,7 +2100,8 @@ export class KnowledgeAnalysisService {
               tokensOut,
               fallbackJson: '{"adjustments":[]}',
               groqSchemaHint: verifySchemaHint,
-            }),
+            });
+          },
         });
         return {
           adjustments: Array.isArray(res.data.data?.adjustments) ? res.data.data.adjustments : [],

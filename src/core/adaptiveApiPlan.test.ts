@@ -446,12 +446,12 @@ describe('adaptiveApiPlan — 3-tier split cluster planner, scope fence & covera
       blocks: [
         { blockId: 'p1_b1', textType: 'heading', extractedText: '1. Định luật II Newton:' },
         { blockId: 'p1_b2', textType: 'formula', extractedText: 'F = m . a (lực tác dụng lên vật có khối lượng m gây ra gia tốc a).' },
-        { blockId: 'p1_b3', textType: 'paragraph', extractedText: 'Trong đó: F là hợp lực (N), m là khối lượng (kg), a là gia tốc (m/s²). ' + 'Giải thích chi tiết '.repeat(25) },
+        { blockId: 'p1_b3', textType: 'paragraph', extractedText: 'Trong đó: F là hợp lực (N), m là khối lượng (kg), a là gia tốc (m/s²). ' + 'Giải thích chi tiết '.repeat(40) },
         { blockId: 'p1_b4', textType: 'heading', extractedText: '2. Công thức vận tốc chuyển động thẳng biến đổi đều:' },
         { blockId: 'p1_b5', textType: 'formula', extractedText: 'v = v0 + a.t và s = v0.t + 1/2 a.t^2' },
-        { blockId: 'p1_b6', textType: 'paragraph', extractedText: 'Trong đó: v0 là vận tốc ban đầu (m/s), a là gia tốc không đổi (m/s²), t là thời gian (s). ' + 'Phân tích bổ sung '.repeat(25) },
+        { blockId: 'p1_b6', textType: 'paragraph', extractedText: 'Trong đó: v0 là vận tốc ban đầu (m/s), a là gia tốc không đổi (m/s²), t là thời gian (s). ' + 'Phân tích bổ sung '.repeat(40) },
         { blockId: 'p1_b7', textType: 'formula', extractedText: 'v^2 - v0^2 = 2.a.s (công thức độc lập thời gian).' },
-        { blockId: 'p1_b8', textType: 'paragraph', extractedText: 'Do đó khi vật chuyển động chậm dần đều thì a và v trái dấu. ' + 'Ví dụ minh họa '.repeat(25) },
+        { blockId: 'p1_b8', textType: 'paragraph', extractedText: 'Do đó khi vật chuyển động chậm dần đều thì a và v trái dấu. ' + 'Ví dụ minh họa '.repeat(40) },
       ],
     };
     const densePage2 = {
@@ -459,9 +459,9 @@ describe('adaptiveApiPlan — 3-tier split cluster planner, scope fence & covera
       blocks: [
         { blockId: 'p2_b1', textType: 'heading', extractedText: '3. Định luật vạn vật hấp dẫn:' },
         { blockId: 'p2_b2', textType: 'formula', extractedText: 'F_hd = G . (m1 . m2) / r^2' },
-        { blockId: 'p2_b3', textType: 'paragraph', extractedText: 'Trong đó: G = 6,67.10^-11 N.m²/kg², r là khoảng cách giữa hai chất điểm (m). ' + 'Áp dụng '.repeat(25) },
+        { blockId: 'p2_b3', textType: 'paragraph', extractedText: 'Trong đó: G = 6,67.10^-11 N.m²/kg², r là khoảng cách giữa hai chất điểm (m). ' + 'Áp dụng thực tế '.repeat(40) },
         { blockId: 'p2_b4', textType: 'formula', extractedText: 'P = m.g với g = G.M / (R + h)^2' },
-        { blockId: 'p2_b5', textType: 'paragraph', extractedText: 'Trong đó: g là gia tốc rơi tự do tại độ cao h so với mặt đất. ' + 'Chú ý thêm '.repeat(25) },
+        { blockId: 'p2_b5', textType: 'paragraph', extractedText: 'Trong đó: g là gia tốc rơi tự do tại độ cao h so với mặt đất. ' + 'Chú ý thêm '.repeat(40) },
       ],
     };
     const lightPage3 = makeSimplePage(3, 2, 100);
@@ -501,6 +501,30 @@ describe('adaptiveApiPlan — 3-tier split cluster planner, scope fence & covera
     // Verify both API 1 and API 2 receive alternating clusters
     assert.equal(clusters[0].slot, 1);
     assert.equal(clusters[1].slot, 2);
+
+    // Typical 2-page Physics 10 document (~7 formulas total) stays in 2 clusters (1 single parallel wave)
+    const normalPhysicsP1 = {
+      pageNumber: 1,
+      blocks: [
+        { blockId: 'np1_b1', textType: 'formula', extractedText: 'v_tb = s / t (tốc độ trung bình)' },
+        { blockId: 'np1_b2', textType: 'paragraph', extractedText: 'Trong đó: s là quãng đường (m), t là thời gian (s).' },
+        { blockId: 'np1_b3', textType: 'formula', extractedText: 'v = v0 + a.t (vận tốc chuyển động thẳng biến đổi đều)' },
+        { blockId: 'np1_b4', textType: 'formula', extractedText: 'd = v0.t + 1/2 a.t^2 (độ dịch chuyển)' },
+      ],
+    };
+    const normalPhysicsP2 = {
+      pageNumber: 2,
+      blocks: [
+        { blockId: 'np2_b1', textType: 'formula', extractedText: 'v^2 - v0^2 = 2.a.d (công thức độc lập thời gian)' },
+        { blockId: 'np2_b2', textType: 'formula', extractedText: 'F = m.a (định luật II Newton)' },
+        { blockId: 'np2_b3', textType: 'formula', extractedText: 'P = m.g (trọng lực)' },
+        { blockId: 'np2_b4', textType: 'formula', extractedText: 'F_ms = μ.N (lực ma sát trượt)' },
+      ],
+    };
+    const normalClusters = buildAdaptiveGradingClusters([normalPhysicsP1, normalPhysicsP2]);
+    assert.equal(normalClusters.length, 2, 'Normal 2-page physics doc must run in 1 parallel wave (2 clusters)');
+    assert.equal(normalClusters[0].slot, 1);
+    assert.equal(normalClusters[1].slot, 2);
   });
 
   it('enforces hard server-side blockId scope fence and detects uncovered pages/blocks for compensation', () => {
@@ -539,6 +563,20 @@ describe('adaptiveApiPlan — 3-tier split cluster planner, scope fence & covera
       covSkippedPage2.uncoveredBlocks.map((b) => b.blockId),
       ['p2_b1', 'p2_b2']
     );
+
+    // Continuation blocks ("Trong đó: ...") attached to a covered formula do NOT falsely trigger compensation
+    const formulaWithContinuation = [
+      { pageNumber: 1, blockId: 'f1', text: 'Công thức quãng đường chuyển động thẳng đều: s = v.t' },
+      { pageNumber: 1, blockId: 'f2', text: 'Trong đó: s là quãng đường (m), v là tốc độ (m/s), t là thời gian (s).' },
+      { pageNumber: 1, blockId: 'f3', text: 'Định luật II Newton: F = m.a' },
+      { pageNumber: 1, blockId: 'f4', text: 'Trong đó: F là hợp lực (N), m là khối lượng (kg), a là gia tốc (m/s²).' },
+    ];
+    const covGrouped = findUncoveredGradableBlocks(formulaWithContinuation, [
+      { blockId: 'f1', sourcePage: 1, sourceText: 'Công thức quãng đường chuyển động thẳng đều: s = v.t' },
+      { blockId: 'f3', sourcePage: 1, sourceText: 'Định luật II Newton: F = m.a' },
+    ]);
+    assert.equal(covGrouped.needsCompensation, false);
+    assert.equal(covGrouped.uncoveredBlocks.length, 0);
 
     // Full coverage needs no compensation
     const covFull = findUncoveredGradableBlocks(clusterBlocks, [

@@ -857,10 +857,10 @@ export function resolveScopedStageApiKey(params: {
 
 export const DEFAULT_MAX_PAGES_PER_CLUSTER = 2;
 export const DEFAULT_MAX_CLUSTERS = 4;
-export const DEFAULT_DENSE_CLUSTER_CHAR_LIMIT = 2600;
-export const DEFAULT_DENSE_CLUSTER_BLOCK_LIMIT = 14;
-export const DEFAULT_DENSE_CLUSTER_FORMULA_LIMIT = 6;
-export const DEFAULT_DENSE_CLUSTER_SCORE_LIMIT = 3400;
+export const DEFAULT_DENSE_CLUSTER_CHAR_LIMIT = 3400;
+export const DEFAULT_DENSE_CLUSTER_BLOCK_LIMIT = 18;
+export const DEFAULT_DENSE_CLUSTER_FORMULA_LIMIT = 10;
+export const DEFAULT_DENSE_CLUSTER_SCORE_LIMIT = 4600;
 
 export interface GradingClusterBlock {
   pageNumber: number;
@@ -1488,9 +1488,23 @@ export function findUncoveredGradableBlocks(
   const gradablePages = new Set<number>();
   const coveredPages = new Set<number>();
 
+  let prevPageNumber = -1;
+  let prevBlockWasCovered = false;
+
   for (const b of gradableBlocks) {
     gradablePages.add(b.pageNumber);
     let isCovered = coveredBlockIds.has(b.blockId);
+
+    // If AI properly grouped a formula/statement with its immediately following explanation ("Trong đó:", units, continuation),
+    // treat the continuation block as covered by its parent claim so we don't trigger unnecessary compensation calls.
+    if (
+      !isCovered &&
+      prevBlockWasCovered &&
+      b.pageNumber === prevPageNumber &&
+      isExplanationOrContinuationBlock(b)
+    ) {
+      isCovered = true;
+    }
 
     if (!isCovered) {
       const pageClaims = claimsByPage.get(b.pageNumber) || [];
@@ -1510,7 +1524,7 @@ export function findUncoveredGradableBlocks(
           for (const tok of blockTokens) {
             if (pc.tokens.has(tok)) overlap += 1;
           }
-          if (overlap / Math.min(blockTokens.length, pc.tokens.size) >= 0.45) {
+          if (overlap / Math.min(blockTokens.length, pc.tokens.size) >= 0.4) {
             isCovered = true;
             break;
           }
@@ -1523,6 +1537,8 @@ export function findUncoveredGradableBlocks(
     } else {
       uncoveredBlocks.push(b);
     }
+    prevPageNumber = b.pageNumber;
+    prevBlockWasCovered = isCovered;
   }
 
   const missingPageNumbers = Array.from(gradablePages)
@@ -1534,7 +1550,7 @@ export function findUncoveredGradableBlocks(
   const needsCompensation =
     clusterClaims.length === 0 ||
     missingPageNumbers.length > 0 ||
-    (gradableBlocks.length >= 3 && coverageRatio < 0.5);
+    (gradableBlocks.length >= 4 && coverageRatio < 0.35);
 
   return {
     gradableBlockCount: gradableBlocks.length,

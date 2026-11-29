@@ -202,13 +202,23 @@ async function executeGroqRequest(params: {
   seed?: number;
   signal?: AbortSignal;
 }): Promise<{ ok: true; result: GroqCompletionResult } | { ok: false; status: number; errText: string }> {
-  const sendOnce = async (useResponseFormatJson: boolean, includeSeed: boolean) => {
+  const isReasoningOssModel = params.groqModel.toLowerCase().includes('gpt-oss');
+
+  const sendOnce = async (
+    useResponseFormatJson: boolean,
+    includeSeed: boolean,
+    includeReasoningEffort: boolean
+  ) => {
     const body: Record<string, unknown> = {
       model: params.groqModel,
       messages: params.messages,
       temperature: params.temperature,
       max_tokens: params.maxTokens,
     };
+
+    if (includeReasoningEffort && isReasoningOssModel) {
+      body.reasoning_effort = 'low';
+    }
 
     if (includeSeed && typeof params.seed === 'number' && Number.isFinite(params.seed)) {
       body.seed = Math.floor(params.seed);
@@ -261,7 +271,7 @@ async function executeGroqRequest(params: {
   // For multimodal image requests, some Groq vision models reject response_format: { type: 'json_object' } with HTTP 400
   const useStrictJsonHeaderFirst = Boolean(params.jsonMode) && !params.hasImages;
   const hasSeed = typeof params.seed === 'number' && Number.isFinite(params.seed);
-  let primary = await sendOnce(useStrictJsonHeaderFirst, hasSeed);
+  let primary = await sendOnce(useStrictJsonHeaderFirst, hasSeed, isReasoningOssModel);
 
   if (!primary.ok && primary.status === 400) {
     const lowerErr = primary.errText.toLowerCase();
@@ -270,19 +280,28 @@ async function executeGroqRequest(params: {
       lowerErr.includes('model_decommissioned') ||
       lowerErr.includes('does not exist') ||
       lowerErr.includes('not found');
+    const isTokenLimitError =
+      lowerErr.includes('tokens per minute') ||
+      lowerErr.includes('request too large') ||
+      lowerErr.includes('context_length_exceeded') ||
+      lowerErr.includes('reduce the length');
 
-    // Safe retry 1: if a specific Groq model rejects the `seed` parameter, retry once without `seed`
-    if (!isDeadModel && hasSeed && lowerErr.includes('seed')) {
-      const withoutSeed = await sendOnce(useStrictJsonHeaderFirst, false);
-      if (withoutSeed.ok) {
-        return withoutSeed;
+    if (isTokenLimitError) {
+      return primary;
+    }
+
+    // Safe retry 1: if a specific Groq model rejects reasoning_effort or seed, retry once without them
+    if (!isDeadModel && ((isReasoningOssModel && lowerErr.includes('reasoning')) || (hasSeed && lowerErr.includes('seed')))) {
+      const withoutExtras = await sendOnce(useStrictJsonHeaderFirst, false, false);
+      if (withoutExtras.ok) {
+        return withoutExtras;
       }
-      primary = withoutSeed;
+      primary = withoutExtras;
     }
 
     // Safe retry 2: retry without response_format json_object if unsupported by this model
-    if (!primary.ok && !isDeadModel && useStrictJsonHeaderFirst) {
-      const withoutJsonFormat = await sendOnce(false, false);
+    if (!primary.ok && !isDeadModel && useStrictJsonHeaderFirst && !primary.errText.toLowerCase().includes('tokens')) {
+      const withoutJsonFormat = await sendOnce(false, false, false);
       if (withoutJsonFormat.ok) {
         return withoutJsonFormat;
       }
@@ -394,12 +413,20 @@ export async function callGroqChatCompletion(params: {
 
   const allowAutoFallback = !params.disableModelAutoFallback && !params.strictModelLock;
 
-  // If Groq reports HTTP 404, 400 (model not enabled / decommissioned / unsupported param), or 503, discover active models and try candidates
+  // If Groq reports HTTP 404 or 503 (or 400 on a dead model, NOT token overflow), try at most 1 fast alternate model
+  const firstErrLower = firstAttempt.errText.toLowerCase();
+  const isTokenOverflow =
+    firstAttempt.status === 413 ||
+    firstErrLower.includes('tokens per minute') ||
+    firstErrLower.includes('request too large') ||
+    firstErrLower.includes('context_length_exceeded');
+
   if (
+    !isTokenOverflow &&
     (firstAttempt.status === 404 || firstAttempt.status === 400 || firstAttempt.status === 503) &&
     allowAutoFallback
   ) {
-    const availableModels = await fetchAvailableGroqChatModels(apiKey, params.signal, true);
+    const availableModels = await fetchAvailableGroqChatModels(apiKey, params.signal, false);
     const tried = new Set<string>([groqModel.toLowerCase()]);
     const candidatePool: string[] = [];
 
@@ -415,9 +442,6 @@ export async function callGroqChatCompletion(params: {
         const match = availableModels.find((m) => m.toLowerCase() === pref.toLowerCase());
         if (match) candidatePool.push(match);
       }
-      for (const m of availableModels) {
-        candidatePool.push(m);
-      }
       for (const pref of GROQ_PREFERRED_TEXT_MODELS) {
         candidatePool.push(pref);
       }
@@ -431,7 +455,7 @@ export async function callGroqChatCompletion(params: {
       tried.add(lower);
       triedModels.push(cleanCandidate);
       attempts += 1;
-      if (attempts > 5) break;
+      if (attempts > 1) break;
 
       const retryAttempt = await executeGroqRequest({
         apiKey,
@@ -447,7 +471,6 @@ export async function callGroqChatCompletion(params: {
       if (retryAttempt.ok) {
         return retryAttempt.result;
       }
-      // Do not overwrite an actionable payload/auth/400 error from an active model with a secondary 404/decommissioned error
       const prevWasNotFound = isModelNotFoundResponse(lastStatus, lastErrText);
       const currIsNotFound = isModelNotFoundResponse(retryAttempt.status, retryAttempt.errText);
       if (prevWasNotFound || !currIsNotFound) {
