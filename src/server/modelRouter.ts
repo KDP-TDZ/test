@@ -197,6 +197,23 @@ export function classifyProviderFailure(err: unknown): {
     };
   }
   if (
+    msg.includes('provider_permission_denied') ||
+    lower.includes('iteracompute access denied')
+  ) {
+    return {
+      code: 'PROVIDER_PERMISSION_DENIED',
+      shouldCooldown: true,
+      cooldownStatus: 'billing_blocked',
+      cooldownMs: BILLING_COOLDOWN_MS,
+    };
+  }
+  if (msg.includes('MODEL_ACCESS_DENIED') || msg.includes('key_model_access_denied')) {
+    return {
+      code: 'PROVIDER_MODEL_ACCESS_DENIED',
+      shouldCooldown: false,
+    };
+  }
+  if (
     msg.includes('API_KEY_INVALID') ||
     msg.includes('PERMISSION_DENIED') ||
     msg.includes(' 401 ') ||
@@ -1093,7 +1110,7 @@ export async function testModelConnectivity(modelId: string): Promise<{
       ok: false,
       modelId: targetModel,
       latencyMs: Date.now() - start,
-      message: `Lỗi kết nối model ${targetModel}: ${msg.slice(0, 220)}`,
+      message: `Lỗi kết nối model ${targetModel}: ${msg.slice(0, 420)}`,
     };
   }
 }

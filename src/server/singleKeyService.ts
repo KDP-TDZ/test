@@ -1784,6 +1784,7 @@ export async function testIteracomputeApiKey(params: {
     const probeModels = ['Auto', 'qwen/qwen3.8-27b'];
     let lastStatus = 0;
     let lastDetail = '';
+    let lastCode = '';
     let connectedModel = '';
 
     for (const candidateModel of probeModels) {
@@ -1829,12 +1830,14 @@ export async function testIteracomputeApiKey(params: {
       }
       try {
         const parsed = JSON.parse(raw);
-        const codeTag = parsed?.error?.code ? ` [${parsed.error.code}]` : '';
+        lastCode = String(parsed?.error?.code || '').trim();
+        const codeTag = lastCode ? ` [${lastCode}]` : '';
         lastDetail = `${parsed?.error?.message || parsed?.message || raw.slice(0, 180)}${codeTag}`;
       } catch {
+        lastCode = '';
         lastDetail = raw.slice(0, 180);
       }
-      if (res.status === 401 || res.status === 429) {
+      if (res.status === 401 || res.status === 429 || lastCode === 'provider_permission_denied') {
         break;
       }
     }
@@ -1842,9 +1845,15 @@ export async function testIteracomputeApiKey(params: {
     if (connectedModel) {
       resultStatus = 'Connected';
       resultMessage = `Kết nối thành công tới IteraCompute (model="${connectedModel}", reasoning_effort="low", max_tokens=512).`;
-    } else if (lastStatus === 401 || lastStatus === 403) {
+    } else if (lastStatus === 401 || lastCode === 'invalid_api_key') {
       resultStatus = 'Invalid key';
-      resultMessage = `IteraCompute từ chối truy cập (HTTP ${lastStatus}): ${lastDetail || 'Kiểm tra lại quyền model hoặc trạng thái kích hoạt tài khoản IteraCompute.'}`;
+      resultMessage = `IteraCompute từ chối xác thực (HTTP 401): API key không hợp lệ hoặc đã bị thu hồi (${lastDetail}).`;
+    } else if (lastStatus === 403 && lastCode === 'provider_permission_denied') {
+      resultStatus = 'Temporary provider error';
+      resultMessage = `API key đã xác thực nhưng IteraCompute chặn quyền thực thi (HTTP 403 [provider_permission_denied]): gói miễn phí Qwen3.8-27B hiện đã đóng trên IteraCompute (tất cả model trên /v1/models đều is_free=false) hoặc tài khoản chưa kích hoạt/chưa có số dư tại iteracompute.com.`;
+    } else if (lastStatus === 403) {
+      resultStatus = 'Invalid key';
+      resultMessage = `IteraCompute từ chối quyền model (HTTP 403): ${lastDetail || 'Hãy mở quyền gọi model "Auto" cho key này trên Dashboard IteraCompute.'}`;
     } else if (lastStatus === 429) {
       resultStatus = 'Quota exceeded';
       resultMessage = `IteraCompute đang chạm hạn mức (HTTP 429): ${lastDetail}`;

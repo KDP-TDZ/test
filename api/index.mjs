@@ -3833,6 +3833,7 @@ async function testIteracomputeApiKey(params) {
     const probeModels = ["Auto", "qwen/qwen3.8-27b"];
     let lastStatus = 0;
     let lastDetail = "";
+    let lastCode = "";
     let connectedModel = "";
     for (const candidateModel of probeModels) {
       const isAuto = candidateModel === "Auto";
@@ -3870,21 +3871,29 @@ async function testIteracomputeApiKey(params) {
       }
       try {
         const parsed = JSON.parse(raw);
-        const codeTag = parsed?.error?.code ? ` [${parsed.error.code}]` : "";
+        lastCode = String(parsed?.error?.code || "").trim();
+        const codeTag = lastCode ? ` [${lastCode}]` : "";
         lastDetail = `${parsed?.error?.message || parsed?.message || raw.slice(0, 180)}${codeTag}`;
       } catch {
+        lastCode = "";
         lastDetail = raw.slice(0, 180);
       }
-      if (res.status === 401 || res.status === 429) {
+      if (res.status === 401 || res.status === 429 || lastCode === "provider_permission_denied") {
         break;
       }
     }
     if (connectedModel) {
       resultStatus = "Connected";
       resultMessage = `K\u1EBFt n\u1ED1i th\xE0nh c\xF4ng t\u1EDBi IteraCompute (model="${connectedModel}", reasoning_effort="low", max_tokens=512).`;
-    } else if (lastStatus === 401 || lastStatus === 403) {
+    } else if (lastStatus === 401 || lastCode === "invalid_api_key") {
       resultStatus = "Invalid key";
-      resultMessage = `IteraCompute t\u1EEB ch\u1ED1i truy c\u1EADp (HTTP ${lastStatus}): ${lastDetail || "Ki\u1EC3m tra l\u1EA1i quy\u1EC1n model ho\u1EB7c tr\u1EA1ng th\xE1i k\xEDch ho\u1EA1t t\xE0i kho\u1EA3n IteraCompute."}`;
+      resultMessage = `IteraCompute t\u1EEB ch\u1ED1i x\xE1c th\u1EF1c (HTTP 401): API key kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c \u0111\xE3 b\u1ECB thu h\u1ED3i (${lastDetail}).`;
+    } else if (lastStatus === 403 && lastCode === "provider_permission_denied") {
+      resultStatus = "Temporary provider error";
+      resultMessage = `API key \u0111\xE3 x\xE1c th\u1EF1c nh\u01B0ng IteraCompute ch\u1EB7n quy\u1EC1n th\u1EF1c thi (HTTP 403 [provider_permission_denied]): g\xF3i mi\u1EC5n ph\xED Qwen3.8-27B hi\u1EC7n \u0111\xE3 \u0111\xF3ng tr\xEAn IteraCompute (t\u1EA5t c\u1EA3 model tr\xEAn /v1/models \u0111\u1EC1u is_free=false) ho\u1EB7c t\xE0i kho\u1EA3n ch\u01B0a k\xEDch ho\u1EA1t/ch\u01B0a c\xF3 s\u1ED1 d\u01B0 t\u1EA1i iteracompute.com.`;
+    } else if (lastStatus === 403) {
+      resultStatus = "Invalid key";
+      resultMessage = `IteraCompute t\u1EEB ch\u1ED1i quy\u1EC1n model (HTTP 403): ${lastDetail || 'H\xE3y m\u1EDF quy\u1EC1n g\u1ECDi model "Auto" cho key n\xE0y tr\xEAn Dashboard IteraCompute.'}`;
     } else if (lastStatus === 429) {
       resultStatus = "Quota exceeded";
       resultMessage = `IteraCompute \u0111ang ch\u1EA1m h\u1EA1n m\u1EE9c (HTTP 429): ${lastDetail}`;
@@ -4606,6 +4615,7 @@ ${params.jsonSchemaHint}` : params.prompt;
     body: JSON.stringify(body),
     signal: params.signal
   });
+  let activeRawModel = normalizedRawModel;
   let res = await doFetch(baseBody);
   if (res.status === 400 && (baseBody.response_format || baseBody.chat_template_kwargs || baseBody.temperature !== void 0)) {
     const fallbackBody = {
@@ -4616,7 +4626,31 @@ ${params.jsonSchemaHint}` : params.prompt;
     };
     res = await doFetch(fallbackBody);
   }
-  const rawText = await res.text();
+  let rawText = await res.text();
+  if (!res.ok && !isAutoModel && (res.status === 404 || res.status === 403)) {
+    let probeErrCode = "";
+    try {
+      probeErrCode = String(JSON.parse(rawText)?.error?.code || "").trim();
+    } catch {
+    }
+    if (res.status === 404 || probeErrCode === "key_model_access_denied" || probeErrCode === "model_not_found") {
+      const autoMaxTokens = Math.max(512, maxTokens);
+      const autoBody = {
+        model: "Auto",
+        messages,
+        max_tokens: autoMaxTokens,
+        reasoning_effort: "low",
+        ...params.jsonMode ? { response_format: { type: "json_object" } } : {}
+      };
+      activeRawModel = "Auto";
+      res = await doFetch(autoBody);
+      if (res.status === 400 && autoBody.response_format) {
+        delete autoBody.response_format;
+        res = await doFetch(autoBody);
+      }
+      rawText = await res.text();
+    }
+  }
   if (!res.ok) {
     let errDetail = rawText.slice(0, 320);
     let errCode = "";
@@ -4627,13 +4661,26 @@ ${params.jsonSchemaHint}` : params.prompt;
     } catch {
     }
     if (res.status === 429) {
-      throw new Error(`IteraCompute 429 RESOURCE_EXHAUSTED (${rawModel}): ${errDetail}`);
+      throw new Error(`IteraCompute 429 RESOURCE_EXHAUSTED (${activeRawModel}): ${errDetail}`);
     }
-    if (res.status === 401 || res.status === 403) {
+    if (res.status === 401 || errCode === "invalid_api_key") {
       const codeTag = errCode ? ` [${errCode}]` : "";
-      throw new Error(`IteraCompute ${res.status} API_KEY_INVALID (${rawModel})${codeTag}: ${errDetail}`);
+      throw new Error(
+        `IteraCompute ${res.status} API_KEY_INVALID (${activeRawModel})${codeTag}: API key kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c \u0111\xE3 b\u1ECB thu h\u1ED3i (${errDetail}).`
+      );
     }
-    throw new Error(`IteraCompute HTTP ${res.status} (${rawModel}): ${errDetail}`);
+    if (res.status === 403) {
+      const codeTag = errCode ? ` [${errCode}]` : "";
+      if (errCode === "key_model_access_denied") {
+        throw new Error(
+          `IteraCompute 403 MODEL_ACCESS_DENIED (${activeRawModel})${codeTag}: API key kh\xF4ng \u0111\u01B0\u1EE3c c\u1EA5p quy\u1EC1n g\u1ECDi model "${activeRawModel}". H\xE3y ch\u1ECDn "iteracompute:Auto" ho\u1EB7c b\u1EADt quy\u1EC1n model trong IteraCompute Dashboard.`
+        );
+      }
+      throw new Error(
+        `IteraCompute 403 PERMISSION_DENIED (${activeRawModel})${codeTag}: API key \u0111\xE3 x\xE1c th\u1EF1c nh\u01B0ng IteraCompute t\u1EEB ch\u1ED1i th\u1EF1c thi (${errDetail}) \u2014 g\xF3i mi\u1EC5n ph\xED Qwen3.8-27B \u0111\xE3 ng\u1EEBng tr\xEAn h\u1EC7 th\u1ED1ng ho\u1EB7c t\xE0i kho\u1EA3n ch\u01B0a k\xEDch ho\u1EA1t/ch\u01B0a n\u1EA1p s\u1ED1 d\u01B0 tr\xEAn iteracompute.com.`
+      );
+    }
+    throw new Error(`IteraCompute HTTP ${res.status} (${activeRawModel}): ${errDetail}`);
   }
   const data = JSON.parse(rawText);
   const rawContent = data?.choices?.[0]?.message?.content;
@@ -4736,6 +4783,20 @@ function classifyProviderFailure(err) {
       shouldCooldown: true,
       cooldownStatus: "billing_blocked",
       cooldownMs: BILLING_COOLDOWN_MS
+    };
+  }
+  if (msg.includes("provider_permission_denied") || lower.includes("iteracompute access denied")) {
+    return {
+      code: "PROVIDER_PERMISSION_DENIED",
+      shouldCooldown: true,
+      cooldownStatus: "billing_blocked",
+      cooldownMs: BILLING_COOLDOWN_MS
+    };
+  }
+  if (msg.includes("MODEL_ACCESS_DENIED") || msg.includes("key_model_access_denied")) {
+    return {
+      code: "PROVIDER_MODEL_ACCESS_DENIED",
+      shouldCooldown: false
     };
   }
   if (msg.includes("API_KEY_INVALID") || msg.includes("PERMISSION_DENIED") || msg.includes(" 401 ") || msg.includes("HTTP 401") || msg.includes(" 403 ") || msg.includes("HTTP 403")) {
@@ -5432,7 +5493,7 @@ async function testModelConnectivity(modelId) {
       ok: false,
       modelId: targetModel,
       latencyMs: Date.now() - start,
-      message: `L\u1ED7i k\u1EBFt n\u1ED1i model ${targetModel}: ${msg.slice(0, 220)}`
+      message: `L\u1ED7i k\u1EBFt n\u1ED1i model ${targetModel}: ${msg.slice(0, 420)}`
     };
   }
 }

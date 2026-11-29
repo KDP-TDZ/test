@@ -353,6 +353,73 @@ test('callIteracomputeChatCompletion uses official Auto payload (reasoning_effor
         }),
       /phản hồi rỗng/
     );
+
+    // Legacy model 403 key_model_access_denied must auto-retry with Auto (reasoning_effort: low)
+    const retryModels: string[] = [];
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const parsedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      retryModels.push(String(parsedBody.model || ''));
+      if (parsedBody.model === 'qwen/qwen3.8-27b') {
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: 'This API key is not allowed to call the requested model.',
+              type: 'permission_error',
+              code: 'key_model_access_denied',
+            },
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          model: 'Auto',
+          choices: [{ message: { content: 'Hello from Auto!' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    const autoRetryRes = await callIteracomputeChatCompletion({
+      modelId: 'iteracompute:qwen/qwen3.8-27b',
+      prompt: 'Reply with exactly: Hello!',
+      maxOutputTokens: 256,
+      apiKeyOverride: 'ick_unit_test_dummy_key_1234567890',
+    });
+    assert.deepEqual(retryModels, ['qwen/qwen3.8-27b', 'Auto']);
+    assert.equal(autoRetryRes.text, 'Hello from Auto!');
+
+    // 403 provider_permission_denied must report PERMISSION_DENIED (not API_KEY_INVALID) and trigger billing_blocked cooldown
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            message: 'IteraCompute access denied',
+            type: 'permission_error',
+            code: 'provider_permission_denied',
+          },
+        }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch;
+
+    let permErr: Error | null = null;
+    try {
+      await callIteracomputeChatCompletion({
+        modelId: 'iteracompute:Auto',
+        prompt: 'Reply with exactly: Hello!',
+        maxOutputTokens: 512,
+        apiKeyOverride: 'ick_unit_test_dummy_key_1234567890',
+      });
+    } catch (err) {
+      permErr = err as Error;
+    }
+    assert.ok(permErr);
+    assert.match(permErr.message, /PERMISSION_DENIED/);
+    assert.doesNotMatch(permErr.message, /API_KEY_INVALID/);
+    const classified = classifyProviderFailure(permErr);
+    assert.equal(classified.code, 'PROVIDER_PERMISSION_DENIED');
+    assert.equal(classified.shouldCooldown, true);
+    assert.equal(classified.cooldownStatus, 'billing_blocked');
   } finally {
     globalThis.fetch = originalFetch;
   }

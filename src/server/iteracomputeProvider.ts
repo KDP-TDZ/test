@@ -179,6 +179,7 @@ export async function callIteracomputeChatCompletion(
       signal: params.signal,
     });
 
+  let activeRawModel = normalizedRawModel;
   let res = await doFetch(baseBody);
 
   // Clean compatibility retry if optional response_format / chat_template_kwargs / temperature is rejected with HTTP 400
@@ -192,7 +193,36 @@ export async function callIteracomputeChatCompletion(
     res = await doFetch(fallbackBody);
   }
 
-  const rawText = await res.text();
+  let rawText = await res.text();
+
+  // If a legacy/specific model (e.g. qwen/qwen3.8-27b) is retired (404) or not on the key's allowlist (403 key_model_access_denied),
+  // automatically retry once with IteraCompute's official "Auto" router (reasoning_effort: "low", max_tokens >= 512).
+  if (!res.ok && !isAutoModel && (res.status === 404 || res.status === 403)) {
+    let probeErrCode = '';
+    try {
+      probeErrCode = String(JSON.parse(rawText)?.error?.code || '').trim();
+    } catch {
+      // ignore parse failure
+    }
+    if (res.status === 404 || probeErrCode === 'key_model_access_denied' || probeErrCode === 'model_not_found') {
+      const autoMaxTokens = Math.max(512, maxTokens);
+      const autoBody: Record<string, unknown> = {
+        model: 'Auto',
+        messages,
+        max_tokens: autoMaxTokens,
+        reasoning_effort: 'low',
+        ...(params.jsonMode ? { response_format: { type: 'json_object' } } : {}),
+      };
+      activeRawModel = 'Auto';
+      res = await doFetch(autoBody);
+      if (res.status === 400 && autoBody.response_format) {
+        delete autoBody.response_format;
+        res = await doFetch(autoBody);
+      }
+      rawText = await res.text();
+    }
+  }
+
   if (!res.ok) {
     let errDetail = rawText.slice(0, 320);
     let errCode = '';
@@ -204,13 +234,26 @@ export async function callIteracomputeChatCompletion(
       // keep raw snippet
     }
     if (res.status === 429) {
-      throw new Error(`IteraCompute 429 RESOURCE_EXHAUSTED (${rawModel}): ${errDetail}`);
+      throw new Error(`IteraCompute 429 RESOURCE_EXHAUSTED (${activeRawModel}): ${errDetail}`);
     }
-    if (res.status === 401 || res.status === 403) {
+    if (res.status === 401 || errCode === 'invalid_api_key') {
       const codeTag = errCode ? ` [${errCode}]` : '';
-      throw new Error(`IteraCompute ${res.status} API_KEY_INVALID (${rawModel})${codeTag}: ${errDetail}`);
+      throw new Error(
+        `IteraCompute ${res.status} API_KEY_INVALID (${activeRawModel})${codeTag}: API key không hợp lệ hoặc đã bị thu hồi (${errDetail}).`
+      );
     }
-    throw new Error(`IteraCompute HTTP ${res.status} (${rawModel}): ${errDetail}`);
+    if (res.status === 403) {
+      const codeTag = errCode ? ` [${errCode}]` : '';
+      if (errCode === 'key_model_access_denied') {
+        throw new Error(
+          `IteraCompute 403 MODEL_ACCESS_DENIED (${activeRawModel})${codeTag}: API key không được cấp quyền gọi model "${activeRawModel}". Hãy chọn "iteracompute:Auto" hoặc bật quyền model trong IteraCompute Dashboard.`
+        );
+      }
+      throw new Error(
+        `IteraCompute 403 PERMISSION_DENIED (${activeRawModel})${codeTag}: API key đã xác thực nhưng IteraCompute từ chối thực thi (${errDetail}) — gói miễn phí Qwen3.8-27B đã ngừng trên hệ thống hoặc tài khoản chưa kích hoạt/chưa nạp số dư trên iteracompute.com.`
+      );
+    }
+    throw new Error(`IteraCompute HTTP ${res.status} (${activeRawModel}): ${errDetail}`);
   }
 
   const data = JSON.parse(rawText) as {
