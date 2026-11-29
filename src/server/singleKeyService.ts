@@ -1781,20 +1781,19 @@ export async function testIteracomputeApiKey(params: {
   let resultMessage = '';
 
   try {
-    const probeModels = ['qwen/qwen3.8-27b', 'Auto'];
+    const probeModels = ['Auto', 'qwen/qwen3.8-27b'];
     let lastStatus = 0;
     let lastDetail = '';
     let connectedModel = '';
 
     for (const candidateModel of probeModels) {
+      const isAuto = candidateModel === 'Auto';
       const body: Record<string, unknown> = {
         model: candidateModel,
-        messages: [{ role: 'user', content: 'Trả lời duy nhất 1 từ: OK' }],
-        max_tokens: 128,
+        messages: [{ role: 'user', content: 'Reply with exactly: Hello!' }],
+        max_tokens: 512,
+        ...(isAuto ? { reasoning_effort: 'low' } : { chat_template_kwargs: { enable_thinking: false } }),
       };
-      if (candidateModel.includes('qwen')) {
-        body.chat_template_kwargs = { enable_thinking: false };
-      }
       const res = await fetch('https://api.iteracompute.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -1802,13 +1801,31 @@ export async function testIteracomputeApiKey(params: {
           Authorization: `Bearer ${keyToTest}`,
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(30_000),
       });
       lastStatus = res.status;
       const raw = await res.text();
       if (res.ok) {
-        connectedModel = candidateModel;
-        break;
+        try {
+          const parsed = JSON.parse(raw) as {
+            choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
+          };
+          const rawContent = parsed?.choices?.[0]?.message?.content;
+          const replyText =
+            typeof rawContent === 'string'
+              ? rawContent.trim()
+              : Array.isArray(rawContent)
+                ? rawContent.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('').trim()
+                : '';
+          if (replyText) {
+            connectedModel = candidateModel;
+            break;
+          }
+          lastDetail = 'Phản hồi rỗng từ model (choices[0].message.content trống).';
+        } catch {
+          lastDetail = `Không đọc được JSON phản hồi từ IteraCompute (${raw.slice(0, 120)}).`;
+        }
+        continue;
       }
       try {
         const parsed = JSON.parse(raw);
@@ -1824,10 +1841,10 @@ export async function testIteracomputeApiKey(params: {
 
     if (connectedModel) {
       resultStatus = 'Connected';
-      resultMessage = `Kết nối thành công tới IteraCompute (${connectedModel} · 128K context · 160K TPM).`;
+      resultMessage = `Kết nối thành công tới IteraCompute (model="${connectedModel}", reasoning_effort="low", max_tokens=512).`;
     } else if (lastStatus === 401 || lastStatus === 403) {
       resultStatus = 'Invalid key';
-      resultMessage = `IteraCompute từ chối truy cập (HTTP ${lastStatus}): ${lastDetail || 'Kiểm tra lại quyền model hoặc hạn mức tài khoản IteraCompute.'}`;
+      resultMessage = `IteraCompute từ chối truy cập (HTTP ${lastStatus}): ${lastDetail || 'Kiểm tra lại quyền model hoặc trạng thái kích hoạt tài khoản IteraCompute.'}`;
     } else if (lastStatus === 429) {
       resultStatus = 'Quota exceeded';
       resultMessage = `IteraCompute đang chạm hạn mức (HTTP 429): ${lastDetail}`;

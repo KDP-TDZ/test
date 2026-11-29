@@ -19,9 +19,9 @@ export const GROQ_VERIFY_SLOT1_MODEL = 'groq:openai/gpt-oss-20b';
 export const GROQ_VERIFY_SLOT2_MODEL = 'groq:qwen/qwen3.8-27b';
 export const GROQ_GRADE_FALLBACK_MODEL = 'groq:openai/gpt-oss-120b';
 
-export const ITERACOMPUTE_GRADE_MODEL = 'iteracompute:qwen/qwen3.8-27b';
-export const ITERACOMPUTE_VERIFY_MODEL = 'iteracompute:qwen/qwen3.8-27b';
-export const ITERACOMPUTE_VISION_MODEL = 'iteracompute:qwen/qwen3.8-27b';
+export const ITERACOMPUTE_GRADE_MODEL = 'iteracompute:Auto';
+export const ITERACOMPUTE_VERIFY_MODEL = 'iteracompute:Auto';
+export const ITERACOMPUTE_VISION_MODEL = 'iteracompute:Auto';
 
 export type AdaptiveStageCode = 'QUET' | 'CHAM' | 'DO';
 export type AdaptiveSlotNumber = 1 | 2;

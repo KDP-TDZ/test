@@ -219,21 +219,21 @@ const FALLBACK_MODEL_CATALOG: ModelCatalogItem[] = [
     supportsMultimodal: false,
   },
   {
+    modelId: 'iteracompute:Auto',
+    displayName: 'IteraCompute · Auto (Mặc định · reasoning_effort: low · Vision & JSON)',
+    provider: 'iteracompute',
+    tier: 'free',
+    strengths:
+      'Model mặc định theo chuẩn API chính thức của IteraCompute (model: "Auto", reasoning_effort: "low", max_tokens >= 512) — tự phân bổ tài nguyên, hỗ trợ Vision OCR, JSON Mode và ngữ cảnh lớn.',
+    supportsMultimodal: true,
+  },
+  {
     modelId: 'iteracompute:qwen/qwen3.8-27b',
     displayName: 'IteraCompute · Qwen 3.8 27B Vision (128K · 160K TPM · 8.192 out Free)',
     provider: 'iteracompute',
     tier: 'free',
     strengths:
       'Ngữ cảnh 128K, tối đa 8.192 token đầu ra, tốc độ 160.000 token/phút không giới hạn ngày — hỗ trợ lập trình, phân tích hình ảnh OCR và chấm bài chéo nhà cung cấp.',
-    supportsMultimodal: true,
-  },
-  {
-    modelId: 'iteracompute:Auto',
-    displayName: 'IteraCompute · Auto Router (Đa phương thức · Tự phân bổ tài nguyên)',
-    provider: 'iteracompute',
-    tier: 'free',
-    strengths:
-      'Tự động chọn model rảnh tối ưu trên IteraCompute — hỗ trợ Vision, JSON Mode và ngữ cảnh lớn.',
     supportsMultimodal: true,
   },
 ];
@@ -360,7 +360,7 @@ export const AdminControlCenter: React.FC = () => {
   } | null>(null);
 
   // IteraCompute API Key state (Admin in-web)
-  const [iteracomputeKeyLabel, setIteracomputeKeyLabel] = useState('IteraCompute (Qwen3.8-27B)');
+  const [iteracomputeKeyLabel, setIteracomputeKeyLabel] = useState('IteraCompute (Auto / Qwen3.8-27B)');
   const [iteracomputeRawKey, setIteracomputeRawKey] = useState('');
   const [savingIteracomputeKey, setSavingIteracomputeKey] = useState(false);
   const [testingIteracomputeKey, setTestingIteracomputeKey] = useState(false);
@@ -3670,15 +3670,15 @@ export const AdminControlCenter: React.FC = () => {
                 </form>
               </GlassSurface>
 
-              {/* ITERACOMPUTE API KEY (QWEN3.8-27B — IN-WEB SUPER ADMIN) */}
+              {/* ITERACOMPUTE API KEY (AUTO / QWEN3.8-27B — IN-WEB SUPER ADMIN) */}
               <GlassSurface className="rounded-3xl p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display text-base font-bold text-[#16243E] dark:text-[#E6EFFC]">
-                      IteraCompute API Key (Qwen3.8-27B · 128K · 160K TPM · 8.192 out · Vision)
+                      IteraCompute API Key (Auto · reasoning_effort: low · Qwen3.8-27B · Vision)
                     </h2>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                      Hỗ trợ chấm chéo nhà cung cấp, phân tích hình ảnh OCR và tác vụ lập trình với ngữ cảnh 128K (lưu mã hóa AES-256-GCM trên <code className="font-mono">adminSecrets/iteracompute</code>). Để chạy <strong>24/7 khi máy chủ reset</strong>, đặt thêm biến <code className="font-mono">ITERACOMPUTE_API_KEY</code> trên máy chủ.
+                      Gọi chuẩn <code className="font-mono">model: "Auto"</code> kèm <code className="font-mono">reasoning_effort: "low"</code> và <code className="font-mono">max_tokens &gt;= 512</code> (hỗ trợ cả <code className="font-mono">qwen/qwen3.8-27b</code>), lưu mã hóa AES-256-GCM trên <code className="font-mono">adminSecrets/iteracompute</code>. Để chạy <strong>24/7 khi máy chủ reset</strong>, đặt thêm biến <code className="font-mono">ITERACOMPUTE_API_KEY</code> trên máy chủ.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

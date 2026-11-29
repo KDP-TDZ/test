@@ -196,7 +196,7 @@ test('executeRoutedAiTask attaches multi-hop attemptTrace when all configured pr
   }
 });
 
-test('IteraCompute (Qwen3.8-27B) normalizes model IDs, appears in health snapshot, and rescues failed Mistral/Groq hops', async () => {
+test('IteraCompute (Auto / Qwen3.8-27B) normalizes model IDs, appears in health snapshot, and rescues failed Mistral/Groq hops', async () => {
   const { normalizeSupportedModelId, getProviderForModel } = await import('./modelRouter.js');
   const { selectSecondGraderModel, selectCrossProviderVerifierModel } = await import(
     '../core/adaptiveApiPlan.js'
@@ -211,6 +211,7 @@ test('IteraCompute (Qwen3.8-27B) normalizes model IDs, appears in health snapsho
     'iteracompute:qwen/qwen3.8-27b'
   );
   assert.equal(normalizeSupportedModelId('iteracompute:Auto'), 'iteracompute:Auto');
+  assert.equal(getProviderForModel('iteracompute:Auto'), 'iteracompute');
   assert.equal(getProviderForModel('iteracompute:qwen/qwen3.8-27b'), 'iteracompute');
 
   const secondGrader = selectSecondGraderModel({
@@ -218,7 +219,7 @@ test('IteraCompute (Qwen3.8-27B) normalizes model IDs, appears in health snapsho
     configuredProviders: { mistral: true, groq: false, cloudflare: false, iteracompute: true },
   });
   assert.equal(secondGrader.primaryProvider, 'iteracompute');
-  assert.equal(secondGrader.primaryModel, 'iteracompute:qwen/qwen3.8-27b');
+  assert.equal(secondGrader.primaryModel, 'iteracompute:Auto');
 
   const verifier = selectCrossProviderVerifierModel({
     gradedByProvider: 'mistral',
@@ -227,7 +228,7 @@ test('IteraCompute (Qwen3.8-27B) normalizes model IDs, appears in health snapsho
     configuredProviders: { mistral: true, groq: true, cloudflare: false, iteracompute: true },
   });
   assert.equal(verifier.primaryProvider, 'iteracompute');
-  assert.equal(verifier.primaryModel, 'iteracompute:qwen/qwen3.8-27b');
+  assert.equal(verifier.primaryModel, 'iteracompute:Auto');
 
   const prevMistral = process.env.MISTRAL_API_KEY;
   const prevGroq = process.env.GROQ_API_KEY;
@@ -265,8 +266,8 @@ test('IteraCompute (Qwen3.8-27B) normalizes model IDs, appears in health snapsho
     });
 
     assert.equal(res.usedFallback, true);
-    assert.equal(res.actualModel, 'iteracompute:qwen/qwen3.8-27b');
-    assert.deepEqual(called, ['mistral:mistral-small-latest', 'iteracompute:qwen/qwen3.8-27b']);
+    assert.equal(res.actualModel, 'iteracompute:Auto');
+    assert.deepEqual(called, ['mistral:mistral-small-latest', 'iteracompute:Auto']);
   } finally {
     clearProviderCooldown();
     clearAiResponseCache();
@@ -280,5 +281,79 @@ test('IteraCompute (Qwen3.8-27B) normalizes model IDs, appears in health snapsho
     else process.env.CLOUDFLARE_API_TOKEN = prevCfTok;
     if (prevIc === undefined) delete process.env.ITERACOMPUTE_API_KEY;
     else process.env.ITERACOMPUTE_API_KEY = prevIc;
+  }
+});
+
+test('callIteracomputeChatCompletion uses official Auto payload (reasoning_effort: low, max_tokens >= 512) and rejects empty replies', async () => {
+  const { callIteracomputeChatCompletion, ITERACOMPUTE_API_URL } = await import(
+    './iteracomputeProvider.js'
+  );
+
+  const originalFetch = globalThis.fetch;
+  const captured: Array<{ url: string; body: Record<string, unknown>; authHeader: string }> = [];
+
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      const parsedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      captured.push({
+        url: String(input),
+        body: parsedBody,
+        authHeader: headers.Authorization || headers.authorization || '',
+      });
+      return new Response(
+        JSON.stringify({
+          model: 'Auto',
+          choices: [{ message: { content: 'Hello!' } }],
+          usage: { prompt_tokens: 12, completion_tokens: 4, total_tokens: 16 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    const okResult = await callIteracomputeChatCompletion({
+      modelId: 'iteracompute:Auto',
+      prompt: 'Reply with exactly: Hello!',
+      maxOutputTokens: 64,
+      temperature: 0.3,
+      apiKeyOverride: 'ick_unit_test_dummy_key_1234567890',
+    });
+
+    assert.equal(okResult.text, 'Hello!');
+    assert.equal(okResult.resolvedModel, 'iteracompute:Auto');
+    assert.equal(captured.length, 1);
+    assert.equal(captured[0].url, ITERACOMPUTE_API_URL);
+    assert.equal(captured[0].authHeader, 'Bearer ick_unit_test_dummy_key_1234567890');
+    assert.equal(captured[0].body.model, 'Auto');
+    assert.equal(captured[0].body.max_tokens, 512);
+    assert.equal(captured[0].body.reasoning_effort, 'low');
+    assert.equal(captured[0].body.temperature, undefined);
+    assert.equal(captured[0].body.chat_template_kwargs, undefined);
+    assert.deepEqual(captured[0].body.messages, [
+      { role: 'user', content: 'Reply with exactly: Hello!' },
+    ]);
+
+    // Empty content must throw rather than reporting success
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          model: 'Auto',
+          choices: [{ message: { content: '   ', reasoning_content: 'thinking only' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch;
+
+    await assert.rejects(
+      () =>
+        callIteracomputeChatCompletion({
+          modelId: 'iteracompute:Auto',
+          prompt: 'Reply with exactly: Hello!',
+          maxOutputTokens: 512,
+          apiKeyOverride: 'ick_unit_test_dummy_key_1234567890',
+        }),
+      /phản hồi rỗng/
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

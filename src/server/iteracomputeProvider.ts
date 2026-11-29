@@ -4,9 +4,10 @@ import { extractJsonStringFromModelOutput } from './groqProvider.js';
 export const ITERACOMPUTE_API_URL = 'https://api.iteracompute.com/v1/chat/completions';
 export const ITERACOMPUTE_MODELS_URL = 'https://api.iteracompute.com/v1/models';
 
-export const ITERACOMPUTE_PRIMARY_MODEL = 'iteracompute:qwen/qwen3.8-27b';
-export const ITERACOMPUTE_VISION_MODEL = 'iteracompute:qwen/qwen3.8-27b';
 export const ITERACOMPUTE_AUTO_MODEL = 'iteracompute:Auto';
+export const ITERACOMPUTE_QWEN_MODEL = 'iteracompute:qwen/qwen3.8-27b';
+export const ITERACOMPUTE_PRIMARY_MODEL = ITERACOMPUTE_AUTO_MODEL;
+export const ITERACOMPUTE_VISION_MODEL = ITERACOMPUTE_AUTO_MODEL;
 export const ITERACOMPUTE_FAST_MODEL = 'iteracompute:qwen/qwen3.8-flash';
 
 export interface IteracomputeImageInput {
@@ -137,26 +138,32 @@ export async function callIteracomputeChatCompletion(
     content: buildUserContent(effectivePrompt, params.images),
   });
 
-  // IteraCompute Qwen3.8-27B free tier caps max output tokens at 8192 and reasoning models require >= 128
+  const isAutoModel = rawModel.toLowerCase() === 'auto';
+  const normalizedRawModel = isAutoModel ? 'Auto' : rawModel;
+
+  // IteraCompute Auto has mandatory reasoning (reasoning_effort: "low") and requires >= 512 max_tokens
+  // so reasoning tokens never starve choices[0].message.content; Qwen3.8-27B caps output at 8192 tokens.
   const requestedMax = params.maxOutputTokens ?? 4096;
-  const maxTokens = Math.max(128, Math.min(8192, requestedMax));
+  const minTokens = isAutoModel ? 512 : 128;
+  const maxTokens = Math.max(minTokens, Math.min(8192, requestedMax));
 
   const baseBody: Record<string, unknown> = {
-    model: rawModel,
+    model: normalizedRawModel,
     messages,
     max_tokens: maxTokens,
   };
 
-  const isAutoModel = rawModel.toLowerCase() === 'auto';
-  if (!isAutoModel && typeof params.temperature === 'number' && Number.isFinite(params.temperature)) {
+  if (isAutoModel) {
+    baseBody.reasoning_effort = 'low';
+  } else if (typeof params.temperature === 'number' && Number.isFinite(params.temperature)) {
     baseBody.temperature = params.temperature;
-  } else if (!isAutoModel) {
+  } else {
     baseBody.temperature = 0;
   }
 
   if (params.jsonMode) {
     baseBody.response_format = { type: 'json_object' };
-    if (rawModel.toLowerCase().includes('qwen')) {
+    if (!isAutoModel && normalizedRawModel.toLowerCase().includes('qwen')) {
       baseBody.chat_template_kwargs = { enable_thinking: false };
     }
   }
@@ -177,9 +184,10 @@ export async function callIteracomputeChatCompletion(
   // Clean compatibility retry if optional response_format / chat_template_kwargs / temperature is rejected with HTTP 400
   if (res.status === 400 && (baseBody.response_format || baseBody.chat_template_kwargs || baseBody.temperature !== undefined)) {
     const fallbackBody: Record<string, unknown> = {
-      model: rawModel,
+      model: normalizedRawModel,
       messages,
       max_tokens: maxTokens,
+      ...(isAutoModel ? { reasoning_effort: 'low' } : {}),
     };
     res = await doFetch(fallbackBody);
   }

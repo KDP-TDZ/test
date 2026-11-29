@@ -92,22 +92,22 @@ export const MODEL_CATALOG: ModelCatalogItem[] = [
     supportsGoogleSearch: false,
   },
   {
+    modelId: 'iteracompute:Auto',
+    displayName: 'IteraCompute · Auto (Mặc định · reasoning_effort: low · Vision & JSON)',
+    provider: 'iteracompute',
+    tier: 'free',
+    strengths:
+      'Model mặc định theo chuẩn API chính thức của IteraCompute (model: "Auto", reasoning_effort: "low", max_tokens >= 512) — tự phân bổ tài nguyên, hỗ trợ Vision OCR, JSON Mode và ngữ cảnh lớn.',
+    supportsMultimodal: true,
+    supportsGoogleSearch: false,
+  },
+  {
     modelId: 'iteracompute:qwen/qwen3.8-27b',
     displayName: 'IteraCompute · Qwen 3.8 27B Vision (128K · 160K TPM · 8.192 out Free)',
     provider: 'iteracompute',
     tier: 'free',
     strengths:
       'Ngữ cảnh 128K, tối đa 8.192 token đầu ra, tốc độ 160.000 token/phút không giới hạn ngày — hỗ trợ lập trình, phân tích hình ảnh OCR và chấm bài chéo nhà cung cấp.',
-    supportsMultimodal: true,
-    supportsGoogleSearch: false,
-  },
-  {
-    modelId: 'iteracompute:Auto',
-    displayName: 'IteraCompute · Auto Router (Đa phương thức · Tự phân bổ tài nguyên)',
-    provider: 'iteracompute',
-    tier: 'free',
-    strengths:
-      'Tự động chọn model rảnh tối ưu trên IteraCompute — hỗ trợ Vision, JSON Mode và ngữ cảnh lớn.',
     supportsMultimodal: true,
     supportsGoogleSearch: false,
   },

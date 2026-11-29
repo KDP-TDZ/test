@@ -1758,10 +1758,10 @@ export function createApiApp(): express.Express {
                 prompt: 'Trả về JSON hợp lệ: {"status":"OK","provider":"iteracompute"}',
                 jsonMode: true,
                 jsonSchemaHint: '{"status":"OK","provider":"iteracompute"}',
-                maxOutputTokens: 256,
+                maxOutputTokens: 512,
                 signal,
               }),
-            15_000
+            25_000
           );
           const parsed = JSON.parse(icResp.text || '{}') as { status?: string };
           checks.push({

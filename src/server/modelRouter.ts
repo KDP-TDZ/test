@@ -974,11 +974,11 @@ export async function testModelConnectivity(modelId: string): Promise<{
         (signal) =>
           callIteracomputeChatCompletion({
             modelId: targetModel,
-            prompt: 'Trả lời duy nhất 1 từ: OK',
-            maxOutputTokens: 128,
+            prompt: 'Reply with exactly: Hello!',
+            maxOutputTokens: 512,
             signal,
           }),
-        15_000
+        25_000
       );
       const text = (resp.text || '').trim();
       const effectiveModel = resp.resolvedModel || targetModel;
@@ -987,7 +987,7 @@ export async function testModelConnectivity(modelId: string): Promise<{
         modelId: effectiveModel,
         latencyMs: Date.now() - start,
         message: text
-          ? `Model ${effectiveModel} (IteraCompute · 128K · 160K TPM · Vision) hoạt động bình thường (${Date.now() - start}ms).`
+          ? `Model ${effectiveModel} (IteraCompute · reasoning_effort=low · Vision) hoạt động bình thường (${Date.now() - start}ms).`
           : `Model ${targetModel} trả về nội dung rỗng.`,
       };
     }

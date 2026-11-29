@@ -1075,20 +1075,20 @@ var MODEL_CATALOG = [
     supportsGoogleSearch: false
   },
   {
+    modelId: "iteracompute:Auto",
+    displayName: "IteraCompute \xB7 Auto (M\u1EB7c \u0111\u1ECBnh \xB7 reasoning_effort: low \xB7 Vision & JSON)",
+    provider: "iteracompute",
+    tier: "free",
+    strengths: 'Model m\u1EB7c \u0111\u1ECBnh theo chu\u1EA9n API ch\xEDnh th\u1EE9c c\u1EE7a IteraCompute (model: "Auto", reasoning_effort: "low", max_tokens >= 512) \u2014 t\u1EF1 ph\xE2n b\u1ED5 t\xE0i nguy\xEAn, h\u1ED7 tr\u1EE3 Vision OCR, JSON Mode v\xE0 ng\u1EEF c\u1EA3nh l\u1EDBn.',
+    supportsMultimodal: true,
+    supportsGoogleSearch: false
+  },
+  {
     modelId: "iteracompute:qwen/qwen3.8-27b",
     displayName: "IteraCompute \xB7 Qwen 3.8 27B Vision (128K \xB7 160K TPM \xB7 8.192 out Free)",
     provider: "iteracompute",
     tier: "free",
     strengths: "Ng\u1EEF c\u1EA3nh 128K, t\u1ED1i \u0111a 8.192 token \u0111\u1EA7u ra, t\u1ED1c \u0111\u1ED9 160.000 token/ph\xFAt kh\xF4ng gi\u1EDBi h\u1EA1n ng\xE0y \u2014 h\u1ED7 tr\u1EE3 l\u1EADp tr\xECnh, ph\xE2n t\xEDch h\xECnh \u1EA3nh OCR v\xE0 ch\u1EA5m b\xE0i ch\xE9o nh\xE0 cung c\u1EA5p.",
-    supportsMultimodal: true,
-    supportsGoogleSearch: false
-  },
-  {
-    modelId: "iteracompute:Auto",
-    displayName: "IteraCompute \xB7 Auto Router (\u0110a ph\u01B0\u01A1ng th\u1EE9c \xB7 T\u1EF1 ph\xE2n b\u1ED5 t\xE0i nguy\xEAn)",
-    provider: "iteracompute",
-    tier: "free",
-    strengths: "T\u1EF1 \u0111\u1ED9ng ch\u1ECDn model r\u1EA3nh t\u1ED1i \u01B0u tr\xEAn IteraCompute \u2014 h\u1ED7 tr\u1EE3 Vision, JSON Mode v\xE0 ng\u1EEF c\u1EA3nh l\u1EDBn.",
     supportsMultimodal: true,
     supportsGoogleSearch: false
   }
@@ -1275,8 +1275,8 @@ var GROQ_SCAN_VISION_MODEL = "groq:qwen/qwen3.8-27b";
 var GROQ_VERIFY_SLOT1_MODEL = "groq:openai/gpt-oss-20b";
 var GROQ_VERIFY_SLOT2_MODEL = "groq:qwen/qwen3.8-27b";
 var GROQ_GRADE_FALLBACK_MODEL = "groq:openai/gpt-oss-120b";
-var ITERACOMPUTE_GRADE_MODEL = "iteracompute:qwen/qwen3.8-27b";
-var ITERACOMPUTE_VERIFY_MODEL = "iteracompute:qwen/qwen3.8-27b";
+var ITERACOMPUTE_GRADE_MODEL = "iteracompute:Auto";
+var ITERACOMPUTE_VERIFY_MODEL = "iteracompute:Auto";
 var COVERAGE_STATUS_RANK = {
   COVERED: 4,
   PARTIALLY_COVERED: 3,
@@ -3830,19 +3830,18 @@ async function testIteracomputeApiKey(params) {
   let resultStatus = "Connected";
   let resultMessage = "";
   try {
-    const probeModels = ["qwen/qwen3.8-27b", "Auto"];
+    const probeModels = ["Auto", "qwen/qwen3.8-27b"];
     let lastStatus = 0;
     let lastDetail = "";
     let connectedModel = "";
     for (const candidateModel of probeModels) {
+      const isAuto = candidateModel === "Auto";
       const body = {
         model: candidateModel,
-        messages: [{ role: "user", content: "Tr\u1EA3 l\u1EDDi duy nh\u1EA5t 1 t\u1EEB: OK" }],
-        max_tokens: 128
+        messages: [{ role: "user", content: "Reply with exactly: Hello!" }],
+        max_tokens: 512,
+        ...isAuto ? { reasoning_effort: "low" } : { chat_template_kwargs: { enable_thinking: false } }
       };
-      if (candidateModel.includes("qwen")) {
-        body.chat_template_kwargs = { enable_thinking: false };
-      }
       const res = await fetch("https://api.iteracompute.com/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -3850,13 +3849,24 @@ async function testIteracomputeApiKey(params) {
           Authorization: `Bearer ${keyToTest}`
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(15e3)
+        signal: AbortSignal.timeout(3e4)
       });
       lastStatus = res.status;
       const raw = await res.text();
       if (res.ok) {
-        connectedModel = candidateModel;
-        break;
+        try {
+          const parsed = JSON.parse(raw);
+          const rawContent = parsed?.choices?.[0]?.message?.content;
+          const replyText = typeof rawContent === "string" ? rawContent.trim() : Array.isArray(rawContent) ? rawContent.map((p) => typeof p?.text === "string" ? p.text : "").join("").trim() : "";
+          if (replyText) {
+            connectedModel = candidateModel;
+            break;
+          }
+          lastDetail = "Ph\u1EA3n h\u1ED3i r\u1ED7ng t\u1EEB model (choices[0].message.content tr\u1ED1ng).";
+        } catch {
+          lastDetail = `Kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c JSON ph\u1EA3n h\u1ED3i t\u1EEB IteraCompute (${raw.slice(0, 120)}).`;
+        }
+        continue;
       }
       try {
         const parsed = JSON.parse(raw);
@@ -3871,10 +3881,10 @@ async function testIteracomputeApiKey(params) {
     }
     if (connectedModel) {
       resultStatus = "Connected";
-      resultMessage = `K\u1EBFt n\u1ED1i th\xE0nh c\xF4ng t\u1EDBi IteraCompute (${connectedModel} \xB7 128K context \xB7 160K TPM).`;
+      resultMessage = `K\u1EBFt n\u1ED1i th\xE0nh c\xF4ng t\u1EDBi IteraCompute (model="${connectedModel}", reasoning_effort="low", max_tokens=512).`;
     } else if (lastStatus === 401 || lastStatus === 403) {
       resultStatus = "Invalid key";
-      resultMessage = `IteraCompute t\u1EEB ch\u1ED1i truy c\u1EADp (HTTP ${lastStatus}): ${lastDetail || "Ki\u1EC3m tra l\u1EA1i quy\u1EC1n model ho\u1EB7c h\u1EA1n m\u1EE9c t\xE0i kho\u1EA3n IteraCompute."}`;
+      resultMessage = `IteraCompute t\u1EEB ch\u1ED1i truy c\u1EADp (HTTP ${lastStatus}): ${lastDetail || "Ki\u1EC3m tra l\u1EA1i quy\u1EC1n model ho\u1EB7c tr\u1EA1ng th\xE1i k\xEDch ho\u1EA1t t\xE0i kho\u1EA3n IteraCompute."}`;
     } else if (lastStatus === 429) {
       resultStatus = "Quota exceeded";
       resultMessage = `IteraCompute \u0111ang ch\u1EA1m h\u1EA1n m\u1EE9c (HTTP 429): ${lastDetail}`;
@@ -4484,8 +4494,9 @@ ${params.prompt}` : params.prompt;
 
 // src/server/iteracomputeProvider.ts
 var ITERACOMPUTE_API_URL = "https://api.iteracompute.com/v1/chat/completions";
-var ITERACOMPUTE_PRIMARY_MODEL = "iteracompute:qwen/qwen3.8-27b";
-var ITERACOMPUTE_VISION_MODEL = "iteracompute:qwen/qwen3.8-27b";
+var ITERACOMPUTE_AUTO_MODEL = "iteracompute:Auto";
+var ITERACOMPUTE_PRIMARY_MODEL = ITERACOMPUTE_AUTO_MODEL;
+var ITERACOMPUTE_VISION_MODEL = ITERACOMPUTE_AUTO_MODEL;
 function isIteracomputeModelId(modelId) {
   if (!modelId) return false;
   const clean = modelId.trim().toLowerCase();
@@ -4563,22 +4574,26 @@ ${params.jsonSchemaHint}` : params.prompt;
     role: "user",
     content: buildUserContent2(effectivePrompt, params.images)
   });
+  const isAutoModel = rawModel.toLowerCase() === "auto";
+  const normalizedRawModel = isAutoModel ? "Auto" : rawModel;
   const requestedMax = params.maxOutputTokens ?? 4096;
-  const maxTokens = Math.max(128, Math.min(8192, requestedMax));
+  const minTokens = isAutoModel ? 512 : 128;
+  const maxTokens = Math.max(minTokens, Math.min(8192, requestedMax));
   const baseBody = {
-    model: rawModel,
+    model: normalizedRawModel,
     messages,
     max_tokens: maxTokens
   };
-  const isAutoModel = rawModel.toLowerCase() === "auto";
-  if (!isAutoModel && typeof params.temperature === "number" && Number.isFinite(params.temperature)) {
+  if (isAutoModel) {
+    baseBody.reasoning_effort = "low";
+  } else if (typeof params.temperature === "number" && Number.isFinite(params.temperature)) {
     baseBody.temperature = params.temperature;
-  } else if (!isAutoModel) {
+  } else {
     baseBody.temperature = 0;
   }
   if (params.jsonMode) {
     baseBody.response_format = { type: "json_object" };
-    if (rawModel.toLowerCase().includes("qwen")) {
+    if (!isAutoModel && normalizedRawModel.toLowerCase().includes("qwen")) {
       baseBody.chat_template_kwargs = { enable_thinking: false };
     }
   }
@@ -4594,9 +4609,10 @@ ${params.jsonSchemaHint}` : params.prompt;
   let res = await doFetch(baseBody);
   if (res.status === 400 && (baseBody.response_format || baseBody.chat_template_kwargs || baseBody.temperature !== void 0)) {
     const fallbackBody = {
-      model: rawModel,
+      model: normalizedRawModel,
       messages,
-      max_tokens: maxTokens
+      max_tokens: maxTokens,
+      ...isAutoModel ? { reasoning_effort: "low" } : {}
     };
     res = await doFetch(fallbackBody);
   }
@@ -5317,11 +5333,11 @@ async function testModelConnectivity(modelId) {
       const resp2 = await callWithTimeout(
         (signal) => callIteracomputeChatCompletion({
           modelId: targetModel,
-          prompt: "Tr\u1EA3 l\u1EDDi duy nh\u1EA5t 1 t\u1EEB: OK",
-          maxOutputTokens: 128,
+          prompt: "Reply with exactly: Hello!",
+          maxOutputTokens: 512,
           signal
         }),
-        15e3
+        25e3
       );
       const text2 = (resp2.text || "").trim();
       const effectiveModel = resp2.resolvedModel || targetModel;
@@ -5329,7 +5345,7 @@ async function testModelConnectivity(modelId) {
         ok: Boolean(text2),
         modelId: effectiveModel,
         latencyMs: Date.now() - start,
-        message: text2 ? `Model ${effectiveModel} (IteraCompute \xB7 128K \xB7 160K TPM \xB7 Vision) ho\u1EA1t \u0111\u1ED9ng b\xECnh th\u01B0\u1EDDng (${Date.now() - start}ms).` : `Model ${targetModel} tr\u1EA3 v\u1EC1 n\u1ED9i dung r\u1ED7ng.`
+        message: text2 ? `Model ${effectiveModel} (IteraCompute \xB7 reasoning_effort=low \xB7 Vision) ho\u1EA1t \u0111\u1ED9ng b\xECnh th\u01B0\u1EDDng (${Date.now() - start}ms).` : `Model ${targetModel} tr\u1EA3 v\u1EC1 n\u1ED9i dung r\u1ED7ng.`
       };
     }
     if (isGroqModelId(targetModel)) {
@@ -12811,10 +12827,10 @@ function createApiApp() {
               prompt: 'Tr\u1EA3 v\u1EC1 JSON h\u1EE3p l\u1EC7: {"status":"OK","provider":"iteracompute"}',
               jsonMode: true,
               jsonSchemaHint: '{"status":"OK","provider":"iteracompute"}',
-              maxOutputTokens: 256,
+              maxOutputTokens: 512,
               signal
             }),
-            15e3
+            25e3
           );
           const parsed = JSON.parse(icResp.text || "{}");
           checks.push({
