@@ -139,7 +139,7 @@ type AdminTab =
 interface ModelCatalogItem {
   modelId: string;
   displayName: string;
-  provider?: 'mistral' | 'groq' | 'cloudflare' | 'iteracompute';
+  provider?: 'mistral' | 'groq' | 'cloudflare';
   tier: string;
   strengths: string;
   supportsMultimodal?: boolean;
@@ -218,24 +218,6 @@ const FALLBACK_MODEL_CATALOG: ModelCatalogItem[] = [
       'Miễn phí, tiêu tốn cực ít Neuron trên Cloudflare Edge — đối soát dự phòng, phân loại môn & flashcard.',
     supportsMultimodal: false,
   },
-  {
-    modelId: 'iteracompute:Auto',
-    displayName: 'IteraCompute · Auto (Mặc định · reasoning_effort: low · Vision & JSON)',
-    provider: 'iteracompute',
-    tier: 'free',
-    strengths:
-      'Model mặc định theo chuẩn API chính thức của IteraCompute (model: "Auto", reasoning_effort: "low", max_tokens >= 512) — tự phân bổ tài nguyên, hỗ trợ Vision OCR, JSON Mode và ngữ cảnh lớn.',
-    supportsMultimodal: true,
-  },
-  {
-    modelId: 'iteracompute:qwen/qwen3.8-27b',
-    displayName: 'IteraCompute · Qwen 3.8 27B Vision (128K · 160K TPM · 8.192 out Free)',
-    provider: 'iteracompute',
-    tier: 'free',
-    strengths:
-      'Ngữ cảnh 128K, tối đa 8.192 token đầu ra, tốc độ 160.000 token/phút không giới hạn ngày — hỗ trợ lập trình, phân tích hình ảnh OCR và chấm bài chéo nhà cung cấp.',
-    supportsMultimodal: true,
-  },
 ];
 
 const KNOWLEDGE_SOURCE_LABELS: Record<KnowledgeSourceType, string> = {
@@ -295,7 +277,6 @@ export const AdminControlCenter: React.FC = () => {
   const [mistralConfigured, setMistralConfigured] = useState<boolean>(false);
   const [groqConfigured, setGroqConfigured] = useState<boolean>(false);
   const [cloudflareConfigured, setCloudflareConfigured] = useState<boolean>(false);
-  const [iteracomputeConfigured, setIteracomputeConfigured] = useState<boolean>(false);
 
   const [books, setBooks] = useState<ReferenceBook[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -354,17 +335,6 @@ export const AdminControlCenter: React.FC = () => {
   const [savingCfKey, setSavingCfKey] = useState(false);
   const [testingCfKey, setTestingCfKey] = useState(false);
   const [cfTestResult, setCfTestResult] = useState<{
-    status: string;
-    message: string;
-    testedSource: string;
-  } | null>(null);
-
-  // IteraCompute API Key state (Admin in-web)
-  const [iteracomputeKeyLabel, setIteracomputeKeyLabel] = useState('IteraCompute (Auto / Qwen3.8-27B)');
-  const [iteracomputeRawKey, setIteracomputeRawKey] = useState('');
-  const [savingIteracomputeKey, setSavingIteracomputeKey] = useState(false);
-  const [testingIteracomputeKey, setTestingIteracomputeKey] = useState(false);
-  const [iteracomputeTestResult, setIteracomputeTestResult] = useState<{
     status: string;
     message: string;
     testedSource: string;
@@ -545,9 +515,6 @@ export const AdminControlCenter: React.FC = () => {
       setMistralConfigured(Boolean(data.mistralConfigured || data.providerKeys?.mistral?.configured));
       setGroqConfigured(Boolean(data.groqConfigured || data.providerKeys?.groq?.configured));
       setCloudflareConfigured(Boolean(data.cloudflareConfigured || data.providerKeys?.cloudflare?.configured));
-      setIteracomputeConfigured(
-        Boolean(data.iteracomputeConfigured || data.providerKeys?.iteracompute?.configured)
-      );
       setExecutionLogs(data.executionLogs || []);
       if (Array.isArray(data.modelCatalog) && data.modelCatalog.length > 0) {
         setModelCatalog(data.modelCatalog);
@@ -1049,117 +1016,6 @@ export const AdminControlCenter: React.FC = () => {
       await loadAllAdminData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Lỗi gỡ thông tin Cloudflare.');
-    }
-  };
-
-  const handleSaveIteracomputeKey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingIteracomputeKey(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await authorizedFetch('/api/admin/provider-keys/iteracompute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ label: iteracomputeKeyLabel, apiKey: iteracomputeRawKey }),
-      });
-      const data = await parseApiResponse<any>(res, 'Không thể lưu IteraCompute API Key.');
-      if (data.providerKeys) setProviderKeys(data.providerKeys);
-      if (data.coldStartReadiness) setColdStartReadiness(data.coldStartReadiness);
-      setIteracomputeConfigured(
-        Boolean(data.iteracomputeConfigured ?? data.iteracomputeStatus?.configured)
-      );
-      setIteracomputeRawKey('');
-      setIteracomputeTestResult(null);
-      setNotice(
-        `Đã lưu & kích hoạt ngay IteraCompute API Key (${data.iteracomputeStatus?.maskedKey || ''}). Để chạy 24/7 khi máy chủ reset lúc Admin ngoại tuyến, hãy đặt thêm ITERACOMPUTE_API_KEY trong biến môi trường máy chủ.`
-      );
-      await loadAllAdminData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Lỗi lưu IteraCompute API Key.');
-    } finally {
-      setSavingIteracomputeKey(false);
-    }
-  };
-
-  const handleTestIteracomputeKey = async (rawKeyOverride?: string) => {
-    setTestingIteracomputeKey(true);
-    setError(null);
-    try {
-      const res = await authorizedFetch('/api/admin/provider-keys/iteracompute/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(rawKeyOverride ? { apiKey: rawKeyOverride } : {}),
-      });
-      const data = await parseApiResponse<any>(res, 'Không thể kiểm tra IteraCompute API Key.');
-      setIteracomputeTestResult(data);
-      if (data.keyStatus) {
-        setProviderKeys((prev) =>
-          prev
-            ? { ...prev, iteracompute: data.keyStatus }
-            : {
-                mistral: {
-                  configured: false,
-                  source: 'none',
-                  maskedKey: '',
-                  label: '',
-                  hasEnvFallbackKey: false,
-                  lastTestStatus: 'Untested',
-                },
-                groq: {
-                  configured: false,
-                  source: 'none',
-                  maskedKey: '',
-                  label: '',
-                  hasEnvFallbackKey: false,
-                  lastTestStatus: 'Untested',
-                },
-                cloudflare: {
-                  configured: false,
-                  source: 'none',
-                  maskedAccountId: '',
-                  maskedKey: '',
-                  label: '',
-                  hasEnvFallbackKey: false,
-                  lastTestStatus: 'Untested',
-                } as CloudflareKeyStatus,
-                iteracompute: data.keyStatus,
-              }
-        );
-      }
-      if (rawKeyOverride && data.status === 'Connected') {
-        setIteracomputeRawKey('');
-        setIteracomputeConfigured(true);
-        setNotice(
-          data.message || 'Đã thử nghiệm thành công và tự động kích hoạt IteraCompute API Key.'
-        );
-      }
-      await loadAllAdminData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Lỗi kiểm tra IteraCompute API Key.');
-    } finally {
-      setTestingIteracomputeKey(false);
-    }
-  };
-
-  const handleClearIteracomputeKey = async () => {
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await authorizedFetch('/api/admin/provider-keys/iteracompute', {
-        method: 'DELETE',
-      });
-      const data = await parseApiResponse<any>(res, 'Không thể gỡ IteraCompute API Key quản trị.');
-      if (data.providerKeys) setProviderKeys(data.providerKeys);
-      if (data.coldStartReadiness) setColdStartReadiness(data.coldStartReadiness);
-      setIteracomputeConfigured(Boolean(data.iteracomputeConfigured));
-      setIteracomputeTestResult(null);
-      setNotice(
-        'Đã gỡ IteraCompute API Key trong Admin UI (quay về biến ITERACOMPUTE_API_KEY của máy chủ nếu có).'
-      );
-      await loadAllAdminData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Lỗi gỡ IteraCompute API Key.');
     }
   };
 
@@ -2680,7 +2536,7 @@ export const AdminControlCenter: React.FC = () => {
                 <div className="rounded-2xl border border-[#E6ECF5] dark:border-[#1E293B] bg-[#F1F5FA]/80 dark:bg-[#0D1628] px-4 py-4 text-xs text-[#172033] dark:text-[#E6EFFC] space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">
-                      Cấu hình 1 AI chính &amp; Dự phòng tự động · 4-Provider Free Stack
+                      Cấu hình 1 AI chính &amp; Dự phòng tự động · 3-Provider Free Stack
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
@@ -2721,19 +2577,6 @@ export const AdminControlCenter: React.FC = () => {
                             ? 'Cloudflare AI: Đã bật (Key Admin)'
                             : 'Cloudflare AI: Đã bật (Env máy chủ)'
                           : 'Cloudflare AI: Chưa cấu hình Key'}
-                      </span>
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-semibold ${
-                          iteracomputeConfigured
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-                        }`}
-                      >
-                        {iteracomputeConfigured
-                          ? providerKeys?.iteracompute?.source === 'admin'
-                            ? 'IteraCompute: Đã bật (Key Admin)'
-                            : 'IteraCompute: Đã bật (ITERACOMPUTE_API_KEY)'
-                          : 'IteraCompute: Chưa cấu hình Key'}
                       </span>
                       <button
                         type="button"
@@ -3181,8 +3024,7 @@ export const AdminControlCenter: React.FC = () => {
                           coldStartReadiness.providers.mistral,
                           coldStartReadiness.providers.groq,
                           coldStartReadiness.providers.cloudflare,
-                          coldStartReadiness.providers.iteracompute,
-                        ].filter((item): item is NonNullable<typeof item> => Boolean(item)).map((item) => {
+                        ].filter(Boolean).map((item) => {
                           const isActiveProvider = coldStartReadiness.activeProvider === item.provider;
                           return (
                             <tr key={item.provider} className="align-middle">
@@ -3272,8 +3114,7 @@ export const AdminControlCenter: React.FC = () => {
                         </li>
                         <li>
                           Thêm ít nhất khóa AI chính (<code className="font-mono">MISTRAL_API_KEY</code>,{' '}
-                          <code className="font-mono">GROQ_API_KEY</code>,{' '}
-                          <code className="font-mono">ITERACOMPUTE_API_KEY</code> hoặc cặp Cloudflare Workers AI) cùng 1 chuỗi bí mật ngẫu nhiên 32+ ký tự cho{' '}
+                          <code className="font-mono">GROQ_API_KEY</code> hoặc cặp Cloudflare Workers AI) cùng 1 chuỗi bí mật ngẫu nhiên 32+ ký tự cho{' '}
                           <code className="font-mono">KEY_ENCRYPTION_SECRET</code>.
                         </li>
                         <li>
@@ -3665,130 +3506,6 @@ export const AdminControlCenter: React.FC = () => {
                       className="px-4 py-2 rounded-xl glass-control text-xs font-semibold disabled:opacity-45 cursor-pointer"
                     >
                       Thử nghiệm Cloudflare đang nhập
-                    </button>
-                  </div>
-                </form>
-              </GlassSurface>
-
-              {/* ITERACOMPUTE API KEY (AUTO / QWEN3.8-27B — IN-WEB SUPER ADMIN) */}
-              <GlassSurface className="rounded-3xl p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-base font-bold text-[#16243E] dark:text-[#E6EFFC]">
-                      IteraCompute API Key (Auto · reasoning_effort: low · Qwen3.8-27B · Vision)
-                    </h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                      Gọi chuẩn <code className="font-mono">model: "Auto"</code> kèm <code className="font-mono">reasoning_effort: "low"</code> và <code className="font-mono">max_tokens &gt;= 512</code> (hỗ trợ cả <code className="font-mono">qwen/qwen3.8-27b</code>), lưu mã hóa AES-256-GCM trên <code className="font-mono">adminSecrets/iteracompute</code>. Để chạy <strong>24/7 khi máy chủ reset</strong>, đặt thêm biến <code className="font-mono">ITERACOMPUTE_API_KEY</code> trên máy chủ.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <WaterRippleButton
-                      size="sm"
-                      variant="secondary"
-                      disabled={testingIteracomputeKey || !providerKeys?.iteracompute?.configured}
-                      onClick={() => handleTestIteracomputeKey()}
-                    >
-                      {testingIteracomputeKey ? 'Đang kiểm tra...' : 'Test IteraCompute đang dùng'}
-                    </WaterRippleButton>
-                    {providerKeys?.iteracompute?.source === 'admin' && (
-                      <button
-                        type="button"
-                        onClick={handleClearIteracomputeKey}
-                        className="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-xs font-semibold hover:bg-rose-100 cursor-pointer"
-                      >
-                        Gỡ IteraCompute Key Admin
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="glass-panel-subtle rounded-2xl p-4 text-xs grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <p className="text-slate-500 dark:text-slate-400">Trạng thái hiện tại</p>
-                    <p
-                      className={`font-semibold mt-0.5 ${
-                        providerKeys?.iteracompute?.configured
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-amber-700 dark:text-amber-400'
-                      }`}
-                    >
-                      {providerKeys?.iteracompute?.configured
-                        ? providerKeys.iteracompute.source === 'admin'
-                          ? 'Đang dùng IteraCompute Key của Quản trị viên'
-                          : 'Đang dùng biến ITERACOMPUTE_API_KEY của máy chủ'
-                        : 'Chưa cấu hình IteraCompute Key'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 dark:text-slate-400">Khóa đã che</p>
-                    <p className="font-mono font-semibold mt-0.5">
-                      {providerKeys?.iteracompute?.maskedKey || '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 dark:text-slate-400">Kiểm tra gần nhất</p>
-                    <p className="font-semibold mt-0.5">
-                      {providerKeys?.iteracompute?.lastTestStatus || 'Untested'}
-                    </p>
-                  </div>
-                </div>
-
-                {iteracomputeTestResult && (
-                  <div
-                    className={`rounded-xl border p-3.5 text-xs ${
-                      iteracomputeTestResult.status === 'Connected'
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
-                        : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
-                    }`}
-                  >
-                    <strong>Kết quả kiểm tra IteraCompute ({iteracomputeTestResult.status}):</strong>{' '}
-                    {iteracomputeTestResult.message}
-                  </div>
-                )}
-
-                <form
-                  onSubmit={handleSaveIteracomputeKey}
-                  className="space-y-4 pt-2 border-t border-sky-200/60 dark:border-slate-700/70"
-                >
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        Tên gợi nhớ IteraCompute Key (tùy chọn)
-                      </label>
-                      <input
-                        type="text"
-                        value={iteracomputeKeyLabel}
-                        onChange={(e) => setIteracomputeKeyLabel(e.target.value)}
-                        placeholder="Ví dụ: IteraCompute Qwen3.8-27B"
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        IteraCompute API Key mới
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        value={iteracomputeRawKey}
-                        onChange={(e) => setIteracomputeRawKey(e.target.value)}
-                        placeholder="Dán IteraCompute API key vào đây (ví dụ ick_live_...)"
-                        className={`${INPUT_CLASS} font-mono`}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    <WaterRippleButton type="submit" disabled={savingIteracomputeKey}>
-                      {savingIteracomputeKey ? 'Đang lưu...' : 'Lưu IteraCompute Key & Áp dụng ngay'}
-                    </WaterRippleButton>
-                    <button
-                      type="button"
-                      disabled={testingIteracomputeKey || !iteracomputeRawKey.trim()}
-                      onClick={() => handleTestIteracomputeKey(iteracomputeRawKey)}
-                      className="px-4 py-2 rounded-xl glass-control text-xs font-semibold disabled:opacity-45 cursor-pointer"
-                    >
-                      Thử nghiệm IteraCompute Key đang nhập
                     </button>
                   </div>
                 </form>

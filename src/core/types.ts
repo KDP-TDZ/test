@@ -184,7 +184,7 @@ export interface FixedRubric {
   totalRequiredWeight: number;
 }
 
-export type AiProviderId = 'mistral' | 'groq' | 'cloudflare' | 'iteracompute';
+export type AiProviderId = 'mistral' | 'groq' | 'cloudflare';
 
 export interface AdaptiveApiPlanAudit {
   textLength: number;
@@ -872,7 +872,6 @@ export interface ProviderKeysStatus {
   mistral: SingleApiKeyStatus;
   groq: SingleApiKeyStatus;
   cloudflare: CloudflareKeyStatus;
-  iteracompute?: SingleApiKeyStatus;
 }
 
 export interface ColdStartProviderReadiness {
@@ -897,7 +896,6 @@ export interface ColdStartReadinessReport {
     mistral: ColdStartProviderReadiness;
     groq: ColdStartProviderReadiness;
     cloudflare: ColdStartProviderReadiness;
-    iteracompute?: ColdStartProviderReadiness;
   };
   warnings: string[];
   envTemplate: string;

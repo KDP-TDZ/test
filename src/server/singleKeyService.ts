@@ -77,10 +77,6 @@ const CF_ENCRYPTED_KEY_FILE = path.join(DATA_DIR, 'cloudflare-ai-key.enc');
 const TMP_CF_ENCRYPTED_KEY_FILE = path.join(os.tmpdir(), 'studycheck-cloudflare-ai-key.enc');
 const FIRESTORE_CF_DOC = 'adminSecrets/cloudflare';
 
-const ITERACOMPUTE_ENCRYPTED_KEY_FILE = path.join(DATA_DIR, 'iteracompute-api-key.enc');
-const TMP_ITERACOMPUTE_ENCRYPTED_KEY_FILE = path.join(os.tmpdir(), 'studycheck-iteracompute-api-key.enc');
-const FIRESTORE_ITERACOMPUTE_DOC = 'adminSecrets/iteracompute';
-
 let ephemeralProcessAesKey: Buffer | null = null;
 let warnedMissingEncryptionSecret = false;
 
@@ -195,7 +191,6 @@ export function validateCloudflareToken(apiToken: string): { valid: boolean; rea
 let cachedMistralKey: CachedSingleKey | null = null;
 let cachedGroqKey: CachedSingleKey | null = null;
 let cachedCloudflareCreds: CachedCloudflareCredentials | null = null;
-let cachedIteracomputeKey: CachedSingleKey | null = null;
 
 function writeEncryptedSecretFiles(
   primaryFile: string,
@@ -324,30 +319,6 @@ function loadLocalEncryptedFiles(): void {
   if (cfDoc) {
     cachedCloudflareCreds = parseStoredCloudflareDoc(cfDoc);
   }
-
-  const icDoc = readLocalEncryptedRecord(
-    ITERACOMPUTE_ENCRYPTED_KEY_FILE,
-    TMP_ITERACOMPUTE_ENCRYPTED_KEY_FILE
-  );
-  if (icDoc) {
-    try {
-      const rawKey = decryptSecretPayload(icDoc);
-      if (rawKey) {
-        cachedIteracomputeKey = {
-          rawKey,
-          maskedKey: icDoc.maskedIdentifier || maskApiKey(rawKey),
-          label: icDoc.label || 'IteraCompute API Key (Qwen3.8-27B)',
-          updatedAt: icDoc.updatedAt || new Date().toISOString(),
-          updatedBy: icDoc.updatedBy || 'admin',
-          lastTestStatus: icDoc.lastTestStatus,
-          lastTestAt: icDoc.lastTestAt,
-          lastTestMessage: icDoc.lastTestMessage,
-        };
-      }
-    } catch {
-      cachedIteracomputeKey = null;
-    }
-  }
 }
 
 // Hydrate immediately on backend boot if previously saved locally
@@ -388,12 +359,6 @@ function getEnvFallbackCloudflareCredentials(): { accountId: string; apiToken: s
   const apiToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
   if (!accountId || !apiToken) return null;
   return { accountId, apiToken };
-}
-
-function getEnvFallbackIteracomputeKey(): string | null {
-  const clean = (process.env.ITERACOMPUTE_API_KEY || '').trim();
-  if (!clean || clean === 'YOUR_ITERACOMPUTE_API_KEY') return null;
-  return clean;
 }
 
 async function hydrateMistralSecretFromFirestore(idToken: string): Promise<void> {
@@ -456,35 +421,8 @@ async function hydrateCloudflareSecretFromFirestore(idToken: string): Promise<vo
   }
 }
 
-async function hydrateIteracomputeSecretFromFirestore(idToken: string): Promise<void> {
-  if (cachedIteracomputeKey) return;
-  try {
-    const doc = await firestoreRestGet<StoredEncryptedSecret>(FIRESTORE_ITERACOMPUTE_DOC, idToken);
-    if (!doc || !doc.ciphertext || !doc.iv || !doc.authTag) return;
-    const rawKey = decryptSecretPayload(doc);
-    if (!rawKey) return;
-    cachedIteracomputeKey = {
-      rawKey,
-      maskedKey: doc.maskedIdentifier || maskApiKey(rawKey),
-      label: doc.label || 'IteraCompute API Key (Qwen3.8-27B)',
-      updatedAt: doc.updatedAt || new Date().toISOString(),
-      updatedBy: doc.updatedBy || 'admin',
-      lastTestStatus: doc.lastTestStatus,
-      lastTestAt: doc.lastTestAt,
-      lastTestMessage: doc.lastTestMessage,
-    };
-    writeEncryptedSecretFiles(
-      ITERACOMPUTE_ENCRYPTED_KEY_FILE,
-      TMP_ITERACOMPUTE_ENCRYPTED_KEY_FILE,
-      doc
-    );
-  } catch {
-    // Ignore if doc does not exist yet
-  }
-}
-
 /**
- * Hydrates all encrypted Admin provider API keys (`mistral`, `groq`, `cloudflare`, `iteracompute`) from Firestore
+ * Hydrates all encrypted Admin provider API keys (`mistral`, `groq`, `cloudflare`) from Firestore
  * in parallel after a serverless cold start so verified users immediately benefit from Admin keys.
  */
 export async function hydrateAllProviderKeysFromFirestore(idToken: string): Promise<void> {
@@ -493,7 +431,6 @@ export async function hydrateAllProviderKeysFromFirestore(idToken: string): Prom
     hydrateMistralSecretFromFirestore(idToken),
     hydrateGroqSecretFromFirestore(idToken),
     hydrateCloudflareSecretFromFirestore(idToken),
-    hydrateIteracomputeSecretFromFirestore(idToken),
   ]);
 }
 
@@ -638,58 +575,13 @@ export async function getCloudflareKeyStatus(idToken?: string): Promise<Cloudfla
   };
 }
 
-export async function getIteracomputeKeyStatus(idToken?: string): Promise<SingleApiKeyStatus> {
-  if (idToken && !cachedIteracomputeKey) {
-    await hydrateIteracomputeSecretFromFirestore(idToken);
-  }
-
-  const envKey = getEnvFallbackIteracomputeKey();
-  const hasEnvFallbackKey = Boolean(envKey);
-
-  if (cachedIteracomputeKey) {
-    return {
-      configured: true,
-      source: 'admin',
-      maskedKey: cachedIteracomputeKey.maskedKey,
-      label: cachedIteracomputeKey.label,
-      hasEnvFallbackKey,
-      lastTestStatus: cachedIteracomputeKey.lastTestStatus || 'Untested',
-      lastTestAt: cachedIteracomputeKey.lastTestAt,
-      lastTestMessage: cachedIteracomputeKey.lastTestMessage,
-      updatedAt: cachedIteracomputeKey.updatedAt,
-      updatedBy: cachedIteracomputeKey.updatedBy,
-    };
-  }
-
-  if (envKey) {
-    return {
-      configured: true,
-      source: 'server_env',
-      maskedKey: maskApiKey(envKey),
-      label: 'Biến môi trường máy chủ (ITERACOMPUTE_API_KEY)',
-      hasEnvFallbackKey: true,
-      lastTestStatus: 'Untested',
-    };
-  }
-
-  return {
-    configured: false,
-    source: 'none',
-    maskedKey: '',
-    label: '',
-    hasEnvFallbackKey: false,
-    lastTestStatus: 'Untested',
-  };
-}
-
 export async function getProviderKeysStatus(idToken?: string): Promise<ProviderKeysStatus> {
-  const [mistral, groq, cloudflare, iteracompute] = await Promise.all([
+  const [mistral, groq, cloudflare] = await Promise.all([
     getMistralKeyStatus(idToken),
     getGroqKeyStatus(idToken),
     getCloudflareKeyStatus(idToken),
-    getIteracomputeKeyStatus(idToken),
   ]);
-  return { mistral, groq, cloudflare, iteracompute };
+  return { mistral, groq, cloudflare };
 }
 
 export async function setMistralApiKey(params: {
@@ -1615,329 +1507,6 @@ export async function testCloudflareCredentials(params: {
   };
 }
 
-export async function setIteracomputeApiKey(params: {
-  rawKey: string;
-  label?: string;
-  actorUid: string;
-  actorEmail: string;
-  idToken: string;
-}): Promise<{ ok: true; status: SingleApiKeyStatus } | { ok: false; error: string }> {
-  const { rawKey, label, actorUid, actorEmail, idToken } = params;
-  const trimmed = rawKey.trim();
-  const check = validateApiKeyInput(trimmed);
-  if (!check.valid) {
-    return { ok: false, error: check.reason || 'IteraCompute API key không hợp lệ.' };
-  }
-
-  const now = new Date().toISOString();
-  const maskedIdentifier = maskApiKey(trimmed).slice(0, 40);
-  const encrypted = encryptSecretPayload(trimmed);
-  const finalLabel = ((label || '').trim() || 'IteraCompute API Key (Qwen3.8-27B)').slice(0, 100);
-
-  const storedDoc: StoredEncryptedSecret = {
-    secretId: 'iteracompute',
-    ciphertext: encrypted.ciphertext,
-    iv: encrypted.iv,
-    authTag: encrypted.authTag,
-    maskedIdentifier,
-    label: finalLabel,
-    updatedAt: now,
-    updatedBy: (actorEmail || actorUid).slice(0, 128),
-    lastTestStatus: 'Untested',
-    lastTestAt: '',
-    lastTestMessage: '',
-  };
-
-  cachedIteracomputeKey = {
-    rawKey: trimmed,
-    maskedKey: maskedIdentifier,
-    label: finalLabel,
-    updatedAt: now,
-    updatedBy: storedDoc.updatedBy,
-    lastTestStatus: 'Untested',
-  };
-
-  if (!isPersistentEncryptionSecretConfigured()) {
-    console.warn(
-      'IteraCompute key kept in memory only: KEY_ENCRYPTION_SECRET is not set, so skipping encrypted disk/Firestore persistence.'
-    );
-  } else {
-    writeEncryptedSecretFiles(
-      ITERACOMPUTE_ENCRYPTED_KEY_FILE,
-      TMP_ITERACOMPUTE_ENCRYPTED_KEY_FILE,
-      storedDoc
-    );
-    try {
-      await firestoreRestSet(
-        FIRESTORE_ITERACOMPUTE_DOC,
-        storedDoc as unknown as Record<string, unknown>,
-        idToken
-      );
-    } catch (err) {
-      console.warn('Could not persist encrypted IteraCompute key to Firestore:', err);
-      if (process.env.VERCEL === '1') {
-        return {
-          ok: false,
-          error:
-            'Không thể lưu khóa IteraCompute mã hóa lên Cloud Firestore (adminSecrets/iteracompute). Vui lòng kiểm tra quyền Super Admin hoặc kết nối Firestore.',
-        };
-      }
-    }
-  }
-
-  await recordAuditLog(
-    {
-      actorUid,
-      actorEmail,
-      action: 'ITERACOMPUTE_API_KEY_SAVED',
-      resourceType: 'adminSecrets',
-      resourceId: 'iteracompute',
-      status: 'success',
-      metadata: { maskedIdentifier, label: finalLabel },
-    },
-    idToken
-  );
-
-  return { ok: true, status: await getIteracomputeKeyStatus() };
-}
-
-export async function clearIteracomputeApiKey(params: {
-  actorUid: string;
-  actorEmail: string;
-  idToken: string;
-}): Promise<{ ok: true; status: SingleApiKeyStatus }> {
-  const { actorUid, actorEmail, idToken } = params;
-  cachedIteracomputeKey = null;
-  removeEncryptedSecretFiles(ITERACOMPUTE_ENCRYPTED_KEY_FILE, TMP_ITERACOMPUTE_ENCRYPTED_KEY_FILE);
-
-  try {
-    await firestoreRestDelete(FIRESTORE_ITERACOMPUTE_DOC, idToken);
-  } catch {
-    // Ignore if absent
-  }
-
-  await recordAuditLog(
-    {
-      actorUid,
-      actorEmail,
-      action: 'ITERACOMPUTE_API_KEY_CLEARED',
-      resourceType: 'adminSecrets',
-      resourceId: 'iteracompute',
-      status: 'success',
-      metadata: {},
-    },
-    idToken
-  );
-
-  return { ok: true, status: await getIteracomputeKeyStatus() };
-}
-
-export async function testIteracomputeApiKey(params: {
-  rawKeyOverride?: string;
-  actorUid: string;
-  actorEmail: string;
-  idToken: string;
-}): Promise<{
-  status: KeyTestStatus;
-  message: string;
-  testedSource: 'admin' | 'server_env' | 'preview_input' | 'none';
-  testedAt: string;
-  keyStatus: SingleApiKeyStatus;
-}> {
-  const { rawKeyOverride, actorUid, actorEmail, idToken } = params;
-  const testedAt = new Date().toISOString();
-
-  if (!cachedIteracomputeKey) {
-    await hydrateIteracomputeSecretFromFirestore(idToken);
-  }
-
-  let keyToTest = '';
-  let testedSource: 'admin' | 'server_env' | 'preview_input' | 'none' = 'none';
-  if (rawKeyOverride && rawKeyOverride.trim()) {
-    keyToTest = rawKeyOverride.trim();
-    testedSource = 'preview_input';
-  } else if (cachedIteracomputeKey) {
-    keyToTest = cachedIteracomputeKey.rawKey;
-    testedSource = 'admin';
-  } else {
-    const envKey = getEnvFallbackIteracomputeKey();
-    if (envKey) {
-      keyToTest = envKey;
-      testedSource = 'server_env';
-    }
-  }
-
-  if (!keyToTest) {
-    return {
-      status: 'Invalid key',
-      message: 'Chưa cấu hình IteraCompute API Key. Hãy dán key (ick_live_...) rồi bấm Lưu hoặc Thử nghiệm.',
-      testedSource: 'none',
-      testedAt,
-      keyStatus: await getIteracomputeKeyStatus(),
-    };
-  }
-
-  let resultStatus: KeyTestStatus = 'Connected';
-  let resultMessage = '';
-
-  try {
-    const probeModels = ['Auto', 'qwen/qwen3.8-27b'];
-    let lastStatus = 0;
-    let lastDetail = '';
-    let lastCode = '';
-    let connectedModel = '';
-
-    for (const candidateModel of probeModels) {
-      const isAuto = candidateModel === 'Auto';
-      const body: Record<string, unknown> = {
-        model: candidateModel,
-        messages: [{ role: 'user', content: 'Reply with exactly: Hello!' }],
-        max_tokens: 512,
-        ...(isAuto ? { reasoning_effort: 'low' } : { chat_template_kwargs: { enable_thinking: false } }),
-      };
-      const res = await fetch('https://api.iteracompute.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${keyToTest}`,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(30_000),
-      });
-      lastStatus = res.status;
-      const raw = await res.text();
-      if (res.ok) {
-        try {
-          const parsed = JSON.parse(raw) as {
-            choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
-          };
-          const rawContent = parsed?.choices?.[0]?.message?.content;
-          const replyText =
-            typeof rawContent === 'string'
-              ? rawContent.trim()
-              : Array.isArray(rawContent)
-                ? rawContent.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('').trim()
-                : '';
-          if (replyText) {
-            connectedModel = candidateModel;
-            break;
-          }
-          lastDetail = 'Phản hồi rỗng từ model (choices[0].message.content trống).';
-        } catch {
-          lastDetail = `Không đọc được JSON phản hồi từ IteraCompute (${raw.slice(0, 120)}).`;
-        }
-        continue;
-      }
-      try {
-        const parsed = JSON.parse(raw);
-        lastCode = String(parsed?.error?.code || '').trim();
-        const codeTag = lastCode ? ` [${lastCode}]` : '';
-        lastDetail = `${parsed?.error?.message || parsed?.message || raw.slice(0, 180)}${codeTag}`;
-      } catch {
-        lastCode = '';
-        lastDetail = raw.slice(0, 180);
-      }
-      if (res.status === 401 || res.status === 429 || lastCode === 'provider_permission_denied') {
-        break;
-      }
-    }
-
-    if (connectedModel) {
-      resultStatus = 'Connected';
-      resultMessage = `Kết nối thành công tới IteraCompute (model="${connectedModel}", reasoning_effort="low", max_tokens=512).`;
-    } else if (lastStatus === 401 || lastCode === 'invalid_api_key') {
-      resultStatus = 'Invalid key';
-      resultMessage = `IteraCompute từ chối xác thực (HTTP 401): API key không hợp lệ hoặc đã bị thu hồi (${lastDetail}).`;
-    } else if (lastStatus === 403 && lastCode === 'provider_permission_denied') {
-      resultStatus = 'Temporary provider error';
-      resultMessage = `API key đã xác thực nhưng IteraCompute chặn quyền thực thi (HTTP 403 [provider_permission_denied]): gói miễn phí Qwen3.8-27B hiện đã đóng trên IteraCompute (tất cả model trên /v1/models đều is_free=false) hoặc tài khoản chưa kích hoạt/chưa có số dư tại iteracompute.com.`;
-    } else if (lastStatus === 403) {
-      resultStatus = 'Invalid key';
-      resultMessage = `IteraCompute từ chối quyền model (HTTP 403): ${lastDetail || 'Hãy mở quyền gọi model "Auto" cho key này trên Dashboard IteraCompute.'}`;
-    } else if (lastStatus === 429) {
-      resultStatus = 'Quota exceeded';
-      resultMessage = `IteraCompute đang chạm hạn mức (HTTP 429): ${lastDetail}`;
-    } else {
-      resultStatus = 'Temporary provider error';
-      resultMessage = `IteraCompute phản hồi HTTP ${lastStatus}: ${lastDetail}`;
-    }
-  } catch (err) {
-    resultStatus = 'Temporary provider error';
-    resultMessage = `Không thể kết nối tới IteraCompute: ${err instanceof Error ? err.message : String(err)}`;
-  }
-
-  if (testedSource === 'preview_input' && resultStatus === 'Connected') {
-    const saved = await setIteracomputeApiKey({
-      rawKey: keyToTest,
-      label: cachedIteracomputeKey?.label || 'IteraCompute API Key (Qwen3.8-27B)',
-      actorUid,
-      actorEmail,
-      idToken,
-    });
-    if (saved.ok) {
-      resultMessage = `${resultMessage} Đã tự động lưu và kích hoạt IteraCompute Key cho Kiểm định.`;
-    }
-  }
-
-  if ((testedSource === 'admin' || (testedSource === 'preview_input' && resultStatus === 'Connected')) && cachedIteracomputeKey) {
-    cachedIteracomputeKey = {
-      ...cachedIteracomputeKey,
-      lastTestStatus: resultStatus,
-      lastTestAt: testedAt,
-      lastTestMessage: resultMessage.slice(0, 240),
-    };
-    if (isPersistentEncryptionSecretConfigured()) {
-      const existingDoc = readLocalEncryptedRecord(
-        ITERACOMPUTE_ENCRYPTED_KEY_FILE,
-        TMP_ITERACOMPUTE_ENCRYPTED_KEY_FILE
-      );
-      if (existingDoc) {
-        const updatedDoc: StoredEncryptedSecret = {
-          ...existingDoc,
-          lastTestStatus: resultStatus,
-          lastTestAt: testedAt,
-          lastTestMessage: resultMessage.slice(0, 240),
-        };
-        writeEncryptedSecretFiles(
-          ITERACOMPUTE_ENCRYPTED_KEY_FILE,
-          TMP_ITERACOMPUTE_ENCRYPTED_KEY_FILE,
-          updatedDoc
-        );
-        try {
-          await firestoreRestSet(
-            FIRESTORE_ITERACOMPUTE_DOC,
-            updatedDoc as unknown as Record<string, unknown>,
-            idToken
-          );
-        } catch {
-          // ignore
-        }
-      }
-    }
-  }
-
-  await recordAuditLog(
-    {
-      actorUid,
-      actorEmail,
-      action: 'ITERACOMPUTE_API_KEY_TESTED',
-      resourceType: 'adminSecrets',
-      resourceId: 'iteracompute',
-      status: resultStatus === 'Connected' ? 'success' : 'failure',
-      metadata: { testedSource, resultStatus, message: resultMessage.slice(0, 180) },
-    },
-    idToken
-  );
-
-  return {
-    status: resultStatus,
-    message: resultMessage,
-    testedSource,
-    testedAt,
-    keyStatus: await getIteracomputeKeyStatus(),
-  };
-}
-
 /**
  * Resolves the active Mistral AI API Key synchronously (Admin in-web key first, env fallback).
  */
@@ -1980,34 +1549,16 @@ export function resolveActiveCloudflareCredentials(): { accountId: string; apiTo
 }
 
 /**
- * Resolves the active IteraCompute API Key (Admin in-web key first, ITERACOMPUTE_API_KEY env fallback).
- */
-export function resolveActiveIteracomputeApiKey(): string {
-  if (cachedIteracomputeKey?.rawKey) {
-    return cachedIteracomputeKey.rawKey;
-  }
-  return getEnvFallbackIteracomputeKey() || '';
-}
-
-export function isIteracomputeKeyConfigured(): boolean {
-  return resolveActiveIteracomputeApiKey().length > 0;
-}
-
-/**
  * Resolve optional scoped per-stage & slot API key (e.g., GROQ_KEY_QUET_1, MISTRAL_KEY_CHAM_1, KEY_DO_1)
  * falling back cleanly to the active Admin / Server Env provider key.
  */
 export function resolveScopedApiKeyForStage(
-  provider: 'groq' | 'mistral' | 'iteracompute',
+  provider: 'groq' | 'mistral',
   stage: AdaptiveStageCode,
   slot: AdaptiveSlotNumber
 ): string | undefined {
   const defaultKey =
-    provider === 'groq'
-      ? resolveActiveGroqApiKey()
-      : provider === 'iteracompute'
-        ? resolveActiveIteracomputeApiKey()
-        : resolveActiveMistralApiKey();
+    provider === 'groq' ? resolveActiveGroqApiKey() : resolveActiveMistralApiKey();
   const resolved = resolveScopedStageApiKey({
     provider,
     stage,
@@ -2020,12 +1571,11 @@ export function resolveScopedApiKeyForStage(
 
 export function getColdStartEnvTemplate(): string {
   return [
-    '# Biến môi trường cốt lõi cho kiến trúc đa nhà cung cấp miễn phí 24/7 (Mistral + Cloudflare + Groq + IteraCompute)',
+    '# Biến môi trường cốt lõi cho kiến trúc 3 nhà cung cấp miễn phí 24/7 (Mistral + Cloudflare + Groq)',
     'MISTRAL_API_KEY=',
     'GROQ_API_KEY=',
     'CLOUDFLARE_ACCOUNT_ID=',
     'CLOUDFLARE_API_TOKEN=',
-    'ITERACOMPUTE_API_KEY=',
     '# Khóa bí mật ngẫu nhiên (tối thiểu 32 ký tự) để giữ khóa nhập trên Admin UI không bị mất sau restart',
     'KEY_ENCRYPTION_SECRET=',
     '# Tên miền web production của bạn (nếu frontend và backend khác domain)',
@@ -2040,7 +1590,6 @@ export function getColdStartEnvTemplate(): string {
 
 export function detectProviderFromModelId(modelId: string): AiProviderId {
   const lower = (modelId || '').trim().toLowerCase();
-  if (lower.startsWith('iteracompute:') || lower.startsWith('ic:')) return 'iteracompute';
   if (lower.startsWith('groq:')) return 'groq';
   if (lower.startsWith('cf:') || lower.startsWith('cloudflare:') || lower.startsWith('@cf/')) {
     return 'cloudflare';
@@ -2058,8 +1607,6 @@ export interface ColdStartReadinessInput {
   groqAdminOverrideActive: boolean;
   cloudflareEnvConfigured: boolean;
   cloudflareAdminOverrideActive: boolean;
-  iteracomputeEnvConfigured?: boolean;
-  iteracomputeAdminOverrideActive?: boolean;
 }
 
 export function buildColdStartReadinessReport(
@@ -2097,29 +1644,17 @@ export function buildColdStartReadinessReport(
     survivesColdStartWhenAdminOffline: input.cloudflareEnvConfigured,
   };
 
-  const iteracomputeEnv = Boolean(input.iteracomputeEnvConfigured);
-  const iteracomputeAdmin = Boolean(input.iteracomputeAdminOverrideActive);
-  const iteracompute: ColdStartProviderReadiness = {
-    provider: 'iteracompute',
-    label: 'IteraCompute (Qwen3.8-27B)',
-    envVarNames: ['ITERACOMPUTE_API_KEY'],
-    envConfigured: iteracomputeEnv,
-    adminOverrideActive: iteracomputeAdmin,
-    configuredNow: iteracomputeEnv || iteracomputeAdmin,
-    survivesColdStartWhenAdminOffline: iteracomputeEnv,
-  };
-
-  const providers = { mistral, groq, cloudflare, iteracompute };
+  const providers = { mistral, groq, cloudflare };
   const activeProviderInfo = providers[activeProvider];
   const activeModelCoveredByEnv = activeProviderInfo.envConfigured;
   const anyProviderCoveredByEnv =
-    mistral.envConfigured || groq.envConfigured || cloudflare.envConfigured || iteracompute.envConfigured;
+    mistral.envConfigured || groq.envConfigured || cloudflare.envConfigured;
 
   const warnings: string[] = [];
 
   if (!anyProviderCoveredByEnv) {
     warnings.push(
-      'Chưa có API key nào trong biến môi trường máy chủ (MISTRAL_API_KEY / GROQ_API_KEY / CLOUDFLARE_* / ITERACOMPUTE_API_KEY). Khi Vercel hoặc Render tự ngủ và khởi động lại lúc Admin ngoại tuyến, học sinh sẽ gặp lỗi 503.'
+      'Chưa có API key nào trong biến môi trường máy chủ (MISTRAL_API_KEY / GROQ_API_KEY / CLOUDFLARE_*). Khi Vercel hoặc Render tự ngủ và khởi động lại lúc Admin ngoại tuyến, học sinh sẽ gặp lỗi 503.'
     );
   } else if (!activeModelCoveredByEnv) {
     warnings.push(
@@ -2133,13 +1668,13 @@ export function buildColdStartReadinessReport(
     );
   }
 
-  const allProviderEntries = [mistral, groq, cloudflare, iteracompute];
-  const anyAdminOnlyWithoutEnv = allProviderEntries.some(
-    (p) => p.adminOverrideActive && !p.envConfigured
-  );
+  const anyAdminOnlyWithoutEnv =
+    (mistral.adminOverrideActive && !mistral.envConfigured) ||
+    (groq.adminOverrideActive && !groq.envConfigured) ||
+    (cloudflare.adminOverrideActive && !cloudflare.envConfigured);
 
   if (anyAdminOnlyWithoutEnv && anyProviderCoveredByEnv) {
-    const missingEnvLabels = allProviderEntries
+    const missingEnvLabels = [mistral, groq, cloudflare]
       .filter((p) => p.adminOverrideActive && !p.envConfigured)
       .map((p) => `${p.label} (${p.envVarNames.join(' + ')})`);
     warnings.push(
@@ -2188,7 +1723,5 @@ export function evaluateColdStartReadiness(activeModel: string): ColdStartReadin
     cloudflareAdminOverrideActive: Boolean(
       cachedCloudflareCreds?.accountId && cachedCloudflareCreds?.apiToken
     ),
-    iteracomputeEnvConfigured: Boolean(getEnvFallbackIteracomputeKey()),
-    iteracomputeAdminOverrideActive: Boolean(cachedIteracomputeKey?.rawKey),
   });
 }

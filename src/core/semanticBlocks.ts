@@ -89,72 +89,12 @@ export function isNonGradableLeadInClaim(sourceText: string): boolean {
   return false;
 }
 
-const NEW_SECTION_START_RE =
-  /^(chương|bài|mục|phần|ghi\s+chú|trang\s+\d+|hết\s+|lưu\s+ý|ví\s+dụ|nhận\s+xét|kết\s+luận|chú\s+ý)\b/i;
-const DANGLING_VN_CONNECTOR_RE =
-  /(,|của|và|với|là|để|cho|theo|bằng|giữa|từ|đến|hoặc|còn|như|nhưng|nên|do|bởi|tạo|thành|gồm|trong|trên|dưới|khi|nếu|thì|về|vào|ra)\s*$/iu;
-
-/**
- * Rejoins PDF / OCR visual soft-wraps (where a single Vietnamese sentence or ALL-CAPS heading
- * was split across two adjacent lines mid-sentence) without touching formulas, bullets, lead-ins,
- * or "Trong đó:" annotation lines.
- */
-export function mergeSoftWrappedLines(rawLines: string[]): string[] {
-  const merged: string[] = [];
-  for (const raw of rawLines) {
-    const next = (raw || '').trim();
-    if (!next) continue;
-    if (merged.length === 0) {
-      merged.push(next);
-      continue;
-    }
-
-    const prev = merged[merged.length - 1];
-    const canContinue =
-      !isFormulaLine(prev) &&
-      !isFormulaLine(next) &&
-      !isAnnotationIntroLine(prev) &&
-      !isAnnotationIntroLine(next) &&
-      !isLeadInLabel(prev) &&
-      !isBulletLine(next) &&
-      !isSymbolAnnotationLine(next) &&
-      !/[.!?…:;]\s*$/.test(prev) &&
-      !NEW_SECTION_START_RE.test(next);
-
-    if (canContinue) {
-      const nextStartsLowercase = /^\p{Ll}/u.test(next);
-      const isLowercaseWrap = prev.length >= 28 && nextStartsLowercase;
-
-      const prevIsLongUpper =
-        prev.length >= 32 && prev === prev.toUpperCase() && /\p{Lu}/u.test(prev);
-      const nextIsShortUpper =
-        next.length <= 28 && next === next.toUpperCase() && /\p{Lu}/u.test(next) && !/[.!?]$/.test(next);
-      const isWrappedUpperHeading = prevIsLongUpper && nextIsShortUpper;
-
-      const isDanglingConnectorWrap =
-        prev.length >= 45 &&
-        !isLeadInLabel(next) &&
-        DANGLING_VN_CONNECTOR_RE.test(prev) &&
-        /^[\p{L}\d]/u.test(next);
-
-      if (isLowercaseWrap || isWrappedUpperHeading || isDanglingConnectorWrap) {
-        merged[merged.length - 1] = `${prev} ${next}`;
-        continue;
-      }
-    }
-
-    merged.push(next);
-  }
-  return merged;
-}
-
 /**
  * Deterministically groups raw OCR / PDF / DOCX lines into coherent semantic blocks:
- * 1. Rejoins soft-wrapped PDF/OCR prose lines so a single sentence is never split mid-clause.
- * 2. "Trong đó:" (or "Với:", "Ký hiệu:") + consecutive bullet/symbol explanation lines -> 1 annotation block ('list'), separate from the formula above.
- * 3. Short lead-in label ending with ":" (e.g. "Công thức tính quãng đường:") + immediately following formula or content -> 1 merged block.
+ * 1. "Trong đó:" (or "Với:", "Ký hiệu:") + consecutive bullet/symbol explanation lines -> 1 annotation block ('list'), separate from the formula above.
+ * 2. Short lead-in label ending with ":" (e.g. "Công thức tính quãng đường:") + immediately following formula or content -> 1 merged block.
  *    When merged with a formula, `extractedText` holds `${label}\n${formula}` and `formulaText` holds ONLY `${formula}`.
- * 4. Preserves standalone paragraphs, formulas, and headings without duplicating formula text.
+ * 3. Preserves standalone paragraphs, formulas, and headings without duplicating formula text.
  */
 export function groupRawTextIntoSemanticBlocks(
   rawText: string,
@@ -162,11 +102,10 @@ export function groupRawTextIntoSemanticBlocks(
   confidence: number
 ): ExtractedTextBlock[] {
   const safeConf = Math.max(0.1, Math.min(1, Number(confidence) || 0.92));
-  const rawLines = (rawText || '')
+  const lines = (rawText || '')
     .split(/\r?\n+/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
-  const lines = mergeSoftWrappedLines(rawLines);
 
   const blocks: ExtractedTextBlock[] = [];
   let i = 0;

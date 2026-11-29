@@ -33,7 +33,6 @@ import { validateAdminRateLimitPatch } from '../core/rateLimitConfig.js';
 import {
   clearCloudflareCredentials,
   clearGroqApiKey,
-  clearIteracomputeApiKey,
   clearMistralApiKey,
   evaluateColdStartReadiness,
   getMistralKeyStatus,
@@ -41,11 +40,9 @@ import {
   hydrateSingleKeyForSuperAdmin,
   setCloudflareCredentials,
   setGroqApiKey,
-  setIteracomputeApiKey,
   setMistralApiKey,
   testCloudflareCredentials,
   testGroqApiKey,
-  testIteracomputeApiKey,
   testMistralApiKey,
 } from './singleKeyService.js';
 import {
@@ -89,11 +86,6 @@ import {
   isGroqConfigured,
 } from './groqProvider.js';
 import { callCloudflareChatCompletion, isCloudflareConfigured } from './cloudflareProvider.js';
-import {
-  callIteracomputeChatCompletion,
-  isIteracomputeConfigured,
-  ITERACOMPUTE_PRIMARY_MODEL,
-} from './iteracomputeProvider.js';
 import { clampAdaptiveThresholdChars } from '../core/adaptiveApiPlan.js';
 import {
   SUBJECT_LABELS,
@@ -264,7 +256,6 @@ function mapGeminiErrorResponse(
     mistral: isMistralConfigured(),
     groq: isGroqConfigured(),
     cloudflare: isCloudflareConfigured(),
-    iteracompute: isIteracomputeConfigured(),
   };
   const providerHealth = getProviderHealthSnapshot();
   const debugExtras = includeDebug
@@ -341,27 +332,13 @@ function mapGeminiErrorResponse(
     };
   }
   if (
-    msg.includes('ITERACOMPUTE_API_KEY_UNCONFIGURED') ||
-    msg.includes('Chưa cấu hình ITERACOMPUTE_API_KEY')
-  ) {
-    return {
-      status: 503,
-      code: 'ITERACOMPUTE_KEY_MISSING',
-      error: includeDebug
-        ? 'Chưa có IteraCompute API Key trên máy chủ. Hãy thêm biến môi trường ITERACOMPUTE_API_KEY hoặc dán khóa (ick_live_...) tại Quản trị hệ thống → API Key & Bảo mật.'
-        : 'Hệ thống AI vừa khởi động lại và đang chờ cấu hình khóa kết nối. Vui lòng thử lại sau ít phút hoặc báo cho quản trị viên.',
-      ...debugExtras,
-    };
-  }
-  if (
     msg.includes('MISTRAL_BILLING_REQUIRED') ||
     msg.includes('HTTP 402') ||
     msg.includes(' 402 ') ||
     lowerMsg.includes('need a subscription') ||
     lowerMsg.includes('payment required')
   ) {
-    const hasBackup =
-      configuredProviders.groq || configuredProviders.cloudflare || configuredProviders.iteracompute;
+    const hasBackup = configuredProviders.groq || configuredProviders.cloudflare;
     return {
       status: 402,
       code: 'MISTRAL_BILLING_REQUIRED',
@@ -1360,14 +1337,6 @@ export function createApiApp(): express.Express {
             hasEnvFallbackKey: false,
             lastTestStatus: 'Untested' as const,
           },
-          iteracompute: {
-            configured: false,
-            source: 'none' as const,
-            maskedKey: '',
-            label: '',
-            hasEnvFallbackKey: false,
-            lastTestStatus: 'Untested' as const,
-          },
         })),
       ]);
       res.json({
@@ -1385,7 +1354,6 @@ export function createApiApp(): express.Express {
         mistralConfigured: isMistralConfigured(),
         groqConfigured: isGroqConfigured(),
         cloudflareConfigured: isCloudflareConfigured(),
-        iteracomputeConfigured: isIteracomputeConfigured(),
         executionLogs: getRecentExecutionLogs(),
         modelCatalog: MODEL_CATALOG,
       });
@@ -1545,7 +1513,6 @@ export function createApiApp(): express.Express {
           mistral: isMistralConfigured(),
           groq: isGroqConfigured(),
           cloudflare: isCloudflareConfigured(),
-          iteracompute: isIteracomputeConfigured(),
         },
         singleKeyStatus: mistralStatus,
         providerKeys,
@@ -1564,7 +1531,7 @@ export function createApiApp(): express.Express {
     try {
       const config = await loadAuthoritativeAiConfig(user.idToken);
       const checks: Array<{
-        provider: 'mistral' | 'groq' | 'cloudflare' | 'iteracompute';
+        provider: 'mistral' | 'groq' | 'cloudflare';
         mode: 'text' | 'json_schema';
         configured: boolean;
         ok: boolean;
@@ -1741,61 +1708,6 @@ export function createApiApp(): express.Express {
           resolvedModel: '-',
           latencyMs: 0,
           detail: 'Chưa cấu hình Cloudflare Workers AI.',
-        });
-      }
-
-      // 4. Probe IteraCompute (JSON mode)
-      if (isIteracomputeConfigured()) {
-        const targetIc = config.activeModel.startsWith('iteracompute:')
-          ? config.activeModel
-          : ITERACOMPUTE_PRIMARY_MODEL;
-        const icStart = Date.now();
-        try {
-          const icResp = await callWithTimeout(
-            (signal) =>
-              callIteracomputeChatCompletion({
-                modelId: targetIc,
-                prompt: 'Trả về JSON hợp lệ: {"status":"OK","provider":"iteracompute"}',
-                jsonMode: true,
-                jsonSchemaHint: '{"status":"OK","provider":"iteracompute"}',
-                maxOutputTokens: 512,
-                signal,
-              }),
-            25_000
-          );
-          const parsed = JSON.parse(icResp.text || '{}') as { status?: string };
-          checks.push({
-            provider: 'iteracompute',
-            mode: 'json_schema',
-            configured: true,
-            ok: Boolean(parsed && typeof parsed === 'object'),
-            requestedModel: targetIc,
-            resolvedModel: icResp.resolvedModel || targetIc,
-            latencyMs: Date.now() - icStart,
-            detail: `JSON Mode thành công (${icResp.text.slice(0, 90)})`,
-          });
-        } catch (err) {
-          checks.push({
-            provider: 'iteracompute',
-            mode: 'json_schema',
-            configured: true,
-            ok: false,
-            requestedModel: targetIc,
-            resolvedModel: targetIc,
-            latencyMs: Date.now() - icStart,
-            detail: err instanceof Error ? err.message : String(err),
-          });
-        }
-      } else {
-        checks.push({
-          provider: 'iteracompute',
-          mode: 'json_schema',
-          configured: false,
-          ok: false,
-          requestedModel: ITERACOMPUTE_PRIMARY_MODEL,
-          resolvedModel: '-',
-          latencyMs: 0,
-          detail: 'Chưa cấu hình IteraCompute API Key.',
         });
       }
 
@@ -2034,7 +1946,7 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // --- Super Admin 4-Provider Keys (Mistral AI, Groq Cloud, Cloudflare Workers AI & IteraCompute) ---
+  // --- Super Admin 3-Provider Keys (Mistral AI, Groq Cloud & Cloudflare Workers AI) ---
   app.get('/api/admin/provider-keys', requireSuperAdmin, async (req, res) => {
     const user = req.authUser!;
     try {
@@ -2046,7 +1958,6 @@ export function createApiApp(): express.Express {
         mistralConfigured: isMistralConfigured(),
         groqConfigured: isGroqConfigured(),
         cloudflareConfigured: isCloudflareConfigured(),
-        iteracomputeConfigured: isIteracomputeConfigured(),
       });
     } catch (err) {
       res.status(500).json({
@@ -2294,87 +2205,6 @@ export function createApiApp(): express.Express {
     } catch (err) {
       res.status(500).json({
         error: err instanceof Error ? err.message : 'Không thể gỡ thông tin Cloudflare Workers AI.',
-      });
-    }
-  });
-
-  app.post('/api/admin/provider-keys/iteracompute', requireSuperAdmin, async (req, res) => {
-    const user = req.authUser!;
-    try {
-      const { apiKey, label } = (req.body || {}) as { apiKey?: string; label?: string };
-      if (!apiKey || typeof apiKey !== 'string') {
-        res.status(400).json({ error: 'Vui lòng nhập IteraCompute API Key (bắt đầu bằng ick_live_...).' });
-        return;
-      }
-      const result = await setIteracomputeApiKey({
-        rawKey: apiKey,
-        label,
-        actorUid: user.uid,
-        actorEmail: user.email,
-        idToken: user.idToken,
-      });
-      if (!result.ok) {
-        res.status(400).json({ error: result.error });
-        return;
-      }
-      clearProviderCooldown('iteracompute');
-      const cfg = getAuthoritativeAiConfigSnapshot();
-      res.json({
-        iteracomputeStatus: result.status,
-        providerKeys: await getProviderKeysStatus(user.idToken),
-        iteracomputeConfigured: isIteracomputeConfigured(),
-        coldStartReadiness: evaluateColdStartReadiness(cfg.activeModel),
-      });
-    } catch (err) {
-      res.status(500).json({
-        error: err instanceof Error ? err.message : 'Không thể lưu IteraCompute API Key.',
-      });
-    }
-  });
-
-  app.post('/api/admin/provider-keys/iteracompute/test', requireSuperAdmin, async (req, res) => {
-    const user = req.authUser!;
-    try {
-      const { apiKey } = (req.body || {}) as { apiKey?: string };
-      const result = await testIteracomputeApiKey({
-        rawKeyOverride: typeof apiKey === 'string' ? apiKey : undefined,
-        actorUid: user.uid,
-        actorEmail: user.email,
-        idToken: user.idToken,
-      });
-      if (result.status === 'Connected') {
-        clearProviderCooldown('iteracompute');
-      }
-      res.json(result);
-    } catch (err) {
-      res.status(500).json({
-        status: 'Temporary provider error',
-        message: err instanceof Error ? err.message : 'Không thể kiểm tra IteraCompute API Key.',
-        testedSource: 'none',
-        testedAt: new Date().toISOString(),
-      });
-    }
-  });
-
-  app.delete('/api/admin/provider-keys/iteracompute', requireSuperAdmin, async (req, res) => {
-    const user = req.authUser!;
-    try {
-      const result = await clearIteracomputeApiKey({
-        actorUid: user.uid,
-        actorEmail: user.email,
-        idToken: user.idToken,
-      });
-      clearProviderCooldown('iteracompute');
-      const cfg = getAuthoritativeAiConfigSnapshot();
-      res.json({
-        iteracomputeStatus: result.status,
-        providerKeys: await getProviderKeysStatus(user.idToken),
-        iteracomputeConfigured: isIteracomputeConfigured(),
-        coldStartReadiness: evaluateColdStartReadiness(cfg.activeModel),
-      });
-    } catch (err) {
-      res.status(500).json({
-        error: err instanceof Error ? err.message : 'Không thể gỡ IteraCompute API Key.',
       });
     }
   });
