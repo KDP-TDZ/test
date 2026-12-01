@@ -244,7 +244,7 @@ export const DETERMINISTIC_GRADING_SEED = 20261123;
 export const GRADING_PROMPT_VERSION = 'v4.9.1_bearapi_token_lean';
 export const MAX_STUDENT_GRADING_CHARS = 48_000;
 export const MAX_TEXTBOOK_GRADING_CHARS = 24_000;
-const SINGLEPASS_TEXTBOOK_MAX_CHARS = 6_000;
+const SINGLEPASS_TEXTBOOK_MAX_CHARS = 4_500;
 
 export interface RawKnowledgeEvalResult {
   claims?: Array<{
@@ -1531,9 +1531,9 @@ export class KnowledgeAnalysisService {
       cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
       groq: legacyFreeEnabled && isGroqConfigured(),
     };
-    // Knowledge grading always uses one locked BearAPI GPT-6 Sol request, regardless of
-    // configured alternate providers, document length, or adaptive cluster count.
-    const forceSinglePass = true;
+    // Knowledge grading locks to BearAPI GPT-6 Sol (effort low), and runs multi-page/dense
+    // documents in parallel clusters on the same locked model so grading finishes ~2x faster.
+    const forceSinglePass = false;
     const lockedGradeModel = 'bear:gpt-6-sol';
 
     const singlePassTextbookSlice =
@@ -1676,7 +1676,7 @@ export class KnowledgeAnalysisService {
     };
 
     const maxGradeOutputTokens =
-      formattedStudentBlocks.length <= 2800 && fixedRubric.criteria.length <= 10 ? 3584 : 4608;
+      formattedStudentBlocks.length <= 2800 && fixedRubric.criteria.length <= 10 ? 3072 : 4096;
 
     // Stage 2 — 3-Tier Cross-Provider Split Grading:
     // - 1 cluster (1 normal page): API 1 only (API 2 not called).
@@ -1698,12 +1698,8 @@ export class KnowledgeAnalysisService {
     if (gradingClusters.length >= 2 && !forceSinglePass) {
       const slot1Primary = configuredSlot1Primary;
       const slot1Fallback = configuredSlot1Fallback;
-      const slot2Choice = selectSecondGraderModel({
-        slot1Provider: detectProviderIdFromModel(slot1Primary),
-        configuredProviders,
-      });
-      const slot2Primary = slot2Choice.primaryModel || GROQ_GRADE_FALLBACK_MODEL;
-      const slot2Fallback = slot2Choice.fallbackModel || CF_GRADE_MODEL;
+      const slot2Primary = lockedGradeModel;
+      const slot2Fallback = lockedGradeModel;
 
       const buildClusterPrompt = (
         targetBlocks: GradingClusterBlock[],
@@ -1728,10 +1724,10 @@ export class KnowledgeAnalysisService {
                     `[chunkId=${h.chunk.chunkId} | Trang ${h.chunk.pageNumber} | ${h.chunk.chapter} - ${h.chunk.lesson} | ${h.chunk.sectionTitle}]\n${h.chunk.content}`
                 )
                 .join('\n\n')
-                .slice(0, 3_800)
-            : textbookSlice.slice(0, 2_400);
+                .slice(0, 3_200)
+            : textbookSlice.slice(0, 2_200);
 
-        const readOnlyContext = buildCompactReadOnlyContext(pages, assignedBlockIds, 1_600);
+        const readOnlyContext = buildCompactReadOnlyContext(pages, assignedBlockIds, 1_400);
         const formattedTarget = formatClusterBlocksForPrompt(
           targetBlocks,
           ocrConfirmed,
@@ -1754,7 +1750,7 @@ export class KnowledgeAnalysisService {
         gradingClusters.length
       ).fill(null);
       const clusterErrors: unknown[] = [];
-      const clusterOutputTokens = 3072;
+      const clusterOutputTokens = 2816;
 
       type WaveFollowUpJob =
         | {
@@ -1778,13 +1774,13 @@ export class KnowledgeAnalysisService {
             alternateModels: { primary: string; fallback: string };
           };
 
-      // Execute clusters in parallel waves of 2 (API 1 || API 2 on distinct providers)
+      // Execute clusters in parallel waves of 2 using locked BearAPI GPT-6 Sol
       for (let waveStart = 0; waveStart < gradingClusters.length; waveStart += 2) {
         const waveClusters = gradingClusters.slice(waveStart, waveStart + 2);
-        const wavePerHopTimeout = waveStart === 0 ? 15_000 : 12_500;
+        const wavePerHopTimeout = waveStart === 0 ? 95_000 : 80_000;
         const waveOverallTimeout = Math.min(
-          waveStart === 0 ? 20_000 : 15_500,
-          Math.max(7_500, remainingBudgetMs(10_000))
+          waveStart === 0 ? 110_000 : 95_000,
+          Math.max(25_000, remainingBudgetMs(10_000))
         );
 
         const waveOutcomes = await Promise.allSettled(
@@ -1869,8 +1865,8 @@ export class KnowledgeAnalysisService {
 
         // Run all needed compensation/retry jobs for this wave IN PARALLEL within remaining wall-clock budget
         if (followUpJobs.length > 0 && remainingBudgetMs(8_500) >= 5_500) {
-          const followUpHopTimeout = Math.min(11_500, Math.max(5_000, remainingBudgetMs(7_500)));
-          const followUpOverallTimeout = Math.min(13_500, Math.max(5_500, remainingBudgetMs(6_500)));
+          const followUpHopTimeout = Math.min(60_000, Math.max(15_000, remainingBudgetMs(7_500)));
+          const followUpOverallTimeout = Math.min(70_000, Math.max(15_000, remainingBudgetMs(6_500)));
 
           await Promise.allSettled(
             followUpJobs.map(async (job) => {
