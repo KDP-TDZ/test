@@ -1513,9 +1513,11 @@ export class KnowledgeAnalysisService {
       cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
       groq: legacyFreeEnabled && isGroqConfigured(),
     };
-    const useBearApiPrimary = rawConfiguredProviders.bearapi || !legacyFreeEnabled;
-    const forceBearApiSinglePass =
-      useBearApiPrimary && pages.length <= 4 && formattedStudentBlocks.length <= 18_000;
+    // Knowledge grading always uses one locked BearAPI Sonnet 5.5 request, regardless of
+    // configured alternate providers, document length, or adaptive cluster count.
+    const useBearApiPrimary = true;
+    const forceBearApiSinglePass = true;
+    const lockedGradeModel = 'bear:claude-sonnet-5.5';
 
     const singlePassTextbookSlice =
       forceBearApiSinglePass && textbookSlice.length > BEARAPI_SINGLEPASS_TEXTBOOK_MAX_CHARS
@@ -1602,10 +1604,10 @@ export class KnowledgeAnalysisService {
         taskType: 'knowledge_analysis',
         config: effectiveConfig,
         idToken,
-        strictModelLock,
-        allowGroqRescue: !strictModelLock && !useBearApiPrimary,
-        preferredPrimaryModelId: slotParams.preferredPrimaryModelId,
-        preferredFallbackModelId: slotParams.preferredFallbackModelId,
+        strictModelLock: true,
+        allowGroqRescue: false,
+        preferredPrimaryModelId: lockedGradeModel,
+        preferredFallbackModelId: lockedGradeModel,
         overallTimeoutMs: slotParams.overallTimeoutMs,
         maxFallbackRetries: 0,
         extractExecutionMeta: (res) => ({
@@ -1642,7 +1644,7 @@ export class KnowledgeAnalysisService {
             timeoutMs: hopTimeoutMs,
             temperature: 0,
             seed: DETERMINISTIC_GRADING_SEED,
-            strictModelLock,
+            strictModelLock: true,
             strictJsonParser: parseAndValidateKnowledgeEvalJson,
             stage: 'CHAM',
             slot: slotParams.slot,
@@ -1923,8 +1925,8 @@ export class KnowledgeAnalysisService {
     } else {
       const singleGradeRes = await runGradeSlot({
         promptText: analysisPrompt,
-        preferredPrimaryModelId: configuredSlot1Primary,
-        preferredFallbackModelId: configuredSlot1Fallback,
+        preferredPrimaryModelId: lockedGradeModel,
+        preferredFallbackModelId: lockedGradeModel,
         slot: 1,
         partKey: useBearApiPrimary ? 'single_grade_bearapi' : 'single_grade',
         maxOutputTokens: useBearApiPrimary ? Math.max(maxGradeOutputTokens, 4096) : maxGradeOutputTokens,

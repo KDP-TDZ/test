@@ -113,7 +113,7 @@ function parseReasoningEffort(
  * Override via BEARAPI_GRADE_EFFORT=none|minimal|low.
  */
 export function getBearApiGradeEffort(): BearApiReasoningEffort {
-  return parseReasoningEffort(process.env.BEARAPI_GRADE_EFFORT, 'low');
+  return 'low';
 }
 
 /**
@@ -577,7 +577,7 @@ export async function callBearApiChatCompletion(
   );
 
   // Auto-adapt on HTTP 400 (up to 2 retries) when a specific upstream model rejects optional OpenAI parameters
-  for (let retry = 0; retry < 2 && res.status === 400; retry += 1) {
+  for (let retry = 0; !params.strictModelLock && retry < 2 && res.status === 400; retry += 1) {
     const hasAdaptableOption = Boolean(
       reasoningEffortValue ||
         useResponseFormat ||

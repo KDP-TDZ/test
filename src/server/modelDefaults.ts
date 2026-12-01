@@ -12,8 +12,8 @@ export interface ModelCatalogItem {
 
 export const MODEL_CATALOG: ModelCatalogItem[] = [
   {
-    modelId: 'bear:claude-sonnet-5',
-    displayName: 'BearAPI · Claude Sonnet 5 (Mặc định #1 · Chấm kiểm định)',
+    modelId: 'bear:claude-sonnet-5.5',
+    displayName: 'BearAPI · Claude Sonnet 5.5 (Mặc định · Chấm kiểm định)',
     provider: 'bearapi',
     tier: 'paid',
     strengths:
