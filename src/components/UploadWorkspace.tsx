@@ -600,7 +600,8 @@ export const UploadWorkspace: React.FC<UploadWorkspaceProps> = ({ onAnalysisComp
       const idempotencyKey = `${draft.grade}_${draft.subject}_${scopeSignature}_${ocrTextHash.slice(0, 16)}`;
       const res = await authorizedFetch('/api/ai/analyze', {
         method: 'POST',
-        timeoutMs: 95_000,
+        // Keep the browser from aborting long BearAPI grading calls before the server timeout.
+        timeoutMs: 240_000,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           idempotencyKey,
