@@ -12,12 +12,12 @@ export interface ModelCatalogItem {
 
 export const MODEL_CATALOG: ModelCatalogItem[] = [
   {
-    modelId: 'bear:claude-sonnet-5.5',
-    displayName: 'BearAPI · Claude Sonnet 5.5 (Mặc định · Chấm kiểm định)',
+    modelId: 'bear:gpt-6-sol',
+    displayName: 'BearAPI · GPT-6 Sol (Mặc định · Chấm kiểm định)',
     provider: 'bearapi',
     tier: 'paid',
     strengths:
-      'Model mặc định cho bước Chấm kiểm định kiến thức — bắt lỗi công thức, định nghĩa và thiếu điều kiện chính xác cao (effort minimal tiết kiệm token).',
+      'Model mặc định cho bước Chấm kiểm định kiến thức — bắt lỗi công thức, định nghĩa và thiếu điều kiện chính xác cao (effort low).',
     supportsMultimodal: true,
     supportsGoogleSearch: false,
   },
@@ -124,7 +124,7 @@ export const MODEL_CATALOG: ModelCatalogItem[] = [
 ];
 
 // 3 core BearAPI models (Quét -> Chấm -> Dò)
-export const UNIFIED_PRIMARY_MODEL = 'bear:claude-sonnet-5.5';
+export const UNIFIED_PRIMARY_MODEL = 'bear:gpt-6-sol';
 export const UNIFIED_VERIFY_MODEL = 'bear:gpt-5.6-sol';
 export const UNIFIED_FALLBACK_MODEL = UNIFIED_VERIFY_MODEL;
 export const UNIFIED_FAST_MODEL = 'bear:gemini-3.8-flash';
@@ -146,8 +146,8 @@ export const DEFAULT_TASK_MODELS: Record<AiTaskType, TaskModelConfig> = {
     promptVersion: TASK_MODELS_SCHEMA_VERSION,
   },
   knowledge_analysis: {
-    defaultModel: 'bear:claude-sonnet-5.5',
-    fallbackModel: 'bear:claude-sonnet-5.5',
+    defaultModel: 'bear:gpt-6-sol',
+    fallbackModel: 'bear:gpt-6-sol',
     enableFallback: true,
     oneTimeOverrideModel: null,
     promptVersion: TASK_MODELS_SCHEMA_VERSION,

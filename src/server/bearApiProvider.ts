@@ -2,7 +2,7 @@ import { extractJsonStringFromModelOutput } from './groqProvider.js';
 
 export const DEFAULT_BEARAPI_BASE_URL = 'https://api.bearapiai.com/v1';
 
-export const BEARAPI_DEFAULT_GRADE_MODEL = 'bear:claude-sonnet-5.5';
+export const BEARAPI_DEFAULT_GRADE_MODEL = 'bear:gpt-6-sol';
 export const BEARAPI_DEFAULT_VERIFY_MODEL = 'bear:gpt-5.6-sol';
 export const BEARAPI_DEFAULT_VISION_MODEL = 'bear:gemini-3.8-flash';
 // Reuse the 3 core BearAPI models (no extra 4th/5th model needed)
@@ -577,7 +577,7 @@ export async function callBearApiChatCompletion(
   );
 
   // Auto-adapt on HTTP 400 (up to 2 retries) when a specific upstream model rejects optional OpenAI parameters
-  for (let retry = 0; !params.strictModelLock && retry < 2 && res.status === 400; retry += 1) {
+  for (let retry = 0; retry < 2 && res.status === 400; retry += 1) {
     const hasAdaptableOption = Boolean(
       reasoningEffortValue ||
         useResponseFormat ||
@@ -644,7 +644,7 @@ export async function callBearApiChatCompletion(
     }
     if (!changed) {
       // Generic 400 fallback: strip optional hints so the core chat completion succeeds
-      if (reasoningEffortValue) {
+      if (reasoningEffortValue && !params.strictModelLock) {
         reasoningEffortValue = undefined;
         nextHints.disableReasoningEffort = true;
         changed = true;

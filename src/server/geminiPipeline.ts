@@ -1531,10 +1531,10 @@ export class KnowledgeAnalysisService {
       cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
       groq: legacyFreeEnabled && isGroqConfigured(),
     };
-    // Knowledge grading always uses one locked BearAPI Sonnet request, regardless of
+    // Knowledge grading always uses one locked BearAPI GPT-6 Sol request, regardless of
     // configured alternate providers, document length, or adaptive cluster count.
     const forceSinglePass = true;
-    const lockedGradeModel = 'bear:claude-sonnet-5.5';
+    const lockedGradeModel = 'bear:gpt-6-sol';
 
     const singlePassTextbookSlice =
       forceSinglePass && textbookSlice.length > SINGLEPASS_TEXTBOOK_MAX_CHARS
