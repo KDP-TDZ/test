@@ -154,7 +154,9 @@ test('BearAPI key resolves BEARAPI_API_KEY and BEAR_API_KEY alias, with low-toke
 
     delete process.env.BEARAPI_GRADE_EFFORT;
     delete process.env.BEARAPI_VERIFY_MODE;
-    assert.equal(mod.getBearApiGradeEffort(), 'minimal');
+    assert.equal(mod.getBearApiGradeEffort(), 'low');
+    process.env.BEARAPI_GRADE_EFFORT = 'minimal';
+    assert.equal(mod.getBearApiGradeEffort(), 'low');
     assert.equal(mod.getBearApiVerifyMode(), 'smart');
   } finally {
     if (prevPrimary === undefined) delete process.env.BEARAPI_API_KEY;
