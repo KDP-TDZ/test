@@ -601,7 +601,7 @@ export const UploadWorkspace: React.FC<UploadWorkspaceProps> = ({ onAnalysisComp
       const res = await authorizedFetch('/api/ai/analyze', {
         method: 'POST',
         // Keep the browser from aborting long BearAPI grading calls before the server timeout.
-        timeoutMs: 240_000,
+        timeoutMs: 270_000,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           idempotencyKey,

@@ -2479,7 +2479,7 @@ export const AdminControlCenter: React.FC = () => {
                       Điều phối BearAPI (#1 Kiểm định) &amp; Ngưỡng thích ứng
                     </h2>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                      Tab Kiểm định ưu tiên 100% BearAPI (Quét <code className="font-mono">gemini-3.8-flash</code> → Chấm <code className="font-mono">claude-sonnet-5</code> → Dò <code className="font-mono">gpt-5.6-sol</code>, chế độ tiết kiệm token). Các tác vụ phụ dùng API miễn phí và tự dự phòng sang BearAPI.
+                      Tab Kiểm định ưu tiên 100% BearAPI (Quét <code className="font-mono">gemini-3.8-flash</code> → Chấm <code className="font-mono">gpt-6-sol</code> → Dò <code className="font-mono">gpt-5.6-sol</code>, chế độ tiết kiệm token). Các tác vụ phụ dùng API miễn phí và tự dự phòng sang BearAPI.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">

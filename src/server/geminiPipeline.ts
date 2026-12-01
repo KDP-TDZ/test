@@ -244,7 +244,7 @@ export const DETERMINISTIC_GRADING_SEED = 20261123;
 export const GRADING_PROMPT_VERSION = 'v4.9.1_bearapi_token_lean';
 export const MAX_STUDENT_GRADING_CHARS = 48_000;
 export const MAX_TEXTBOOK_GRADING_CHARS = 24_000;
-const SINGLEPASS_TEXTBOOK_MAX_CHARS = 8_000;
+const SINGLEPASS_TEXTBOOK_MAX_CHARS = 6_000;
 
 export interface RawKnowledgeEvalResult {
   claims?: Array<{
@@ -1324,8 +1324,8 @@ export class KnowledgeAnalysisService {
     } = params;
 
     const analysisStartMs = Date.now();
-    // Allow slower full-document grading calls enough time to finish before aborting.
-    const ANALYSIS_HARD_BUDGET_MS = 180_000;
+    // Allow slower full-document grading calls enough time to finish inside Vercel's 300s limit.
+    const ANALYSIS_HARD_BUDGET_MS = 240_000;
     const remainingBudgetMs = (reserveMs = 0): number =>
       Math.max(0, ANALYSIS_HARD_BUDGET_MS - (Date.now() - analysisStartMs) - reserveMs);
 
@@ -1441,7 +1441,7 @@ export class KnowledgeAnalysisService {
 
     const coverageInstruction =
       rubricMode === 'fixed_textbook_rubric'
-        ? `- ĐÁNH GIÁ ĐỘ ĐẦY ĐỦ (coverageItems): BẮT BUỘC chấm đủ TẤT CẢ ${fixedRubric.criteria.length} tiêu chí KT01..KT${String(fixedRubric.criteria.length).padStart(2, '0')} từ bảng Rubric cố định bên dưới. Ghi đúng trường "criterionId", giữ nguyên "importanceWeight" của rubric, trích dẫn đúng "matchedChunkId" & "referenceExcerpt". KHÔNG giới hạn 10 ý và KHÔNG bỏ sót tiêu chí nào.`
+        ? `- ĐÁNH GIÁ ĐỘ ĐẦY ĐỦ (coverageItems): BẮT BUỘC chấm đủ TẤT CẢ ${fixedRubric.criteria.length} tiêu chí KT01..KT${String(fixedRubric.criteria.length).padStart(2, '0')} từ bảng Rubric cố định bên dưới. Để tiết kiệm thời gian & token, với mỗi tiêu chí CHỈ xuất {"criterionId":"KTxx","status":"COVERED|PARTIALLY_COVERED|MISSING"} (chỉ thêm "suggestedAddition" ngắn ≤18 từ khi status khác COVERED; KHÔNG cần lặp lại concept/chapter/referenceExcerpt vì máy chủ tự điền từ Rubric).`
         : rubricMode === 'scope_guided'
         ? '- ĐÁNH GIÁ ĐỘ ĐẦY ĐỦ (coverageItems): Đánh giá các ý trọng tâm theo phạm vi chương/mục trong bài, phân loại rõ COVERED / PARTIALLY_COVERED / MISSING.'
         : '- Không có rubric SGK cố định: vẫn BẮT BUỘC ghi nhận trong "claims" (trạng thái PARTIALLY_CORRECT) và "coverageItems" (PARTIALLY_COVERED/MISSING) mọi điều kiện áp dụng cốt lõi, trường hợp biên hoặc quy tắc trọng tâm bị bỏ sót xuyên suốt toàn bài.';
@@ -1491,7 +1491,7 @@ export class KnowledgeAnalysisService {
         '',
         'TỐI ƯU TOKEN ĐẦU RA (BẮT BUỘC):',
         '- Trả JSON nén hợp lệ, bỏ qua trường rỗng/null.',
-        '- Với claim CORRECT: CHỈ xuất blockId, sourcePage, sourceText (ngắn gọn ≤120 ký tự), chapter, concept, importanceWeight, evaluationStatus="CORRECT", explanation="Đúng chuẩn.", correctKnowledge="" — KHÔNG xuất errorSpan, shortFix, suggestedFix, contextBefore, contextAfter.',
+        '- Với claim CORRECT: CHỈ xuất blockId, sourcePage, sourceText (ngắn gọn ≤120 ký tự), chapter, concept, importanceWeight, evaluationStatus="CORRECT", explanation="Đúng chuẩn.", matchedChunkId (nếu có) — KHÔNG xuất errorSpan, shortFix, suggestedFix, contextBefore, contextAfter, correctKnowledge, matchedExcerpt.',
         '- Với claim INCORRECT / PARTIALLY_CORRECT / MISSING: điền ĐẦY ĐỦ errorSpan nguyên văn, shortFix (≤18 từ), explanation (≤25 từ, chỉ thẳng chỗ sai/thiếu), correctKnowledge (≤30 từ).',
         '- strengths ≤3 ý, weaknesses ≤6 ý, suggestions ≤4 ý (mỗi ý 1 câu súc tích).',
         '',
@@ -1546,7 +1546,9 @@ export class KnowledgeAnalysisService {
     });
 
     const gradeSchemaHint =
-      '{"claims":[{"blockId":"p1_b1","sourcePage":1,"sourceText":"...","chapter":"...","concept":"...","importanceWeight":1|2|3,"evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"...","correctKnowledge":"...","errorSpan":"...","contextBefore":"...","contextAfter":"...","shortFix":"...","suggestedFix":"...","matchedChunkId":"...","matchedExcerpt":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","referenceExcerpt":"...","referencePage":1,"matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
+      rubricMode === 'fixed_textbook_rubric'
+        ? '{"claims":[{"blockId":"p1_b1","sourcePage":1,"sourceText":"...","chapter":"...","concept":"...","importanceWeight":1|2|3,"evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"...","correctKnowledge":"...","errorSpan":"...","contextBefore":"...","contextAfter":"...","shortFix":"...","matchedChunkId":"..."}],"coverageItems":[{"criterionId":"KT01","status":"COVERED|PARTIALLY_COVERED|MISSING","suggestedAddition":"..."}],"strengths":[{"title":"...","detail":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}'
+        : '{"claims":[{"blockId":"p1_b1","sourcePage":1,"sourceText":"...","chapter":"...","concept":"...","importanceWeight":1|2|3,"evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"...","correctKnowledge":"...","errorSpan":"...","contextBefore":"...","contextAfter":"...","shortFix":"...","matchedChunkId":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
 
     const adaptiveModeKey =
       gradingClusters.length >= 2
@@ -1937,11 +1939,11 @@ export class KnowledgeAnalysisService {
         preferredPrimaryModelId: lockedGradeModel,
         preferredFallbackModelId: lockedGradeModel,
         slot: 1,
-        partKey: 'single_grade_groq',
+        partKey: 'single_grade_bearapi',
         maxOutputTokens: Math.max(maxGradeOutputTokens, 4096),
         thinkingTier: 'low',
-        timeoutMs: 120_000,
-        overallTimeoutMs: Math.min(150_000, Math.max(30_000, remainingBudgetMs(8_000))),
+        timeoutMs: 180_000,
+        overallTimeoutMs: Math.min(210_000, Math.max(45_000, remainingBudgetMs(8_000))),
       });
       primaryRoutedResult = singleGradeRes;
       rawEval = singleGradeRes.data.data;
@@ -2086,8 +2088,8 @@ export class KnowledgeAnalysisService {
             ? 'insufficient_evidence'
             : 'textbook_core',
         evaluationStatus: status,
-        explanation: c.explanation,
-        correctKnowledge: c.correctKnowledge,
+        explanation: c.explanation || '',
+        correctKnowledge: c.correctKnowledge || '',
         ...(resolvedSuggestedFix ? { suggestedFix: resolvedSuggestedFix } : {}),
         evidences,
       };

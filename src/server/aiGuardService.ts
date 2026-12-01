@@ -102,7 +102,7 @@ const minuteWindows = new Map<string, number[]>();
 const hourWindows = new Map<string, number[]>();
 const dailyAnalyses = new Map<string, { date: string; count: number }>();
 const lastAnalysisTime = new Map<string, number>();
-const CONCURRENT_JOB_TTL_MS = 90_000;
+const CONCURRENT_JOB_TTL_MS = 240_000;
 const concurrentJobs = new Map<string, number[]>();
 const idempotencyCache = new Map<string, { expiresAt: number; payload: unknown }>();
 

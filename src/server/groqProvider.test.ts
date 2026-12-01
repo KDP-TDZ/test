@@ -148,7 +148,7 @@ test('MODEL_CATALOG prioritizes BearAPI (#1) and retains legacy 3-provider free 
       assert.ok(taskModel.startsWith('bear:'));
       assert.ok(DEFAULT_TASK_MODELS[t].fallbackModel.startsWith('bear:'));
     }
-    assert.equal(DEFAULT_TASK_MODELS[t].promptVersion, 'v6.0_groq_single_pass');
+    assert.equal(DEFAULT_TASK_MODELS[t].promptVersion, 'v7.1_bearapi_gpt6_sol_low');
     assert.equal(DEFAULT_TASK_MODELS[t].enableFallback, true);
   }
   assert.equal(DEFAULT_TASK_MODELS.curriculum_extraction.defaultModel, 'bear:gemini-3.8-flash');
@@ -166,7 +166,7 @@ test('MODEL_CATALOG prioritizes BearAPI (#1) and retains legacy 3-provider free 
   ] as const;
   for (const t of auxiliaryTasks) {
     assert.equal(DEFAULT_TASK_MODELS[t].defaultModel.startsWith('bear:'), false);
-    assert.equal(DEFAULT_TASK_MODELS[t].promptVersion, 'v6.0_groq_single_pass');
+    assert.equal(DEFAULT_TASK_MODELS[t].promptVersion, 'v7.1_bearapi_gpt6_sol_low');
     assert.equal(DEFAULT_TASK_MODELS[t].enableFallback, true);
   }
 });

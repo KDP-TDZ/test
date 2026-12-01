@@ -270,6 +270,7 @@ function applySseDataLine(
     model?: string;
     systemFingerprint?: string;
     usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+    sawFinishReason?: boolean;
     done: boolean;
   },
   rawModel: string
@@ -287,14 +288,27 @@ function applySseDataLine(
   let chunk: {
     model?: string;
     system_fingerprint?: string;
-    error?: { message?: string; code?: string };
+    error?: string | { message?: string; code?: string };
     type?: string;
     delta?: string | { content?: unknown; text?: string };
     output_text?: string;
+    response?: {
+      model?: string;
+      output_text?: string;
+      output?: Array<{ content?: unknown }>;
+      usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        total_tokens?: number;
+        input_tokens?: number;
+        output_tokens?: number;
+      };
+    };
     choices?: Array<{
       delta?: { content?: unknown; text?: string };
       message?: { content?: unknown };
       text?: string;
+      finish_reason?: string | null;
     }>;
     usage?: {
       prompt_tokens?: number;
@@ -308,12 +322,41 @@ function applySseDataLine(
     return;
   }
 
-  if (chunk?.error?.message) {
+  if (typeof chunk?.error === 'string' && chunk.error.trim()) {
+    throw new Error(`BearAPI stream error (${rawModel}): ${chunk.error}`);
+  }
+  if (chunk?.error && typeof chunk.error === 'object' && chunk.error.message) {
     throw new Error(`BearAPI stream error (${rawModel}): ${chunk.error.message}`);
   }
   if (chunk.model) acc.model = chunk.model;
   if (chunk.system_fingerprint) acc.systemFingerprint = chunk.system_fingerprint;
   if (chunk.usage) acc.usage = chunk.usage;
+
+  if (chunk.type === 'response.completed' || chunk.type === 'message_stop') {
+    if (chunk.response?.model && !acc.model) acc.model = chunk.response.model;
+    if (chunk.response?.usage && !acc.usage) {
+      const ru = chunk.response.usage;
+      const pt = ru.prompt_tokens ?? ru.input_tokens ?? 0;
+      const ct = ru.completion_tokens ?? ru.output_tokens ?? 0;
+      acc.usage = {
+        prompt_tokens: pt,
+        completion_tokens: ct,
+        total_tokens: ru.total_tokens ?? pt + ct,
+      };
+    }
+    if (acc.contentParts.length === 0 && chunk.response) {
+      if (typeof chunk.response.output_text === 'string' && chunk.response.output_text) {
+        acc.contentParts.push(chunk.response.output_text);
+      } else if (Array.isArray(chunk.response.output)) {
+        for (const item of chunk.response.output) {
+          const t = extractTextFromContentField(item?.content);
+          if (t) acc.contentParts.push(t);
+        }
+      }
+    }
+    acc.done = true;
+    return;
+  }
 
   const choice = chunk.choices?.[0];
   if (choice) {
@@ -324,6 +367,12 @@ function applySseDataLine(
       (typeof choice.text === 'string' ? choice.text : '');
     if (piece) {
       acc.contentParts.push(piece);
+    }
+    if (choice.finish_reason) {
+      acc.sawFinishReason = true;
+    }
+    if (acc.sawFinishReason && chunk.usage) {
+      acc.done = true;
     }
     return;
   }
@@ -338,6 +387,9 @@ function applySseDataLine(
     if (altPiece) acc.contentParts.push(altPiece);
   } else if (typeof chunk.output_text === 'string' && chunk.output_text) {
     acc.contentParts.push(chunk.output_text);
+  }
+  if (acc.sawFinishReason && chunk.usage) {
+    acc.done = true;
   }
 }
 
@@ -420,15 +472,33 @@ async function readBearApiSuccessResponse(
       model?: string;
       systemFingerprint?: string;
       usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+      sawFinishReason?: boolean;
       done: boolean;
     } = {
       contentParts: [],
       done: false,
     };
 
+    const readNextChunk = async () => {
+      if (!acc.sawFinishReason) {
+        return reader.read();
+      }
+      let idleTimer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          reader.read(),
+          new Promise<{ value?: Uint8Array; done: true }>((resolve) => {
+            idleTimer = setTimeout(() => resolve({ done: true }), 1_500);
+          }),
+        ]);
+      } finally {
+        if (idleTimer !== undefined) clearTimeout(idleTimer);
+      }
+    };
+
     try {
       while (!acc.done) {
-        const { value, done } = await reader.read();
+        const { value, done } = await readNextChunk();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         let newlineIdx = buffer.indexOf('\n');
@@ -448,8 +518,8 @@ async function readBearApiSuccessResponse(
         }
       }
     } finally {
-      if (acc.done) {
-        // Close stream immediately once [DONE] arrives so keep-alive proxies don't stall
+      if (acc.done || acc.sawFinishReason) {
+        // Close stream immediately once [DONE] or post-finish idle arrives so keep-alive proxies don't stall
         await reader.cancel().catch(() => undefined);
       } else {
         reader.releaseLock();

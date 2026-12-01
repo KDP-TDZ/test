@@ -129,7 +129,7 @@ export const UNIFIED_VERIFY_MODEL = 'bear:gpt-5.6-sol';
 export const UNIFIED_FALLBACK_MODEL = UNIFIED_VERIFY_MODEL;
 export const UNIFIED_FAST_MODEL = 'bear:gemini-3.8-flash';
 
-export const TASK_MODELS_SCHEMA_VERSION = 'v7.0_bearapi_sonnet_single_pass';
+export const TASK_MODELS_SCHEMA_VERSION = 'v7.1_bearapi_gpt6_sol_low';
 
 /**
  * Core Verification (Kiểm định: Quét -> Chấm -> Dò) defaults 100% to BearAPI (3 models).

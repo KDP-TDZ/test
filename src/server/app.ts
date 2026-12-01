@@ -937,7 +937,7 @@ export function createApiApp(): express.Express {
         .createHash('sha256')
         .update(
           JSON.stringify({
-            rev: 'v6.0_gpt_6_sol_low_single_pass_pdf_mistral_ocr',
+            rev: 'v6.1_gpt_6_sol_low_lean_vercel',
             configVersion: preCfg.configVersion || 1,
             activeModel: preCfg.activeModel || '',
             adaptiveThreshold: preCfg.adaptiveLongTextThresholdChars || 1500,
