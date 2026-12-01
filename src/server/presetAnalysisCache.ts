@@ -981,7 +981,7 @@ export function tryBuildPresetRawEvalForDocument(params: {
   fixedRubric: FixedRubric;
 }): RawKnowledgeEvalResult | null {
   if (matchesMath10Sem1ReviewPreset(params.fullText)) {
-    const claims = buildClaimsPayload(params.pages, MATH_10_PRESET_CLAIMS);
+    const claims = buildClaimsPayload(params.pages, MATH_10_SEM1_PRESET_CLAIMS);
     const coverageItems =
       params.fixedRubric.criteria.length > 0
         ? evaluateFixedRubricAgainstPreset(params.fixedRubric, 'math10')
