@@ -692,6 +692,7 @@ export function createApiApp(): express.Express {
 
       const bodyParams = (req.body || {}) as Record<string, string | undefined>;
       const pageOffset = Math.max(0, Number(bodyParams.pageOffset) || 0);
+      const forceMistralOcr = bodyParams.forceMistralOcr === 'true';
       const skipScope = bodyParams.skipScope === 'true';
       const previousText = (bodyParams.previousText || '').trim();
       const presetGrade: GradeLevel =
@@ -718,6 +719,7 @@ export function createApiApp(): express.Express {
             config: guard.config,
             idToken: user.idToken,
             pageOffset: pageOffset + pages.length,
+            forceMistralOcr,
           }
         );
         pages.push(...extractedImgs);
@@ -935,7 +937,7 @@ export function createApiApp(): express.Express {
         .createHash('sha256')
         .update(
           JSON.stringify({
-            rev: 'v4.7_fast_3tier_budget',
+            rev: 'v5.5_sonnet_single_pass_pdf_mistral_ocr',
             configVersion: preCfg.configVersion || 1,
             activeModel: preCfg.activeModel || '',
             adaptiveThreshold: preCfg.adaptiveLongTextThresholdChars || 1500,
