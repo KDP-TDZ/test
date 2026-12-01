@@ -6,6 +6,42 @@ import {
   parseBearApiSseText,
 } from '../server/bearApiProvider.js';
 
+test('strict BearAPI model lock rejects responses served by a different model without retrying', async () => {
+  clearBearApiModelCapabilityCache();
+  const originalFetch = globalThis.fetch;
+  const sentModels: string[] = [];
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body || '{}')) as { model?: string };
+    sentModels.push(body.model || '');
+    return new Response(
+      JSON.stringify({
+        model: 'gemini-3.8-flash',
+        choices: [{ message: { content: '{"claims":[]}' } }],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    );
+  }) as typeof fetch;
+
+  try {
+    await assert.rejects(
+      callBearApiChatCompletion({
+        modelId: 'bear:claude-sonnet-5.5',
+        prompt: 'Grade this',
+        jsonMode: true,
+        reasoningEffort: 'low',
+        strictModelLock: true,
+        apiKeyOverride: 'sk-test-key',
+        stream: false,
+      }),
+      /BEARAPI_MODEL_MISMATCH.*claude-sonnet-5\.5.*gemini-3\.8-flash/
+    );
+    assert.deepEqual(sentModels, ['claude-sonnet-5.5']);
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearBearApiModelCapabilityCache();
+  }
+});
+
 test('parseBearApiSseText concatenates delta chunks, strips [DONE], and extracts usage', () => {
   const sse = [
     'data: {"id":"1","model":"gpt-5.6-sol","choices":[{"delta":{"content":"O"}}]}',
