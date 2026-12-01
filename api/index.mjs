@@ -1004,203 +1004,188 @@ import crypto5 from "node:crypto";
 var MODEL_CATALOG = [
   {
     modelId: "bear:claude-sonnet-5",
-    displayName: "BearAPI \xB7 Claude Sonnet 5 (\u01AFu ti\xEAn #1 \xB7 Ch\u1EA5m ch\xEDnh & Sinh \u0111\u1EC1)",
+    displayName: "BearAPI \xB7 Claude Sonnet 5 (M\u1EB7c \u0111\u1ECBnh #1 \xB7 Ch\u1EA5m ki\u1EC3m \u0111\u1ECBnh)",
     provider: "bearapi",
     tier: "paid",
-    strengths: "\u01AFu ti\xEAn s\u1ED1 1 cho ki\u1EC3m \u0111\u1ECBnh ki\u1EBFn th\u1EE9c, b\u1EAFt l\u1ED7i c\xF4ng th\u1EE9c/\u0111\u1ECBnh ngh\u0129a/thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n ch\xEDnh x\xE1c cao (effort minimal ti\u1EBFt ki\u1EC7m token).",
+    strengths: "Model m\u1EB7c \u0111\u1ECBnh cho b\u01B0\u1EDBc Ch\u1EA5m ki\u1EC3m \u0111\u1ECBnh ki\u1EBFn th\u1EE9c \u2014 b\u1EAFt l\u1ED7i c\xF4ng th\u1EE9c, \u0111\u1ECBnh ngh\u0129a v\xE0 thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n ch\xEDnh x\xE1c cao (effort minimal ti\u1EBFt ki\u1EC7m token).",
     supportsMultimodal: true,
     supportsGoogleSearch: false
   },
   {
     modelId: "bear:gpt-5.6-sol",
-    displayName: "BearAPI \xB7 GPT-5.6 Sol (\u0110\u1ED1i so\xE1t ch\xE9o h\u1ECD model \xB7 Ti\u1EBFt ki\u1EC7m)",
+    displayName: "BearAPI \xB7 GPT-5.6 Sol (D\xF2 \u0111\u1ED1i so\xE1t & D\u1EF1 ph\xF2ng Ch\u1EA5m)",
     provider: "bearapi",
     tier: "paid",
-    strengths: "Kh\xE1c h\u1ECD v\u1EDBi Claude \u2014 t\u1ED1i \u01B0u cho T\u1EA7ng 3 \u0110\u1ED1i so\xE1t ph\u1EA3n bi\u1EC7n \u0111\u1ED9c l\u1EADp v\u1EDBi chi ph\xED th\u1EA5p v\xE0 t\u1ED1c \u0111\u1ED9 nhanh.",
+    strengths: "Kh\xE1c h\u1ECD v\u1EDBi Claude \u2014 chuy\xEAn b\u01B0\u1EDBc D\xF2 ph\u1EA3n bi\u1EC7n \u0111\u1ED9c l\u1EADp (ch\u1EBF \u0111\u1ED9 smart) v\xE0 ki\xEAm d\u1EF1 ph\xF2ng cho b\u01B0\u1EDBc Ch\u1EA5m.",
     supportsMultimodal: true,
     supportsGoogleSearch: false
   },
   {
     modelId: "bear:gemini-3.8-flash",
-    displayName: "BearAPI \xB7 Gemini 3.8 Flash (OCR \u1EA3nh & T\xE1c v\u1EE5 nh\u1EB9 \xB7 Effort None)",
+    displayName: "BearAPI \xB7 Gemini 3.8 Flash (Qu\xE9t OCR \u1EA3nh & D\u1EF1 ph\xF2ng nh\u1EB9)",
     provider: "bearapi",
     tier: "paid",
-    strengths: "Si\xEAu nhanh, \u0111\u1ECDc c\xF4ng th\u1EE9c/ch\u1EEF vi\u1EBFt tay c\u1EF1c chu\u1EA9n \u2014 chuy\xEAn OCR \u1EA3nh, ph\xE2n lo\u1EA1i m\xF4n, flashcard v\xE0 d\u1EF1 ph\xF2ng nhanh.",
-    supportsMultimodal: true,
-    supportsGoogleSearch: false
-  },
-  {
-    modelId: "bear:gpt-6-sol",
-    displayName: "BearAPI \xB7 GPT-6 Sol (D\u1EF1 ph\xF2ng ch\u1EA5m ch\xEDnh cao c\u1EA5p)",
-    provider: "bearapi",
-    tier: "paid",
-    strengths: "D\u1EF1 ph\xF2ng m\u1EA1nh trong BearAPI cho c\xE1c b\xE0i kh\xF3/nhi\u1EC1u c\xF4ng th\u1EE9c khi model ch\xEDnh t\u1EA1m b\u1EADn.",
-    supportsMultimodal: true,
-    supportsGoogleSearch: false
-  },
-  {
-    modelId: "bear:claude-sonnet-5-5",
-    displayName: "BearAPI \xB7 Claude Sonnet 5.5 (T\xF9y ch\u1ECDn n\xE2ng cao)",
-    provider: "bearapi",
-    tier: "paid",
-    strengths: "Phi\xEAn b\u1EA3n n\xE2ng cao c\u1EE7a Claude Sonnet cho c\xE1c \u0111\u1EC1 thi ho\u1EB7c t\xE0i li\u1EC7u c\u1EA7n \u0111\u1ED9 ch\u1EB7t ch\u1EBD cao.",
-    supportsMultimodal: true,
-    supportsGoogleSearch: false
-  },
-  {
-    modelId: "mistral:mistral-small-latest",
-    displayName: "Mistral AI \xB7 Mistral Small Latest (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
-    provider: "mistral",
-    tier: "free",
-    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
-    supportsMultimodal: true,
-    supportsGoogleSearch: false
-  },
-  {
-    modelId: "mistral:ministral-8b-latest",
-    displayName: "Mistral AI \xB7 Ministral 8B Fast (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
-    provider: "mistral",
-    tier: "free",
-    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
-    supportsMultimodal: false,
-    supportsGoogleSearch: false
-  },
-  {
-    modelId: "groq:qwen/qwen3.8-27b",
-    displayName: "Groq \xB7 Qwen 3.8 27B Vision (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
-    provider: "groq",
-    tier: "free",
-    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
+    strengths: "Si\xEAu nhanh, \u0111\u1ECDc ch\u1EEF vi\u1EBFt tay & c\xF4ng th\u1EE9c chu\u1EA9n \u2014 chuy\xEAn b\u01B0\u1EDBc Qu\xE9t OCR \u1EA3nh v\xE0 d\u1EF1 ph\xF2ng chi ph\xED th\u1EA5p khi kh\xF4ng c\xF3 API free.",
     supportsMultimodal: true,
     supportsGoogleSearch: false
   },
   {
     modelId: "groq:openai/gpt-oss-120b",
-    displayName: "Groq \xB7 GPT-OSS 120B (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
+    displayName: "Groq \xB7 GPT-OSS 120B (Free \xB7 Ngo\xE0i tab Ki\u1EC3m \u0111\u1ECBnh)",
     provider: "groq",
     tier: "free",
-    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
+    strengths: "\u01AFu ti\xEAn mi\u1EC5n ph\xED cho c\xE1c t\xE1c v\u1EE5 ph\u1EE5 ngo\xE0i Ki\u1EC3m \u0111\u1ECBnh (t\u1EA1o tr\u1EAFc nghi\u1EC7m, ma tr\u1EADn \u0111\u1EC1, gi\u1EA3i th\xEDch \u0111\xE1p \xE1n).",
     supportsMultimodal: false,
     supportsGoogleSearch: false
   },
   {
     modelId: "groq:openai/gpt-oss-20b",
-    displayName: "Groq \xB7 GPT-OSS 20B Fast (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
+    displayName: "Groq \xB7 GPT-OSS 20B Fast (Free \xB7 Ngo\xE0i tab Ki\u1EC3m \u0111\u1ECBnh)",
     provider: "groq",
     tier: "free",
-    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
+    strengths: "Si\xEAu nhanh, mi\u1EC5n ph\xED cho c\xE1c t\xE1c v\u1EE5 nh\u1EB9 ngo\xE0i Ki\u1EC3m \u0111\u1ECBnh (nh\u1EADn di\u1EC7n m\xF4n, flashcard, ki\u1EC3m tra \u0111\u1EC1, ph\xE2n t\xEDch ph\u1EA3n h\u1ED3i).",
+    supportsMultimodal: false,
+    supportsGoogleSearch: false
+  },
+  {
+    modelId: "groq:qwen/qwen3.8-27b",
+    displayName: "Groq \xB7 Qwen 3.8 27B Vision (Free \xB7 D\u1EF1 ph\xF2ng \u0111a ph\u01B0\u01A1ng th\u1EE9c)",
+    provider: "groq",
+    tier: "free",
+    strengths: "Model \u0111a ph\u01B0\u01A1ng th\u1EE9c mi\u1EC5n ph\xED d\u1EF1 ph\xF2ng (ch\u1EC9 d\xF9ng cho Ki\u1EC3m \u0111\u1ECBnh n\u1EBFu b\u1EADt ENABLE_LEGACY_FREE_PROVIDERS=true).",
+    supportsMultimodal: true,
+    supportsGoogleSearch: false
+  },
+  {
+    modelId: "mistral:mistral-small-latest",
+    displayName: "Mistral AI \xB7 Mistral Small Latest (Free \xB7 D\u1EF1 ph\xF2ng t\xE1c v\u1EE5 ph\u1EE5)",
+    provider: "mistral",
+    tier: "free",
+    strengths: "D\u1EF1 ph\xF2ng mi\u1EC5n ph\xED ch\u1EA5t l\u01B0\u1EE3ng t\u1ED1t cho tr\u1EAFc nghi\u1EC7m & gi\u1EA3i th\xEDch ngo\xE0i tab Ki\u1EC3m \u0111\u1ECBnh.",
+    supportsMultimodal: true,
+    supportsGoogleSearch: false
+  },
+  {
+    modelId: "mistral:ministral-8b-latest",
+    displayName: "Mistral AI \xB7 Ministral 8B Fast (Free \xB7 D\u1EF1 ph\xF2ng t\xE1c v\u1EE5 nh\u1EB9)",
+    provider: "mistral",
+    tier: "free",
+    strengths: "D\u1EF1 ph\xF2ng mi\u1EC5n ph\xED t\u1ED1c \u0111\u1ED9 cao cho c\xE1c t\xE1c v\u1EE5 nh\u1EB9 ngo\xE0i tab Ki\u1EC3m \u0111\u1ECBnh.",
     supportsMultimodal: false,
     supportsGoogleSearch: false
   },
   {
     modelId: "cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    displayName: "Cloudflare \xB7 Llama 3.3 70B FP8 Fast (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
+    displayName: "Cloudflare \xB7 Llama 3.3 70B FP8 Fast (Free \xB7 D\u1EF1 ph\xF2ng)",
     provider: "cloudflare",
     tier: "free",
-    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
+    strengths: "D\u1EF1 ph\xF2ng mi\u1EC5n ph\xED (10.000 Neurons/ng\xE0y) cho c\xE1c t\xE1c v\u1EE5 ngo\xE0i tab Ki\u1EC3m \u0111\u1ECBnh.",
     supportsMultimodal: false,
     supportsGoogleSearch: false
   },
   {
     modelId: "cf:@cf/qwen/qwen3.8-27b",
-    displayName: "Cloudflare \xB7 Qwen 3.8 27B Vision (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
+    displayName: "Cloudflare \xB7 Qwen 3.8 27B Vision (Free \xB7 D\u1EF1 ph\xF2ng)",
     provider: "cloudflare",
     tier: "free",
-    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
+    strengths: "D\u1EF1 ph\xF2ng mi\u1EC5n ph\xED h\u1ED7 tr\u1EE3 \u1EA3nh khi c\xE1c nh\xE0 cung c\u1EA5p mi\u1EC5n ph\xED kh\xE1c b\u1EADn.",
     supportsMultimodal: true,
     supportsGoogleSearch: false
   },
   {
     modelId: "cf:@cf/meta/llama-3.1-8b-instruct-fast",
-    displayName: "Cloudflare \xB7 Llama 3.1 8B Fast (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
+    displayName: "Cloudflare \xB7 Llama 3.1 8B Fast (Free \xB7 D\u1EF1 ph\xF2ng nh\u1EB9)",
     provider: "cloudflare",
     tier: "free",
-    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
+    strengths: "D\u1EF1 ph\xF2ng mi\u1EC5n ph\xED si\xEAu nh\u1EB9 cho flashcard v\xE0 ph\xE2n t\xEDch ph\u1EA3n h\u1ED3i.",
     supportsMultimodal: false,
     supportsGoogleSearch: false
   }
 ];
 var UNIFIED_PRIMARY_MODEL = "bear:claude-sonnet-5";
-var UNIFIED_FALLBACK_MODEL = "bear:gpt-6-sol";
-var UNIFIED_FAST_MODEL = "bear:gemini-3.8-flash";
 var UNIFIED_VERIFY_MODEL = "bear:gpt-5.6-sol";
+var UNIFIED_FALLBACK_MODEL = UNIFIED_VERIFY_MODEL;
+var UNIFIED_FAST_MODEL = "bear:gemini-3.8-flash";
+var TASK_MODELS_SCHEMA_VERSION = "v5.0_bearapi_hybrid";
 var DEFAULT_TASK_MODELS = {
-  subject_classification: {
-    defaultModel: UNIFIED_FAST_MODEL,
-    fallbackModel: UNIFIED_VERIFY_MODEL,
-    enableFallback: true,
-    oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
-  },
+  // === TAB KIỂM ĐỊNH (Quét -> Chấm -> Dò): 100% BearAPI mặc định ===
   curriculum_extraction: {
     defaultModel: UNIFIED_FAST_MODEL,
     fallbackModel: UNIFIED_PRIMARY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
   },
   knowledge_analysis: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: UNIFIED_FALLBACK_MODEL,
+    fallbackModel: UNIFIED_VERIFY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
   },
   completeness_analysis: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: UNIFIED_FALLBACK_MODEL,
+    fallbackModel: UNIFIED_VERIFY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
   },
   claim_validation: {
     defaultModel: UNIFIED_VERIFY_MODEL,
     fallbackModel: UNIFIED_FAST_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
+  },
+  // === CÁC TÁC VỤ NGOÀI TAB KIỂM ĐỊNH: Ưu tiên Free API (tự fallback về BearAPI nhẹ nếu chưa cấu hình key free) ===
+  subject_classification: {
+    defaultModel: "groq:openai/gpt-oss-20b",
+    fallbackModel: "mistral:ministral-8b-latest",
+    enableFallback: true,
+    oneTimeOverrideModel: null,
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
   },
   quiz_blueprint: {
-    defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: UNIFIED_FALLBACK_MODEL,
+    defaultModel: "groq:openai/gpt-oss-120b",
+    fallbackModel: "mistral:mistral-small-latest",
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
   },
   quiz_generation: {
-    defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: UNIFIED_FALLBACK_MODEL,
+    defaultModel: "groq:openai/gpt-oss-120b",
+    fallbackModel: "mistral:mistral-small-latest",
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
   },
   quiz_validation: {
-    defaultModel: UNIFIED_FAST_MODEL,
-    fallbackModel: UNIFIED_VERIFY_MODEL,
+    defaultModel: "groq:openai/gpt-oss-20b",
+    fallbackModel: "mistral:ministral-8b-latest",
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
   },
   answer_explanation: {
-    defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: UNIFIED_FAST_MODEL,
+    defaultModel: "groq:openai/gpt-oss-120b",
+    fallbackModel: "mistral:mistral-small-latest",
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
   },
   flashcard_generation: {
-    defaultModel: UNIFIED_FAST_MODEL,
-    fallbackModel: UNIFIED_PRIMARY_MODEL,
+    defaultModel: "groq:openai/gpt-oss-20b",
+    fallbackModel: "cf:@cf/meta/llama-3.1-8b-instruct-fast",
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
   },
   feedback_analysis: {
-    defaultModel: UNIFIED_FAST_MODEL,
-    fallbackModel: UNIFIED_VERIFY_MODEL,
+    defaultModel: "groq:openai/gpt-oss-20b",
+    fallbackModel: "mistral:ministral-8b-latest",
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.9_bearapi"
+    promptVersion: TASK_MODELS_SCHEMA_VERSION
   }
 };
 
@@ -3683,25 +3668,24 @@ function resolveScopedApiKeyForStage(provider, stage, slot) {
 }
 function getColdStartEnvTemplate() {
   return [
-    "# BearAPI (\u01AFu ti\xEAn #1 \u2014 1 API key duy nh\u1EA5t g\u1ECDi to\xE0n b\u1ED9 c\xE1c model)",
+    "# BearAPI (M\u1EB7c \u0111\u1ECBnh #1 cho Tab Ki\u1EC3m \u0111\u1ECBnh: Qu\xE9t -> Ch\u1EA5m -> D\xF2 \u2014 ch\u1EC9 c\u1EA7n 1 API key duy nh\u1EA5t)",
     "BEARAPI_API_KEY=",
     "# BEARAPI_BASE_URL=https://api.bearapiai.com/v1",
-    "# BEARAPI_GRADE_MODEL=bear:claude-sonnet-5",
-    "# BEARAPI_VERIFY_MODEL=bear:gpt-5.6-sol",
-    "# BEARAPI_VISION_MODEL=bear:gemini-3.8-flash",
+    "# 3 model m\u1EB7c \u0111\u1ECBnh c\u1EE7a BearAPI (kh\xF4ng c\u1EA7n ch\u1EC9nh n\u1EBFu d\xF9ng c\u1EA5u h\xECnh chu\u1EA9n):",
+    "# BEARAPI_VISION_MODEL=bear:gemini-3.8-flash   (Qu\xE9t OCR \u1EA3nh)",
+    "# BEARAPI_GRADE_MODEL=bear:claude-sonnet-5     (Ch\u1EA5m ch\xEDnh)",
+    "# BEARAPI_VERIFY_MODEL=bear:gpt-5.6-sol        (D\xF2 ph\u1EA3n bi\u1EC7n & d\u1EF1 ph\xF2ng Ch\u1EA5m)",
     "# BEARAPI_GRADE_EFFORT=minimal",
-    "# BEARAPI_VERIFY_EFFORT=minimal",
-    "# BEARAPI_ENABLE_VERIFY=true",
+    "# BEARAPI_VERIFY_MODE=smart",
     "",
     "# Kh\xF3a b\xED m\u1EADt ng\u1EABu nhi\xEAn (t\u1ED1i thi\u1EC3u 32 k\xFD t\u1EF1) \u0111\u1EC3 b\u1EA3o v\u1EC7 c\u1EA5u h\xECnh khi server kh\u1EDFi \u0111\u1ED9ng l\u1EA1i",
     "KEY_ENCRYPTION_SECRET=",
     "# T\xEAn mi\u1EC1n web production c\u1EE7a b\u1EA1n (n\u1EBFu frontend v\xE0 backend kh\xE1c domain)",
     "ALLOWED_ORIGIN=",
     "",
-    "# Legacy Free Providers (\u0111ang t\u1EA1m t\u1EAFt m\u1EB7c \u0111\u1ECBnh; \u0111\u1EB7t ENABLE_LEGACY_FREE_PROVIDERS=true \u0111\u1EC3 b\u1EADt l\u1EA1i)",
-    "# ENABLE_LEGACY_FREE_PROVIDERS=false",
-    "MISTRAL_API_KEY=",
+    "# API Free (T\u1EF1 \u0111\u1ED9ng d\xF9ng cho c\xE1c tab ngo\xE0i Ki\u1EC3m \u0111\u1ECBnh nh\u01B0 Tr\u1EAFc nghi\u1EC7m/Flashcard; n\u1EBFu b\u1ECF tr\u1ED1ng s\u1EBD t\u1EF1 fallback sang BearAPI nh\u1EB9 l\xFAc cold start)",
     "GROQ_API_KEY=",
+    "MISTRAL_API_KEY=",
     "CLOUDFLARE_ACCOUNT_ID=",
     "CLOUDFLARE_API_TOKEN="
   ].join("\n");
@@ -4175,10 +4159,8 @@ ${params.prompt}` : params.prompt;
 // src/server/bearApiProvider.ts
 var DEFAULT_BEARAPI_BASE_URL = "https://api.bearapiai.com/v1";
 var BEARAPI_DEFAULT_GRADE_MODEL = "bear:claude-sonnet-5";
-var BEARAPI_DEFAULT_FALLBACK_GRADE_MODEL = "bear:gpt-6-sol";
 var BEARAPI_DEFAULT_VERIFY_MODEL = "bear:gpt-5.6-sol";
 var BEARAPI_DEFAULT_VISION_MODEL = "bear:gemini-3.8-flash";
-var BEARAPI_DEFAULT_FAST_MODEL = "bear:gemini-3.8-flash";
 var KNOWN_BEARAPI_MODEL_PREFIXES = [
   "claude-",
   "gpt-5",
@@ -4231,7 +4213,7 @@ function getBearApiGradeModel() {
 }
 function getBearApiFallbackGradeModel() {
   const envVal = String(process.env.BEARAPI_FALLBACK_GRADE_MODEL || "").trim();
-  return envVal ? normalizeBearApiModelId(envVal) : BEARAPI_DEFAULT_FALLBACK_GRADE_MODEL;
+  return envVal ? normalizeBearApiModelId(envVal) : getBearApiVerifyModel();
 }
 function getBearApiVerifyModel() {
   const envVal = String(process.env.BEARAPI_VERIFY_MODEL || "").trim();
@@ -4243,7 +4225,7 @@ function getBearApiVisionModel() {
 }
 function getBearApiFastModel() {
   const envVal = String(process.env.BEARAPI_FAST_MODEL || "").trim();
-  return envVal ? normalizeBearApiModelId(envVal) : BEARAPI_DEFAULT_FAST_MODEL;
+  return envVal ? normalizeBearApiModelId(envVal) : getBearApiVisionModel();
 }
 function parseReasoningEffort(raw, fallback) {
   const v = String(raw || "").trim().toLowerCase();
@@ -4258,9 +4240,16 @@ function getBearApiGradeEffort() {
 function getBearApiVerifyEffort() {
   return parseReasoningEffort(process.env.BEARAPI_VERIFY_EFFORT, "minimal");
 }
-function isBearApiVerifyEnabled() {
-  const raw = String(process.env.BEARAPI_ENABLE_VERIFY || "true").trim().toLowerCase();
-  return raw !== "false" && raw !== "0" && raw !== "off";
+function getBearApiVerifyMode() {
+  const legacyEnable = String(process.env.BEARAPI_ENABLE_VERIFY || "").trim().toLowerCase();
+  if (legacyEnable === "false" || legacyEnable === "0" || legacyEnable === "off") {
+    return "off";
+  }
+  const rawMode = String(process.env.BEARAPI_VERIFY_MODE || "").trim().toLowerCase();
+  if (rawMode === "always" || rawMode === "off" || rawMode === "smart") {
+    return rawMode;
+  }
+  return "smart";
 }
 var modelCapabilityCache = /* @__PURE__ */ new Map();
 function buildUserContent2(prompt, images) {
@@ -4317,8 +4306,6 @@ ${params.jsonSchemaHint}` : params.prompt;
     }
     if (opts.includeReasoningEffort && params.reasoningEffort && params.reasoningEffort !== "none") {
       body.reasoning_effort = params.reasoningEffort;
-    } else if (opts.includeReasoningEffort && params.reasoningEffort === "none") {
-      body.reasoning_effort = "none";
     }
     return body;
   };
@@ -4332,7 +4319,7 @@ ${params.jsonSchemaHint}` : params.prompt;
     body: JSON.stringify(body),
     signal: params.signal
   });
-  let useReasoning = !hints.disableReasoningEffort && Boolean(params.reasoningEffort);
+  let useReasoning = !hints.disableReasoningEffort && Boolean(params.reasoningEffort && params.reasoningEffort !== "none");
   let useResponseFormat = !hints.disableResponseFormat && Boolean(params.jsonMode);
   let useSeed = !hints.disableSeed && typeof params.seed === "number";
   let res = await doFetch(
@@ -4441,32 +4428,37 @@ ${params.jsonSchemaHint}` : params.prompt;
 }
 
 // src/server/modelRouter.ts
+var VERIFICATION_CORE_TASKS = /* @__PURE__ */ new Set([
+  "curriculum_extraction",
+  "knowledge_analysis",
+  "completeness_analysis",
+  "claim_validation"
+]);
+function isVerificationCoreTask(taskType) {
+  return VERIFICATION_CORE_TASKS.has(taskType);
+}
 function defaultBearApiModelForTask(taskType) {
   switch (taskType) {
+    case "knowledge_analysis":
+    case "completeness_analysis":
+      return getBearApiGradeModel();
     case "claim_validation":
       return getBearApiVerifyModel();
-    case "subject_classification":
-    case "curriculum_extraction":
-    case "quiz_validation":
-    case "flashcard_generation":
-    case "feedback_analysis":
-      return getBearApiFastModel();
     default:
-      return getBearApiGradeModel();
+      return getBearApiFastModel();
   }
 }
 function defaultBearApiFallbackForTask(taskType, excludeModel) {
-  const candidates = taskType === "claim_validation" ? [getBearApiFastModel(), getBearApiFallbackGradeModel(), getBearApiGradeModel()] : taskType === "subject_classification" || taskType === "curriculum_extraction" || taskType === "quiz_validation" || taskType === "flashcard_generation" || taskType === "feedback_analysis" ? [getBearApiVerifyModel(), getBearApiGradeModel(), getBearApiFastModel()] : [getBearApiFallbackGradeModel(), getBearApiVerifyModel(), getBearApiFastModel()];
+  const candidates = taskType === "claim_validation" ? [getBearApiFastModel(), getBearApiGradeModel()] : taskType === "knowledge_analysis" || taskType === "completeness_analysis" ? [getBearApiFallbackGradeModel(), getBearApiVerifyModel(), getBearApiFastModel()] : [getBearApiGradeModel(), getBearApiVerifyModel(), getBearApiFastModel()];
   return candidates.find((m) => m !== excludeModel) || getBearApiFastModel();
 }
-function isLegacyMistralActive() {
-  return isLegacyFreeProvidersEnabled() && isMistralConfigured();
-}
-function isLegacyGroqActive() {
-  return isLegacyFreeProvidersEnabled() && isGroqConfigured();
-}
-function isLegacyCloudflareActive() {
-  return isLegacyFreeProvidersEnabled() && isCloudflareConfigured();
+function isFreeProviderActiveForTask(provider, taskType) {
+  const configured = provider === "mistral" ? isMistralConfigured() : provider === "groq" ? isGroqConfigured() : isCloudflareConfigured();
+  if (!configured) return false;
+  if (taskType && isVerificationCoreTask(taskType)) {
+    return isLegacyFreeProvidersEnabled();
+  }
+  return true;
 }
 function defaultMistralRescueModelForTask(taskType) {
   switch (taskType) {
@@ -4629,9 +4621,9 @@ function getProviderHealthSnapshot() {
   };
   return {
     bearapi: build("bearapi", isBearApiConfigured()),
-    mistral: build("mistral", isLegacyMistralActive()),
-    groq: build("groq", isLegacyGroqActive()),
-    cloudflare: build("cloudflare", isLegacyCloudflareActive())
+    mistral: build("mistral", isMistralConfigured()),
+    groq: build("groq", isGroqConfigured()),
+    cloudflare: build("cloudflare", isCloudflareConfigured())
   };
 }
 function clearAiResponseCache() {
@@ -4691,75 +4683,97 @@ async function withExponentialBackoff(fn, maxRetries = 2) {
     }
   }
 }
-function isModelProviderConfigured(modelId) {
+function isModelProviderConfigured(modelId, taskType) {
   if (isBearApiModelId(modelId)) return isBearApiConfigured();
-  if (isGroqModelId(modelId)) return isLegacyGroqActive();
-  if (isCloudflareModelId(modelId)) return isLegacyCloudflareActive();
-  if (isMistralModelId(modelId)) return isLegacyMistralActive();
-  return isBearApiConfigured() || isLegacyMistralActive();
+  if (isGroqModelId(modelId)) return isFreeProviderActiveForTask("groq", taskType);
+  if (isCloudflareModelId(modelId)) return isFreeProviderActiveForTask("cloudflare", taskType);
+  if (isMistralModelId(modelId)) return isFreeProviderActiveForTask("mistral", taskType);
+  return isBearApiConfigured() || isFreeProviderActiveForTask("mistral", taskType);
 }
-function isModelProviderHealthy(modelId) {
-  return isModelProviderConfigured(modelId) && !isProviderCoolingDown(getProviderForModel(modelId));
+function isModelProviderHealthy(modelId, taskType) {
+  return isModelProviderConfigured(modelId, taskType) && !isProviderCoolingDown(getProviderForModel(modelId));
 }
 function pickConfiguredProviderModel(taskType, preferredModel, activeModel, excludeModel) {
   const normPreferred = normalizeSupportedModelId(preferredModel);
   const normActive = normalizeSupportedModelId(activeModel);
-  if (isBearApiConfigured() && !isProviderCoolingDown("bearapi")) {
+  const coreVerification = isVerificationCoreTask(taskType);
+  const pickHealthyFree = () => {
+    const order = coreVerification ? ["mistral", "groq", "cloudflare"] : ["groq", "mistral", "cloudflare"];
+    for (const prov of order) {
+      if (!isFreeProviderActiveForTask(prov, taskType) || isProviderCoolingDown(prov)) continue;
+      if (prov === "mistral") {
+        const m = defaultMistralRescueModelForTask(taskType);
+        if (m !== excludeModel) return m;
+        return m === MISTRAL_PRIMARY_MODEL ? MISTRAL_FAST_MODEL : MISTRAL_PRIMARY_MODEL;
+      }
+      if (prov === "groq") {
+        const g = defaultGroqRescueModelForTask(taskType);
+        if (g !== excludeModel) return g;
+        return g === GROQ_RESCUE_MODEL_STRONG ? GROQ_RESCUE_MODEL_FAST : GROQ_VISION_MODEL;
+      }
+      const c = defaultCloudflareRescueModelForTask(taskType);
+      if (c !== excludeModel) return c;
+      return c === CF_RESCUE_MODEL_STRONG ? CF_RESCUE_MODEL_FAST : CF_RESCUE_MODEL_STRONG;
+    }
+    return null;
+  };
+  const pickAnyConfiguredFree = () => {
+    const order = coreVerification ? ["mistral", "groq", "cloudflare"] : ["groq", "mistral", "cloudflare"];
+    for (const prov of order) {
+      if (!isFreeProviderActiveForTask(prov, taskType)) continue;
+      if (prov === "mistral") {
+        const m = defaultMistralRescueModelForTask(taskType);
+        if (m !== excludeModel) return m;
+        return m === MISTRAL_PRIMARY_MODEL ? MISTRAL_FAST_MODEL : MISTRAL_PRIMARY_MODEL;
+      }
+      if (prov === "groq") {
+        const g = defaultGroqRescueModelForTask(taskType);
+        if (g !== excludeModel) return g;
+        return g === GROQ_RESCUE_MODEL_STRONG ? GROQ_RESCUE_MODEL_FAST : GROQ_VISION_MODEL;
+      }
+      const c = defaultCloudflareRescueModelForTask(taskType);
+      if (c !== excludeModel) return c;
+      return c === CF_RESCUE_MODEL_STRONG ? CF_RESCUE_MODEL_FAST : CF_RESCUE_MODEL_STRONG;
+    }
+    return null;
+  };
+  const pickBearApi = () => {
     if (isBearApiModelId(normPreferred) && normPreferred !== excludeModel) {
       return normPreferred;
     }
     const bearTaskModel = defaultBearApiModelForTask(taskType);
     if (bearTaskModel !== excludeModel) return bearTaskModel;
     return defaultBearApiFallbackForTask(taskType, excludeModel);
+  };
+  if (coreVerification) {
+    if (isBearApiConfigured() && !isProviderCoolingDown("bearapi")) {
+      return pickBearApi();
+    }
+    if (isModelProviderHealthy(normPreferred, taskType) && normPreferred !== excludeModel) {
+      return normPreferred;
+    }
+    if (isModelProviderHealthy(normActive, taskType) && normActive !== excludeModel) {
+      return normActive;
+    }
+    const healthyFree2 = pickHealthyFree();
+    if (healthyFree2) return healthyFree2;
+    if (isBearApiConfigured()) return pickBearApi();
+    const anyFree2 = pickAnyConfiguredFree();
+    if (anyFree2) return anyFree2;
+    return isLegacyFreeProvidersEnabled() ? normPreferred : defaultBearApiModelForTask(taskType);
   }
-  if (isModelProviderHealthy(normPreferred) && normPreferred !== excludeModel) {
+  if (!isBearApiModelId(normPreferred) && isModelProviderHealthy(normPreferred, taskType) && normPreferred !== excludeModel) {
     return normPreferred;
   }
-  if (isModelProviderHealthy(normActive) && normActive !== excludeModel) {
-    return normActive;
+  const healthyFree = pickHealthyFree();
+  if (healthyFree) return healthyFree;
+  if (isBearApiConfigured() && !isProviderCoolingDown("bearapi")) {
+    return pickBearApi();
   }
-  if (isLegacyMistralActive() && !isProviderCoolingDown("mistral")) {
-    const mistralPrimary = defaultMistralRescueModelForTask(taskType);
-    if (mistralPrimary !== excludeModel) return mistralPrimary;
-    return mistralPrimary === MISTRAL_PRIMARY_MODEL ? MISTRAL_FAST_MODEL : MISTRAL_PRIMARY_MODEL;
-  }
-  if (isLegacyGroqActive() && !isProviderCoolingDown("groq")) {
-    const groqPrimary = defaultGroqRescueModelForTask(taskType);
-    if (groqPrimary !== excludeModel) return groqPrimary;
-    return groqPrimary === GROQ_RESCUE_MODEL_STRONG ? GROQ_RESCUE_MODEL_FAST : GROQ_VISION_MODEL;
-  }
-  if (isLegacyCloudflareActive() && !isProviderCoolingDown("cloudflare")) {
-    const cfPrimary = defaultCloudflareRescueModelForTask(taskType);
-    if (cfPrimary !== excludeModel) return cfPrimary;
-    return cfPrimary === CF_RESCUE_MODEL_STRONG ? CF_RESCUE_MODEL_FAST : CF_RESCUE_MODEL_STRONG;
-  }
-  if (isBearApiConfigured()) {
-    const bearTaskModel = defaultBearApiModelForTask(taskType);
-    if (bearTaskModel !== excludeModel) return bearTaskModel;
-    return defaultBearApiFallbackForTask(taskType, excludeModel);
-  }
-  if (isModelProviderConfigured(normPreferred) && normPreferred !== excludeModel) {
-    return normPreferred;
-  }
-  if (isModelProviderConfigured(normActive) && normActive !== excludeModel) {
-    return normActive;
-  }
-  if (isLegacyMistralActive()) {
-    const mistralPrimary = defaultMistralRescueModelForTask(taskType);
-    if (mistralPrimary !== excludeModel) return mistralPrimary;
-    return mistralPrimary === MISTRAL_PRIMARY_MODEL ? MISTRAL_FAST_MODEL : MISTRAL_PRIMARY_MODEL;
-  }
-  if (isLegacyGroqActive()) {
-    const groqPrimary = defaultGroqRescueModelForTask(taskType);
-    if (groqPrimary !== excludeModel) return groqPrimary;
-    return groqPrimary === GROQ_RESCUE_MODEL_STRONG ? GROQ_RESCUE_MODEL_FAST : GROQ_VISION_MODEL;
-  }
-  if (isLegacyCloudflareActive()) {
-    const cfPrimary = defaultCloudflareRescueModelForTask(taskType);
-    if (cfPrimary !== excludeModel) return cfPrimary;
-    return cfPrimary === CF_RESCUE_MODEL_STRONG ? CF_RESCUE_MODEL_FAST : CF_RESCUE_MODEL_STRONG;
-  }
-  return isLegacyFreeProvidersEnabled() ? normPreferred : defaultBearApiModelForTask(taskType);
+  const anyFree = pickAnyConfiguredFree();
+  if (anyFree) return anyFree;
+  if (isBearApiConfigured()) return pickBearApi();
+  return normPreferred;
 }
 function resolveModelForTask(taskType, config, consumeOverride) {
   const taskCfg = config.taskModels?.[taskType] || DEFAULT_TASK_MODELS[taskType];
@@ -4776,7 +4790,7 @@ function resolveModelForTask(taskType, config, consumeOverride) {
   let fallbackModelId = normalizeSupportedModelId(
     taskCfg.fallbackModel || UNIFIED_FALLBACK_MODEL
   );
-  if (isBearApiConfigured() && !isLegacyFreeProvidersEnabled()) {
+  if (isVerificationCoreTask(taskType) && isBearApiConfigured() && !isLegacyFreeProvidersEnabled()) {
     if (!isBearApiModelId(modelId)) {
       modelId = defaultBearApiModelForTask(taskType);
     }
@@ -4784,10 +4798,10 @@ function resolveModelForTask(taskType, config, consumeOverride) {
       fallbackModelId = defaultBearApiFallbackForTask(taskType, modelId);
     }
   }
-  if (!isModelProviderHealthy(modelId)) {
+  if (!isModelProviderHealthy(modelId, taskType)) {
     modelId = pickConfiguredProviderModel(taskType, modelId, activeFallbackDefault);
   }
-  if (!isModelProviderHealthy(fallbackModelId) || fallbackModelId === modelId) {
+  if (!isModelProviderHealthy(fallbackModelId, taskType) || fallbackModelId === modelId) {
     fallbackModelId = pickConfiguredProviderModel(
       taskType,
       fallbackModelId,
@@ -4801,7 +4815,7 @@ function resolveModelForTask(taskType, config, consumeOverride) {
     fallbackModelId,
     enableFallback: taskCfg.enableFallback !== false,
     usedOverride,
-    promptVersion: taskCfg.promptVersion || "v4.2_3provider",
+    promptVersion: taskCfg.promptVersion || "v5.0_bearapi_hybrid",
     configVersion: config.configVersion || 1
   };
 }
@@ -4828,10 +4842,10 @@ async function executeRoutedAiTask(params) {
   });
   let requestedModel = preferredPrimaryModelId ? normalizeSupportedModelId(preferredPrimaryModelId) : decision.modelId;
   let fallbackModelId = preferredFallbackModelId ? normalizeSupportedModelId(preferredFallbackModelId) : decision.fallbackModelId;
-  if (!strictModelLock && !isModelProviderHealthy(requestedModel)) {
+  if (!strictModelLock && !isModelProviderHealthy(requestedModel, taskType)) {
     requestedModel = pickConfiguredProviderModel(taskType, requestedModel, decision.modelId);
   }
-  if (!strictModelLock && (!isModelProviderHealthy(fallbackModelId) || fallbackModelId === requestedModel)) {
+  if (!strictModelLock && (!isModelProviderHealthy(fallbackModelId, taskType) || fallbackModelId === requestedModel)) {
     fallbackModelId = pickConfiguredProviderModel(
       taskType,
       fallbackModelId,
@@ -4896,8 +4910,8 @@ async function executeRoutedAiTask(params) {
       };
     }
   }
-  const canFallback = !strictModelLock && decision.enableFallback && Boolean(fallbackModelId) && fallbackModelId !== requestedModel && isModelProviderConfigured(fallbackModelId);
-  const primaryUnconfigured = !isModelProviderConfigured(requestedModel);
+  const canFallback = !strictModelLock && decision.enableFallback && Boolean(fallbackModelId) && fallbackModelId !== requestedModel && isModelProviderConfigured(fallbackModelId, taskType);
+  const primaryUnconfigured = !isModelProviderConfigured(requestedModel, taskType);
   const finalizeSuccess = (result, executedModel, usedFallback, startMs) => {
     const meta = extractExecutionMeta?.(result);
     const actualModel = (meta?.actualModel || executedModel).trim();
@@ -5036,28 +5050,29 @@ async function executeRoutedAiTask(params) {
         }
       }
       if (allowCrossProviderRescue && !isBudgetExhausted()) {
-        const rescueHops = [
-          {
-            provider: "bearapi",
-            configured: isBearApiConfigured(),
-            modelId: defaultBearApiModelForTask(taskType)
-          },
+        const freeHops = [
           {
             provider: "groq",
-            configured: isLegacyGroqActive(),
+            configured: isFreeProviderActiveForTask("groq", taskType),
             modelId: groqRescueModelId || defaultGroqRescueModelForTask(taskType)
           },
           {
-            provider: "cloudflare",
-            configured: isLegacyCloudflareActive(),
-            modelId: defaultCloudflareRescueModelForTask(taskType)
+            provider: "mistral",
+            configured: isFreeProviderActiveForTask("mistral", taskType),
+            modelId: defaultMistralRescueModelForTask(taskType)
           },
           {
-            provider: "mistral",
-            configured: isLegacyMistralActive(),
-            modelId: defaultMistralRescueModelForTask(taskType)
+            provider: "cloudflare",
+            configured: isFreeProviderActiveForTask("cloudflare", taskType),
+            modelId: defaultCloudflareRescueModelForTask(taskType)
           }
         ];
+        const bearHop = {
+          provider: "bearapi",
+          configured: isBearApiConfigured(),
+          modelId: defaultBearApiModelForTask(taskType)
+        };
+        const rescueHops = isVerificationCoreTask(taskType) ? [bearHop, ...freeHops] : [...freeHops, bearHop];
         for (const hop of rescueHops) {
           if (isBudgetExhausted()) break;
           if (!hop.configured || triedProviders.has(hop.provider) || isProviderCoolingDown(hop.provider)) {
@@ -5874,8 +5889,8 @@ function mergeTaskModels(base, patch, upgradeLegacyPreV42 = false) {
   const merged = {};
   for (const taskKey of Object.keys(DEFAULT_TASK_MODELS)) {
     const incomingPatch = patch?.[taskKey];
-    const isLegacyPreV42 = upgradeLegacyPreV42 && (!incomingPatch?.promptVersion || incomingPatch.promptVersion !== "v4.2_3provider");
-    if (isLegacyPreV42) {
+    const isLegacyPreV50 = upgradeLegacyPreV42 && (!incomingPatch?.promptVersion || incomingPatch.promptVersion !== TASK_MODELS_SCHEMA_VERSION);
+    if (isLegacyPreV50) {
       merged[taskKey] = {
         ...DEFAULT_TASK_MODELS[taskKey]
       };
@@ -5885,7 +5900,7 @@ function mergeTaskModels(base, patch, upgradeLegacyPreV42 = false) {
       ...DEFAULT_TASK_MODELS[taskKey],
       ...base?.[taskKey] || {},
       ...incomingPatch || {},
-      promptVersion: "v4.2_3provider"
+      promptVersion: TASK_MODELS_SCHEMA_VERSION
     };
     merged[taskKey] = {
       ...combined,
@@ -5911,7 +5926,7 @@ async function loadAuthoritativeAiConfig(idToken, forceRefresh = false) {
       if (remote && typeof remote.enabled === "boolean") {
         const remoteTasks = remote.taskModels || {};
         const hasLegacyPreV42Tasks = Object.keys(DEFAULT_TASK_MODELS).some(
-          (k) => !remoteTasks[k]?.promptVersion || remoteTasks[k]?.promptVersion !== "v4.2_3provider"
+          (k) => !remoteTasks[k]?.promptVersion || remoteTasks[k]?.promptVersion !== TASK_MODELS_SCHEMA_VERSION
         );
         const migratedTaskModels = mergeTaskModels(
           authoritativeAiConfig.taskModels,
@@ -8682,9 +8697,10 @@ function normalizeJsonEscapeAndControlChars(jsonCandidate) {
   return out.replace(/,\s*([}\]])/g, "$1");
 }
 var DETERMINISTIC_GRADING_SEED = 20261123;
-var GRADING_PROMPT_VERSION = "v4.9_bearapi_singlepass_low_effort";
+var GRADING_PROMPT_VERSION = "v4.9.1_bearapi_token_lean";
 var MAX_STUDENT_GRADING_CHARS = 48e3;
 var MAX_TEXTBOOK_GRADING_CHARS = 24e3;
+var BEARAPI_SINGLEPASS_TEXTBOOK_MAX_CHARS = 8e3;
 function parseAndValidateKnowledgeEvalJson(rawText) {
   const trimmed = (rawText || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   if (!trimmed || trimmed === "{}") {
@@ -9374,8 +9390,8 @@ var KnowledgeAnalysisService = class {
     const formattedStudentBlocks = pages.map((p) => {
       const blocksStr = p.blocks.map((b) => {
         const showLowConfTag = !ocrConfirmed && b.confidence < OCR_BLOCK_LOW_CONFIDENCE_THRESHOLD;
-        const confTag = showLowConfTag ? ` | ocrConf=${b.confidence.toFixed(2)}` : "";
-        return `[blockId=${b.blockId} | page=${p.pageNumber}${confTag}] ${b.extractedText}`;
+        const confTag = showLowConfTag ? `|ocrConf=${b.confidence.toFixed(2)}` : "";
+        return `[${b.blockId}${confTag}] ${b.extractedText}`;
       }).join("\n");
       return `--- TRANG ${p.pageNumber} ---
 ${blocksStr}`;
@@ -9467,7 +9483,7 @@ ${h.chunk.content}`
         readOnlyContext ? `=== NG\u1EEE C\u1EA2NH TO\xC0N B\xC0I (CH\u1EC8 \u0110\u1ECCC \u2014 KH\xD4NG CH\u1EA4M) ===
 ${readOnlyContext}
 ` : "",
-        isScopedCluster ? `=== PH\u1EA6N \u0110\u01AF\u1EE2C GIAO CH\u1EA4M (${partNote || "C\u1EE5m"}) ===` : "=== T\xC0I LI\u1EC6U H\u1ECCC SINH ===",
+        isScopedCluster ? `=== PH\u1EA6N \u0110\u01AF\u1EE2C GIAO CH\u1EA4M (${partNote || "C\u1EE5m"}) \u2014 m\xE3 \u0111\u1EA7u d\xF2ng [pX_bY] l\xE0 blockId ===` : "=== T\xC0I LI\u1EC6U H\u1ECCC SINH (m\xE3 \u0111\u1EA7u d\xF2ng [pX_bY] l\xE0 blockId) ===",
         studentBodyText,
         "",
         "=== SGK THAM CHI\u1EBEU ===",
@@ -9481,8 +9497,20 @@ ${readOnlyContext}
       verifyApiCount: 1,
       scanApiCount: 1
     };
-    const analysisPrompt = buildGradingPrompt(studentSlice);
-    const gradeSchemaHint = '{"claims":[{"blockId":"...","sourcePage":1,"sourceText":"nguy\xEAn v\u0103n t\u1EEB b\xE0i h\u1ECDc sinh","chapter":"...","concept":"...","importanceWeight":1|2|3,"evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"\u0110\xFAng chu\u1EA9n. (n\u1EBFu CORRECT) ho\u1EB7c gi\u1EA3i th\xEDch l\u1ED7i \u226425 t\u1EEB","correctKnowledge":"(b\u1ECF tr\u1ED1ng n\u1EBFu CORRECT; n\xEAu ki\u1EBFn th\u1EE9c \u0111\xFAng \u226430 t\u1EEB n\u1EBFu sai/thi\u1EBFu)","errorSpan":"(ch\u1EC9 khi INCORRECT/PARTIALLY_CORRECT: tr\xEDch nguy\xEAn v\u0103n c\u1EE5m sai/thi\u1EBFu)","contextBefore":"(tu\u1EF3 ch\u1ECDn 5-15 k\xFD t\u1EF1)","contextAfter":"(tu\u1EF3 ch\u1ECDn 5-15 k\xFD t\u1EF1)","shortFix":"(ch\u1EC9 khi sai/thi\u1EBFu: c\xE2u s\u1EEDa \u226418 t\u1EEB)","suggestedFix":"(ch\u1EC9 khi sai/thi\u1EBFu)","matchedChunkId":"...","matchedExcerpt":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","referenceExcerpt":"...","referencePage":1,"matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
+    const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
+    const rawConfiguredProviders = {
+      bearapi: isBearApiConfigured(),
+      mistral: legacyFreeEnabled && isMistralConfigured(),
+      cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
+      groq: legacyFreeEnabled && isGroqConfigured()
+    };
+    const useBearApiPrimary = rawConfiguredProviders.bearapi || !legacyFreeEnabled;
+    const forceBearApiSinglePass = useBearApiPrimary && pages.length <= 4 && formattedStudentBlocks.length <= 18e3;
+    const singlePassTextbookSlice = forceBearApiSinglePass && textbookSlice.length > BEARAPI_SINGLEPASS_TEXTBOOK_MAX_CHARS ? textbookSlice.slice(0, BEARAPI_SINGLEPASS_TEXTBOOK_MAX_CHARS) : textbookSlice;
+    const analysisPrompt = buildGradingPrompt(studentSlice, {
+      clusterTextbookSlice: singlePassTextbookSlice
+    });
+    const gradeSchemaHint = '{"claims":[{"blockId":"p1_b1","sourcePage":1,"sourceText":"...","chapter":"...","concept":"...","importanceWeight":1|2|3,"evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"...","correctKnowledge":"...","errorSpan":"...","contextBefore":"...","contextAfter":"...","shortFix":"...","suggestedFix":"...","matchedChunkId":"...","matchedExcerpt":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","referenceExcerpt":"...","referencePage":1,"matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
     const adaptiveModeKey = gradingClusters.length >= 2 ? `split_3tier_${gradingClusters.length}clusters` : "single_3tier_1cluster";
     const fullStudentTextHash = crypto6.createHash("sha256").update(formattedStudentBlocks, "utf8").digest("hex");
     const fullPromptHash = crypto6.createHash("sha256").update(analysisPrompt, "utf8").digest("hex");
@@ -9508,13 +9536,6 @@ ${readOnlyContext}
       }),
       "utf8"
     ).digest("hex");
-    const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
-    const rawConfiguredProviders = {
-      bearapi: isBearApiConfigured(),
-      mistral: legacyFreeEnabled && isMistralConfigured(),
-      cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
-      groq: legacyFreeEnabled && isGroqConfigured()
-    };
     const healthyConfiguredProviders = {
       bearapi: rawConfiguredProviders.bearapi && !isProviderCoolingDown("bearapi"),
       mistral: rawConfiguredProviders.mistral && !isProviderCoolingDown("mistral"),
@@ -9529,7 +9550,7 @@ ${readOnlyContext}
         config: effectiveConfig,
         idToken,
         strictModelLock,
-        allowGroqRescue: !strictModelLock,
+        allowGroqRescue: !strictModelLock && !useBearApiPrimary,
         preferredPrimaryModelId: slotParams.preferredPrimaryModelId,
         preferredFallbackModelId: slotParams.preferredFallbackModelId,
         overallTimeoutMs: slotParams.overallTimeoutMs,
@@ -9582,12 +9603,10 @@ ${readOnlyContext}
     const gradeModelsUsed = [];
     const gradeProvidersUsed = [];
     const configuredKnowledgeTask = effectiveConfig.taskModels?.knowledge_analysis;
-    const useBearApiPrimary = rawConfiguredProviders.bearapi || !legacyFreeEnabled;
     const rawSlot1Primary = configuredKnowledgeTask?.defaultModel?.trim() || "";
     const rawSlot1Fallback = configuredKnowledgeTask?.fallbackModel?.trim() || "";
     const configuredSlot1Primary = useBearApiPrimary ? isBearApiModelId(rawSlot1Primary) ? rawSlot1Primary : getBearApiGradeModel() : rawSlot1Primary || MISTRAL_GRADE_MODEL;
     const configuredSlot1Fallback = useBearApiPrimary ? isBearApiModelId(rawSlot1Fallback) && rawSlot1Fallback !== configuredSlot1Primary ? rawSlot1Fallback : getBearApiFallbackGradeModel() : rawSlot1Fallback || GROQ_GRADE_FALLBACK_MODEL;
-    const forceBearApiSinglePass = useBearApiPrimary && pages.length <= 4 && formattedStudentBlocks.length <= 18e3;
     if (gradingClusters.length >= 2 && !forceBearApiSinglePass) {
       const slot1Primary = configuredSlot1Primary;
       const slot1Fallback = configuredSlot1Fallback;
@@ -9877,7 +9896,7 @@ ${h.chunk.content}`
         evidences
       };
     });
-    const verifySchemaHint = '{"adjustments":[{"claimIndex":0,"claimId":"...","previousStatus":"CORRECT","evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|UNVERIFIED|AMBIGUOUS|OCR_UNCERTAIN|OUT_OF_SCOPE","reason":"l\xFD do c\u1EE5 th\u1EC3","evidenceBasis":"c\u0103n c\u1EE9 khoa h\u1ECDc/SGK c\u1EE5 th\u1EC3","blockId":"...","sourceText":"...","errorSpan":"tr\xEDch nguy\xEAn v\u0103n t\u1EEB b\xE0i h\u1ECDc sinh","contextBefore":"...","contextAfter":"...","shortFix":"...","explanation":"...","correctKnowledge":"...","suggestedFix":"..."}]}';
+    const verifySchemaHint = '{"adjustments":[{"claimIndex":0,"claimId":"...","previousStatus":"CORRECT","evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|UNVERIFIED|AMBIGUOUS|OCR_UNCERTAIN|OUT_OF_SCOPE","reason":"...","evidenceBasis":"...","blockId":"p1_b1","sourceText":"...","errorSpan":"...","contextBefore":"...","contextAfter":"...","shortFix":"...","explanation":"...","correctKnowledge":"...","suggestedFix":"..."}]}';
     const verifyModelsUsed = [];
     let verifyExecutedApiCount = 0;
     let verifyAdjustmentsCount = 0;
@@ -9926,24 +9945,35 @@ ${h.chunk.content}`
         configuredProviders,
         slot1VerifyModel: verifyParams.slot1VerifyModel
       });
-      const fullClaimsPayload = verifyParams.indexedClaims.map(({ index, claim }) => ({
-        claimIndex: index,
-        claimId: claim.claimId,
-        blockId: claim.blockId || "",
-        sourcePage: claim.sourcePage,
-        sourceText: (claim.sourceText || "").slice(0, 220),
-        evaluationStatus: claim.evaluationStatus,
-        ...claim.errorSpan ? { errorSpan: claim.errorSpan } : {},
-        ...claim.shortFix ? { shortFix: claim.shortFix.slice(0, 120) } : {},
-        explanation: (claim.explanation || "").slice(0, 140)
-      }));
+      const fullClaimsPayload = verifyParams.indexedClaims.map(({ index, claim }) => {
+        if (claim.evaluationStatus === "CORRECT") {
+          return {
+            claimIndex: index,
+            claimId: claim.claimId,
+            blockId: claim.blockId || "",
+            sourcePage: claim.sourcePage,
+            evaluationStatus: claim.evaluationStatus
+          };
+        }
+        return {
+          claimIndex: index,
+          claimId: claim.claimId,
+          blockId: claim.blockId || "",
+          sourcePage: claim.sourcePage,
+          sourceText: (claim.sourceText || "").slice(0, 180),
+          evaluationStatus: claim.evaluationStatus,
+          ...claim.errorSpan ? { errorSpan: claim.errorSpan } : {},
+          ...claim.shortFix ? { shortFix: claim.shortFix.slice(0, 120) } : {},
+          explanation: (claim.explanation || "").slice(0, 140)
+        };
+      });
       const verifyPrompt = [
-        `T\u1EA7ng 3 \u2014 CHUY\xCAN GIA PH\u1EA2N BI\u1EC6N & S\u0102N L\u1ED6I B\u1ECE S\xD3T \u0110\u1ED8C L\u1EACP (${subjectName} l\u1EDBp ${grade}).`,
-        'C\u1EA2NH B\xC1O: T\u1EA7ng Ch\u1EA5m tr\u01B0\u1EDBc r\u1EA5t hay m\u1EAFc l\u1ED7i "c\u1EA3 n\u1EC3" (\u0111\xF3ng d\u1EA5u CORRECT h\xE0ng lo\u1EA1t cho c\xE1c \u0111o\u1EA1n vi\u1EBFt tr\xF4i ch\u1EA3y nh\u01B0ng th\u1EF1c ch\u1EA5t sai c\xF4ng th\u1EE9c/d\u1EA5u/\u0111\u01A1n v\u1ECB/\u0111\u1ECBnh ngh\u0129a ho\u1EB7c thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng c\u1ED1t l\xF5i). H\xE3y \u0110\u1ECCC K\u1EF8 T\u1EEANG BLOCK trong "B\xC0I L\xC0M NGUY\xCAN B\u1EA2N" v\xE0 r\xE0 ng\u01B0\u1EE3c l\u1EA1i "CLAIMS \u0110\xC3 CH\u1EA4M":',
-        '1) TRUY T\xCCM L\u1ED6I SAI B\u1ECA L\u1ECCT (CORRECT \u2192 INCORRECT ho\u1EB7c th\xEAm m\u1EDBi claimIndex: -1): T\u1EF1 ki\u1EC3m ng\u01B0\u1EE3c m\u1ECDi c\xF4ng th\u1EE9c (d\u1EA5u +/-, h\u1EC7 s\u1ED1, s\u1ED1 m\u0169, sin/cos), \u0111\u01A1n v\u1ECB \u0111o SI, quy \u0111\u1ED5i \u0111\u01A1n v\u1ECB/h\u1EC7 \u0111\u1EBFm, \u0111\u1ECBnh ngh\u0129a & quy t\u1EAFc \u0111\u1EA3o chi\u1EC1u, b\u1EA3n ch\u1EA5t \u0111\u1ECBnh lu\u1EADt khoa h\u1ECDc, giao th\u1EE9c/chu\u1EA9n k\u1EF9 thu\u1EADt, c\xFA ph\xE1p/ch\u1EC9 s\u1ED1/c\u1EADn l\u1EADp tr\xECnh v\xE0 k\u1EBFt qu\u1EA3 t\xEDnh trong v\xED d\u1EE5. N\u1EBFu th\u1EA5y sai b\u1EA3n ch\u1EA5t m\xE0 t\u1EA7ng ch\u1EA5m ghi CORRECT ho\u1EB7c b\u1ECF qua \u2192 B\u1EAET BU\u1ED8C \u0111\u01B0a v\xE0o "adjustments" k\xE8m previousStatus \u0111\xFAng, evaluationStatus="INCORRECT", errorSpan NGUY\xCAN V\u0102N t\u1EEB b\xE0i, shortFix chu\u1EA9n (\u226418 t\u1EEB), explanation, correctKnowledge, reason, evidenceBasis.',
-        '2) TRUY T\xCCM L\u1ED6I THI\u1EBEU \u0110I\u1EC0U KI\u1EC6N / TR\u01AF\u1EDCNG H\u1EE2P C\u1ED0T L\xD5I (CORRECT \u2192 PARTIALLY_CORRECT ho\u1EB7c claimIndex: -1): N\u1EBFu m\u1ED9t \u0111\u1ECBnh ngh\u0129a, c\xF4ng th\u1EE9c, \u0111\u1ECBnh lu\u1EADt, ph\u01B0\u01A1ng ph\xE1p ho\u1EB7c c\u1EA5u tr\xFAc thu\u1EADt to\xE1n thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng b\u1EAFt bu\u1ED9c, thi\u1EBFu tr\u01B0\u1EDDng h\u1EE3p bi\xEAn, thi\u1EBFu ph\u01B0\u01A1ng/chi\u1EC1u hay quy t\u1EAFc tr\u1ECDng t\xE2m m\xE0 TO\xC0N B\u1ED8 B\xC0I L\xC0M KH\xD4NG N\xCAU \u2192 B\u1EAET BU\u1ED8C \u0111\u01B0a v\xE0o "adjustments" v\u1EDBi evaluationStatus="PARTIALLY_CORRECT", errorSpan nguy\xEAn v\u0103n c\xE2u b\u1ECB thi\u1EBFu v\xE0 shortFix n\xEAu r\xF5 \xFD c\u1EA7n b\u1ED5 sung.',
-        "3) S\u1EECA M\xC2U THU\u1EAAN & LI\xCAN K\u1EBET XUY\xCAN TRANG: N\u1EBFu errorSpan b\u1ECB \u0111i\u1EC1n nh\u1EA7m \u0111\xE1p \xE1n \u0111\xFAng thay v\xEC c\u1EE5m sai nguy\xEAn v\u0103n th\xEC s\u1EEDa v\u1EC1 nguy\xEAn v\u0103n. CH\u1EC8 n\xE2ng PARTIALLY_CORRECT/MISSING l\xEAn CORRECT n\u1EBFu ch\u1EE9ng minh \u0111\u01B0\u1EE3c blockId kh\xE1c trong b\xE0i TH\u1EF0C S\u1EF0 \u0111\xE3 n\xEAu \u0111\xFAng \u0111i\u1EC1u ki\u1EC7n \u0111\xF3. C\u1EA4M h\u1EA1 INCORRECT xu\u1ED1ng CORRECT n\u1EBFu kh\xF4ng c\xF3 evidenceBasis khoa h\u1ECDc ch\u1EAFc ch\u1EAFn.",
-        '4) CH\u1EC8 tr\u1EA3 v\u1EC1 c\xE1c m\u1EE5c th\u1EF1c s\u1EF1 c\u1EA7n ch\u1EC9nh/b\u1ED5 sung trong "adjustments" (n\xE9n g\u1ECDn, m\u1ED7i reason/explanation \u226425 t\u1EEB). Ch\u1EC9 tr\u1EA3 {"adjustments":[]} sau khi \u0111\xE3 ki\u1EC3m ch\u1EE9ng t\u1EEBng block, t\u1EEBng c\xF4ng th\u1EE9c v\xE0 t\u1EEBng \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng m\xE0 kh\xF4ng ph\xE1t hi\u1EC7n b\u1EA5t k\u1EF3 l\u1ED7i n\xE0o.',
+        `T\u1EA7ng 3 \u2014 PH\u1EA2N BI\u1EC6N & S\u0102N L\u1ED6I B\u1ECE S\xD3T \u0110\u1ED8C L\u1EACP (${subjectName} l\u1EDBp ${grade}).`,
+        '\u0110\u1ECCC K\u1EF8 "B\xC0I L\xC0M NGUY\xCAN B\u1EA2N" v\xE0 r\xE0 ng\u01B0\u1EE3c "CLAIMS \u0110\xC3 CH\u1EA4M" (m\u1EC7nh \u0111\u1EC1 CORRECT ch\u1EC9 li\u1EC7t k\xEA blockId \u0111\u1EC3 ti\u1EBFt ki\u1EC7m token \u2014 h\xE3y \u0111\u1ECDc tr\u1EF1c ti\u1EBFp text \u1EDF blockId t\u01B0\u01A1ng \u1EE9ng):',
+        '1) S\u0102N L\u1ED6I SAI B\u1ECA L\u1ECCT (CORRECT \u2192 INCORRECT ho\u1EB7c claimIndex: -1): Ki\u1EC3m ng\u01B0\u1EE3c c\xF4ng th\u1EE9c (d\u1EA5u/h\u1EC7 s\u1ED1/s\u1ED1 m\u0169/sin-cos), \u0111\u01A1n v\u1ECB SI, quy \u0111\u1ED5i \u0111\u01A1n v\u1ECB/h\u1EC7 \u0111\u1EBFm, \u0111\u1ECBnh ngh\u0129a/\u0111\u1ECBnh lu\u1EADt, c\xFA ph\xE1p/ch\u1EC9 s\u1ED1 l\u1EADp tr\xECnh v\xE0 k\u1EBFt qu\u1EA3 t\xEDnh trong v\xED d\u1EE5. Sai b\u1EA3n ch\u1EA5t \u2192 th\xEAm v\xE0o "adjustments" v\u1EDBi errorSpan NGUY\xCAN V\u0102N t\u1EEB b\xE0i, shortFix \u226418 t\u1EEB, explanation, correctKnowledge, reason, evidenceBasis.',
+        '2) S\u0102N L\u1ED6I THI\u1EBEU \u0110I\u1EC0U KI\u1EC6N C\u1ED0T L\xD5I (CORRECT \u2192 PARTIALLY_CORRECT ho\u1EB7c claimIndex: -1): N\u1EBFu \u0111\u1ECBnh ngh\u0129a/c\xF4ng th\u1EE9c/\u0111\u1ECBnh lu\u1EADt/thu\u1EADt to\xE1n thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng b\u1EAFt bu\u1ED9c, tr\u01B0\u1EDDng h\u1EE3p bi\xEAn ho\u1EB7c ph\u01B0\u01A1ng/chi\u1EC1u m\xE0 TO\xC0N B\u1ED8 B\xC0I KH\xD4NG N\xCAU \u2192 \u0111\u01B0a v\xE0o "adjustments" v\u1EDBi evaluationStatus="PARTIALLY_CORRECT", errorSpan nguy\xEAn v\u0103n v\xE0 shortFix n\xEAu r\xF5 \xFD c\u1EA7n b\u1ED5 sung.',
+        "3) S\u1EECA M\xC2U THU\u1EAAN: N\u1EBFu errorSpan b\u1ECB \u0111i\u1EC1n nh\u1EA7m \u0111\xE1p \xE1n \u0111\xFAng th\xEC s\u1EEDa v\u1EC1 nguy\xEAn v\u0103n. CH\u1EC8 n\xE2ng PARTIALLY_CORRECT/MISSING l\xEAn CORRECT n\u1EBFu blockId kh\xE1c trong b\xE0i TH\u1EF0C S\u1EF0 \u0111\xE3 n\xEAu \u0111\xFAng \u0111i\u1EC1u ki\u1EC7n \u0111\xF3. C\u1EA4M h\u1EA1 INCORRECT xu\u1ED1ng CORRECT n\u1EBFu thi\u1EBFu evidenceBasis ch\u1EAFc ch\u1EAFn.",
+        '4) CH\u1EC8 tr\u1EA3 m\u1EE5c th\u1EF1c s\u1EF1 c\u1EA7n ch\u1EC9nh/b\u1ED5 sung trong "adjustments" (reason/explanation \u226425 t\u1EEB). N\u1EBFu \u0111\xE3 r\xE0 t\u1EEBng block m\xE0 kh\xF4ng s\xF3t l\u1ED7i n\xE0o th\xEC tr\u1EA3 {"adjustments":[]}.',
         "",
         "=== B\xC0I L\xC0M NGUY\xCAN B\u1EA2N ===",
         verifierStudentBlocksJson,
@@ -9955,7 +9985,7 @@ ${h.chunk.content}`
 ${verifierRubricSummary}` : "",
         textbookSlice ? `
 === SGK THAM CHI\u1EBEU ===
-${textbookSlice.slice(0, 1800)}` : ""
+${textbookSlice.slice(0, 1500)}` : ""
       ].filter(Boolean).join("\n");
       const verifyOverallTimeoutMs = Math.min(15500, verifyRemainingMs);
       const verifyHopTimeoutMs = Math.min(13e3, Math.max(4500, verifyOverallTimeoutMs - 1e3));
@@ -10016,7 +10046,14 @@ ${textbookSlice.slice(0, 1800)}` : ""
     };
     const indexedAllClaims = initialClaims.map((claim, index) => ({ index, claim }));
     const collectedAdjustments = [];
-    const shouldRunVerifier = !useBearApiPrimary || isBearApiVerifyEnabled();
+    const bearApiVerifyMode = getBearApiVerifyMode();
+    const detectedDefectCount = initialClaims.filter(
+      (c) => c.evaluationStatus === "INCORRECT" || c.evaluationStatus === "PARTIALLY_CORRECT" || c.evaluationStatus === "MISSING"
+    ).length;
+    const uncertainClaimCount = initialClaims.filter(
+      (c) => c.evaluationStatus === "UNVERIFIED" || c.evaluationStatus === "AMBIGUOUS"
+    ).length;
+    const shouldRunVerifier = !useBearApiPrimary ? true : bearApiVerifyMode === "always" ? true : bearApiVerifyMode === "off" ? false : detectedDefectCount === 0 && normalizedWordCount >= 200 || uncertainClaimCount > 0;
     if (indexedAllClaims.length > 0 && shouldRunVerifier) {
       const slot1Provider = gradeProvidersUsed[0] || (useBearApiPrimary ? "bearapi" : "mistral");
       const v1 = await runVerifySlice({
@@ -10219,10 +10256,11 @@ var QuizGenerationService = class {
       "problem_type"
     ]);
     const refLabel = textbookTitle || `SGK & chu\u1EA9n ch\u01B0\u01A1ng tr\xECnh GDPT 2018 m\xF4n ${SUBJECT_LABELS[subject]} L\u1EDBp ${grade}`;
+    const hasFreeQuizProvider = isGroqConfigured() || isMistralConfigured() || isCloudflareConfigured();
     const runResult = await runQuizGenerationWithTopUp({
       baseTargetCount,
       advancedTargetCount: safeAdvancedExtra,
-      maxTopUpPasses: 2,
+      maxTopUpPasses: !hasFreeQuizProvider && isBearApiConfigured() ? 1 : 2,
       generateBatch: async ({ attempt, missingBase, missingAdvanced, existingQuestions }) => {
         const batchTotal = missingBase + missingAdvanced;
         const allowTextbookOnThisPass = strategy.needsTextbookSupplement || strategy.mode === "empty_scope_fallback" || strategy.mode === "mistake_variation" && attempt >= 2 || strategy.mode !== "mistake_variation" && attempt >= 1;
@@ -11369,12 +11407,11 @@ function mapGeminiErrorResponse(err, includeDebug = false) {
   const lowerMsg = msg.toLowerCase();
   const attemptTrace = err instanceof Error && Array.isArray(err.attemptTrace) ? err.attemptTrace : void 0;
   const cfg = getAuthoritativeAiConfigSnapshot();
-  const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
   const configuredProviders = {
     bearapi: isBearApiConfigured(),
-    mistral: legacyFreeEnabled && isMistralConfigured(),
-    groq: legacyFreeEnabled && isGroqConfigured(),
-    cloudflare: legacyFreeEnabled && isCloudflareConfigured()
+    mistral: isMistralConfigured(),
+    groq: isGroqConfigured(),
+    cloudflare: isCloudflareConfigured()
   };
   const providerHealth = getProviderHealthSnapshot();
   const debugExtras = includeDebug ? {
@@ -12290,9 +12327,9 @@ function createApiApp() {
         coldStartReadiness: evaluateColdStartReadiness(config.activeModel),
         bearapiConfigured: isBearApiConfigured(),
         legacyFreeProvidersEnabled: isLegacyFreeProvidersEnabled(),
-        mistralConfigured: isLegacyFreeProvidersEnabled() && isMistralConfigured(),
-        groqConfigured: isLegacyFreeProvidersEnabled() && isGroqConfigured(),
-        cloudflareConfigured: isLegacyFreeProvidersEnabled() && isCloudflareConfigured(),
+        mistralConfigured: isMistralConfigured(),
+        groqConfigured: isGroqConfigured(),
+        cloudflareConfigured: isCloudflareConfigured(),
         executionLogs: getRecentExecutionLogs(),
         modelCatalog: MODEL_CATALOG
       });
@@ -12438,9 +12475,9 @@ function createApiApp() {
         configuredProviders: {
           bearapi: isBearApiConfigured(),
           legacyFreeEnabled: isLegacyFreeProvidersEnabled(),
-          mistral: isLegacyFreeProvidersEnabled() && isMistralConfigured(),
-          groq: isLegacyFreeProvidersEnabled() && isGroqConfigured(),
-          cloudflare: isLegacyFreeProvidersEnabled() && isCloudflareConfigured()
+          mistral: isMistralConfigured(),
+          groq: isGroqConfigured(),
+          cloudflare: isCloudflareConfigured()
         },
         singleKeyStatus: mistralStatus,
         providerKeys,

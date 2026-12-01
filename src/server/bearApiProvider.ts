@@ -3,12 +3,14 @@ import { extractJsonStringFromModelOutput } from './groqProvider.js';
 export const DEFAULT_BEARAPI_BASE_URL = 'https://api.bearapiai.com/v1';
 
 export const BEARAPI_DEFAULT_GRADE_MODEL = 'bear:claude-sonnet-5';
-export const BEARAPI_DEFAULT_FALLBACK_GRADE_MODEL = 'bear:gpt-6-sol';
 export const BEARAPI_DEFAULT_VERIFY_MODEL = 'bear:gpt-5.6-sol';
 export const BEARAPI_DEFAULT_VISION_MODEL = 'bear:gemini-3.8-flash';
-export const BEARAPI_DEFAULT_FAST_MODEL = 'bear:gemini-3.8-flash';
+// Reuse the 3 core BearAPI models (no extra 4th/5th model needed)
+export const BEARAPI_DEFAULT_FALLBACK_GRADE_MODEL = BEARAPI_DEFAULT_VERIFY_MODEL;
+export const BEARAPI_DEFAULT_FAST_MODEL = BEARAPI_DEFAULT_VISION_MODEL;
 
 export type BearApiReasoningEffort = 'none' | 'minimal' | 'low' | 'medium';
+export type BearApiVerifyMode = 'smart' | 'always' | 'off';
 
 const KNOWN_BEARAPI_MODEL_PREFIXES = [
   'claude-',
@@ -72,7 +74,7 @@ export function getBearApiGradeModel(): string {
 
 export function getBearApiFallbackGradeModel(): string {
   const envVal = String(process.env.BEARAPI_FALLBACK_GRADE_MODEL || '').trim();
-  return envVal ? normalizeBearApiModelId(envVal) : BEARAPI_DEFAULT_FALLBACK_GRADE_MODEL;
+  return envVal ? normalizeBearApiModelId(envVal) : getBearApiVerifyModel();
 }
 
 export function getBearApiVerifyModel(): string {
@@ -87,7 +89,7 @@ export function getBearApiVisionModel(): string {
 
 export function getBearApiFastModel(): string {
   const envVal = String(process.env.BEARAPI_FAST_MODEL || '').trim();
-  return envVal ? normalizeBearApiModelId(envVal) : BEARAPI_DEFAULT_FAST_MODEL;
+  return envVal ? normalizeBearApiModelId(envVal) : getBearApiVisionModel();
 }
 
 function parseReasoningEffort(
@@ -117,9 +119,28 @@ export function getBearApiVerifyEffort(): BearApiReasoningEffort {
   return parseReasoningEffort(process.env.BEARAPI_VERIFY_EFFORT, 'minimal');
 }
 
+/**
+ * Tier 3 Verifier mode on BearAPI:
+ * - 'smart' (default): skip Call 2 when primary grader already caught concrete errors cleanly;
+ *   auto-run Call 2 only if primary returned 0 errors on a substantial doc (anti-sycophancy guard)
+ *   or left UNVERIFIED/AMBIGUOUS claims. Cuts token spend ~45-50% on normal runs.
+ * - 'always': always run Tier 3 Verifier after primary grading.
+ * - 'off': never run Tier 3 Verifier (1 API call total per grading).
+ */
+export function getBearApiVerifyMode(): BearApiVerifyMode {
+  const legacyEnable = String(process.env.BEARAPI_ENABLE_VERIFY || '').trim().toLowerCase();
+  if (legacyEnable === 'false' || legacyEnable === '0' || legacyEnable === 'off') {
+    return 'off';
+  }
+  const rawMode = String(process.env.BEARAPI_VERIFY_MODE || '').trim().toLowerCase();
+  if (rawMode === 'always' || rawMode === 'off' || rawMode === 'smart') {
+    return rawMode;
+  }
+  return 'smart';
+}
+
 export function isBearApiVerifyEnabled(): boolean {
-  const raw = String(process.env.BEARAPI_ENABLE_VERIFY || 'true').trim().toLowerCase();
-  return raw !== 'false' && raw !== '0' && raw !== 'off';
+  return getBearApiVerifyMode() !== 'off';
 }
 
 export interface BearApiImageInput {
@@ -238,9 +259,6 @@ export async function callBearApiChatCompletion(
     }
     if (opts.includeReasoningEffort && params.reasoningEffort && params.reasoningEffort !== 'none') {
       body.reasoning_effort = params.reasoningEffort;
-    } else if (opts.includeReasoningEffort && params.reasoningEffort === 'none') {
-      // Only send reasoning_effort: 'none' when explicitly requested and not rejected by the endpoint
-      body.reasoning_effort = 'none';
     }
     return body;
   };
@@ -257,7 +275,9 @@ export async function callBearApiChatCompletion(
       signal: params.signal,
     });
 
-  let useReasoning = !hints.disableReasoningEffort && Boolean(params.reasoningEffort);
+  let useReasoning =
+    !hints.disableReasoningEffort &&
+    Boolean(params.reasoningEffort && params.reasoningEffort !== 'none');
   let useResponseFormat = !hints.disableResponseFormat && Boolean(params.jsonMode);
   let useSeed = !hints.disableSeed && typeof params.seed === 'number';
 

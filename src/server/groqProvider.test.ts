@@ -124,16 +124,47 @@ test('MODEL_CATALOG prioritizes BearAPI (#1) and retains legacy 3-provider free 
     true
   );
 
-  // All 11 default tasks route through BearAPI (#1 priority) with fallback enabled
-  for (const cfg of Object.values(DEFAULT_TASK_MODELS)) {
-    assert.ok(cfg.defaultModel.startsWith('bear:'));
-    assert.ok(cfg.fallbackModel.startsWith('bear:'));
-    assert.equal(cfg.promptVersion, 'v4.9_bearapi');
-    assert.equal(cfg.enableFallback, true);
+  // Exactly 3 core BearAPI models (Quét -> Chấm -> Dò)
+  const bearModels = MODEL_CATALOG.filter((m) => m.provider === 'bearapi').map((m) => m.modelId);
+  assert.deepEqual(bearModels, [
+    'bear:claude-sonnet-5',
+    'bear:gpt-5.6-sol',
+    'bear:gemini-3.8-flash',
+  ]);
+
+  // Core Kiểm định tasks (Quét -> Chấm -> Dò) default 100% to BearAPI
+  const verificationTasks = [
+    'curriculum_extraction',
+    'knowledge_analysis',
+    'completeness_analysis',
+    'claim_validation',
+  ] as const;
+  for (const t of verificationTasks) {
+    assert.ok(DEFAULT_TASK_MODELS[t].defaultModel.startsWith('bear:'));
+    assert.ok(DEFAULT_TASK_MODELS[t].fallbackModel.startsWith('bear:'));
+    assert.equal(DEFAULT_TASK_MODELS[t].promptVersion, 'v5.0_bearapi_hybrid');
+    assert.equal(DEFAULT_TASK_MODELS[t].enableFallback, true);
   }
-  assert.equal(DEFAULT_TASK_MODELS.knowledge_analysis.defaultModel, 'bear:claude-sonnet-5');
-  assert.equal(DEFAULT_TASK_MODELS.claim_validation.defaultModel, 'bear:gpt-5.6-sol');
   assert.equal(DEFAULT_TASK_MODELS.curriculum_extraction.defaultModel, 'bear:gemini-3.8-flash');
+  assert.equal(DEFAULT_TASK_MODELS.knowledge_analysis.defaultModel, 'bear:claude-sonnet-5');
+  assert.equal(DEFAULT_TASK_MODELS.knowledge_analysis.fallbackModel, 'bear:gpt-5.6-sol');
+  assert.equal(DEFAULT_TASK_MODELS.claim_validation.defaultModel, 'bear:gpt-5.6-sol');
+
+  // Auxiliary tabs outside Kiểm định default to Free providers (saving BearAPI credits)
+  const auxiliaryTasks = [
+    'subject_classification',
+    'quiz_blueprint',
+    'quiz_generation',
+    'quiz_validation',
+    'answer_explanation',
+    'flashcard_generation',
+    'feedback_analysis',
+  ] as const;
+  for (const t of auxiliaryTasks) {
+    assert.equal(DEFAULT_TASK_MODELS[t].defaultModel.startsWith('bear:'), false);
+    assert.equal(DEFAULT_TASK_MODELS[t].promptVersion, 'v5.0_bearapi_hybrid');
+    assert.equal(DEFAULT_TASK_MODELS[t].enableFallback, true);
+  }
 });
 
 test('provider secret encryption, validation, and Firestore maskedIdentifier constraints hold', () => {

@@ -128,11 +128,11 @@ import {
   getBearApiGradeEffort,
   getBearApiGradeModel,
   getBearApiVerifyEffort,
+  getBearApiVerifyMode,
   getBearApiVerifyModel,
   getBearApiVisionModel,
   isBearApiConfigured,
   isBearApiModelId,
-  isBearApiVerifyEnabled,
   isLegacyFreeProvidersEnabled,
   type BearApiReasoningEffort,
 } from './bearApiProvider.js';
@@ -241,9 +241,10 @@ function normalizeJsonEscapeAndControlChars(jsonCandidate: string): string {
 }
 
 export const DETERMINISTIC_GRADING_SEED = 20261123;
-export const GRADING_PROMPT_VERSION = 'v4.9_bearapi_singlepass_low_effort';
+export const GRADING_PROMPT_VERSION = 'v4.9.1_bearapi_token_lean';
 export const MAX_STUDENT_GRADING_CHARS = 48_000;
 export const MAX_TEXTBOOK_GRADING_CHARS = 24_000;
+const BEARAPI_SINGLEPASS_TEXTBOOK_MAX_CHARS = 8_000;
 
 export interface RawKnowledgeEvalResult {
   claims?: Array<{
@@ -1334,8 +1335,8 @@ export class KnowledgeAnalysisService {
           .map((b) => {
             const showLowConfTag =
               !ocrConfirmed && b.confidence < OCR_BLOCK_LOW_CONFIDENCE_THRESHOLD;
-            const confTag = showLowConfTag ? ` | ocrConf=${b.confidence.toFixed(2)}` : '';
-            return `[blockId=${b.blockId} | page=${p.pageNumber}${confTag}] ${b.extractedText}`;
+            const confTag = showLowConfTag ? `|ocrConf=${b.confidence.toFixed(2)}` : '';
+            return `[${b.blockId}${confTag}] ${b.extractedText}`;
           })
           .join('\n');
         return `--- TRANG ${p.pageNumber} ---\n${blocksStr}`;
@@ -1485,8 +1486,8 @@ export class KnowledgeAnalysisService {
           ? `=== NGỮ CẢNH TOÀN BÀI (CHỈ ĐỌC — KHÔNG CHẤM) ===\n${readOnlyContext}\n`
           : '',
         isScopedCluster
-          ? `=== PHẦN ĐƯỢC GIAO CHẤM (${partNote || 'Cụm'}) ===`
-          : '=== TÀI LIỆU HỌC SINH ===',
+          ? `=== PHẦN ĐƯỢC GIAO CHẤM (${partNote || 'Cụm'}) — mã đầu dòng [pX_bY] là blockId ===`
+          : '=== TÀI LIỆU HỌC SINH (mã đầu dòng [pX_bY] là blockId) ===',
         studentBodyText,
         '',
         '=== SGK THAM CHIẾU ===',
@@ -1504,10 +1505,28 @@ export class KnowledgeAnalysisService {
       scanApiCount: 1 as const,
     };
 
-    const analysisPrompt = buildGradingPrompt(studentSlice);
+    const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
+    const rawConfiguredProviders = {
+      bearapi: isBearApiConfigured(),
+      mistral: legacyFreeEnabled && isMistralConfigured(),
+      cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
+      groq: legacyFreeEnabled && isGroqConfigured(),
+    };
+    const useBearApiPrimary = rawConfiguredProviders.bearapi || !legacyFreeEnabled;
+    const forceBearApiSinglePass =
+      useBearApiPrimary && pages.length <= 4 && formattedStudentBlocks.length <= 18_000;
+
+    const singlePassTextbookSlice =
+      forceBearApiSinglePass && textbookSlice.length > BEARAPI_SINGLEPASS_TEXTBOOK_MAX_CHARS
+        ? textbookSlice.slice(0, BEARAPI_SINGLEPASS_TEXTBOOK_MAX_CHARS)
+        : textbookSlice;
+
+    const analysisPrompt = buildGradingPrompt(studentSlice, {
+      clusterTextbookSlice: singlePassTextbookSlice,
+    });
 
     const gradeSchemaHint =
-      '{"claims":[{"blockId":"...","sourcePage":1,"sourceText":"nguyên văn từ bài học sinh","chapter":"...","concept":"...","importanceWeight":1|2|3,"evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"Đúng chuẩn. (nếu CORRECT) hoặc giải thích lỗi ≤25 từ","correctKnowledge":"(bỏ trống nếu CORRECT; nêu kiến thức đúng ≤30 từ nếu sai/thiếu)","errorSpan":"(chỉ khi INCORRECT/PARTIALLY_CORRECT: trích nguyên văn cụm sai/thiếu)","contextBefore":"(tuỳ chọn 5-15 ký tự)","contextAfter":"(tuỳ chọn 5-15 ký tự)","shortFix":"(chỉ khi sai/thiếu: câu sửa ≤18 từ)","suggestedFix":"(chỉ khi sai/thiếu)","matchedChunkId":"...","matchedExcerpt":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","referenceExcerpt":"...","referencePage":1,"matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
+      '{"claims":[{"blockId":"p1_b1","sourcePage":1,"sourceText":"...","chapter":"...","concept":"...","importanceWeight":1|2|3,"evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"...","correctKnowledge":"...","errorSpan":"...","contextBefore":"...","contextAfter":"...","shortFix":"...","suggestedFix":"...","matchedChunkId":"...","matchedExcerpt":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","referenceExcerpt":"...","referencePage":1,"matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
 
     const adaptiveModeKey =
       gradingClusters.length >= 2
@@ -1549,13 +1568,6 @@ export class KnowledgeAnalysisService {
       )
       .digest('hex');
 
-    const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
-    const rawConfiguredProviders = {
-      bearapi: isBearApiConfigured(),
-      mistral: legacyFreeEnabled && isMistralConfigured(),
-      cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
-      groq: legacyFreeEnabled && isGroqConfigured(),
-    };
     const healthyConfiguredProviders = {
       bearapi: rawConfiguredProviders.bearapi && !isProviderCoolingDown('bearapi'),
       mistral: rawConfiguredProviders.mistral && !isProviderCoolingDown('mistral'),
@@ -1590,7 +1602,7 @@ export class KnowledgeAnalysisService {
         config: effectiveConfig,
         idToken,
         strictModelLock,
-        allowGroqRescue: !strictModelLock,
+        allowGroqRescue: !strictModelLock && !useBearApiPrimary,
         preferredPrimaryModelId: slotParams.preferredPrimaryModelId,
         preferredFallbackModelId: slotParams.preferredFallbackModelId,
         overallTimeoutMs: slotParams.overallTimeoutMs,
@@ -1656,7 +1668,6 @@ export class KnowledgeAnalysisService {
     const gradeProvidersUsed: AiProviderId[] = [];
 
     const configuredKnowledgeTask = effectiveConfig.taskModels?.knowledge_analysis;
-    const useBearApiPrimary = rawConfiguredProviders.bearapi || !legacyFreeEnabled;
     const rawSlot1Primary = configuredKnowledgeTask?.defaultModel?.trim() || '';
     const rawSlot1Fallback = configuredKnowledgeTask?.fallbackModel?.trim() || '';
     const configuredSlot1Primary = useBearApiPrimary
@@ -1669,10 +1680,6 @@ export class KnowledgeAnalysisService {
         ? rawSlot1Fallback
         : getBearApiFallbackGradeModel()
       : rawSlot1Fallback || GROQ_GRADE_FALLBACK_MODEL;
-
-    // Fast Single-Pass Grading on BearAPI for <= 4 pages (avoids multi-cluster waves & ~30s latency while saving ~40% tokens)
-    const forceBearApiSinglePass =
-      useBearApiPrimary && pages.length <= 4 && formattedStudentBlocks.length <= 18_000;
 
     if (gradingClusters.length >= 2 && !forceBearApiSinglePass) {
       const slot1Primary = configuredSlot1Primary;
@@ -2080,7 +2087,7 @@ export class KnowledgeAnalysisService {
     type VerifyBatchOutput = { adjustments?: VerifierAdjustment[] };
 
     const verifySchemaHint =
-      '{"adjustments":[{"claimIndex":0,"claimId":"...","previousStatus":"CORRECT","evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|UNVERIFIED|AMBIGUOUS|OCR_UNCERTAIN|OUT_OF_SCOPE","reason":"lý do cụ thể","evidenceBasis":"căn cứ khoa học/SGK cụ thể","blockId":"...","sourceText":"...","errorSpan":"trích nguyên văn từ bài học sinh","contextBefore":"...","contextAfter":"...","shortFix":"...","explanation":"...","correctKnowledge":"...","suggestedFix":"..."}]}';
+      '{"adjustments":[{"claimIndex":0,"claimId":"...","previousStatus":"CORRECT","evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|UNVERIFIED|AMBIGUOUS|OCR_UNCERTAIN|OUT_OF_SCOPE","reason":"...","evidenceBasis":"...","blockId":"p1_b1","sourceText":"...","errorSpan":"...","contextBefore":"...","contextAfter":"...","shortFix":"...","explanation":"...","correctKnowledge":"...","suggestedFix":"..."}]}';
 
     const verifyModelsUsed: string[] = [];
     let verifyExecutedApiCount = 0;
@@ -2154,26 +2161,37 @@ export class KnowledgeAnalysisService {
             slot1VerifyModel: verifyParams.slot1VerifyModel,
           });
 
-      // Keep claims payload compact so Tier 3 stays fast and focused
-      const fullClaimsPayload = verifyParams.indexedClaims.map(({ index, claim }) => ({
-        claimIndex: index,
-        claimId: claim.claimId,
-        blockId: claim.blockId || '',
-        sourcePage: claim.sourcePage,
-        sourceText: (claim.sourceText || '').slice(0, 220),
-        evaluationStatus: claim.evaluationStatus,
-        ...(claim.errorSpan ? { errorSpan: claim.errorSpan } : {}),
-        ...(claim.shortFix ? { shortFix: claim.shortFix.slice(0, 120) } : {}),
-        explanation: (claim.explanation || '').slice(0, 140),
-      }));
+      // Token-lean claims payload: CORRECT claims omit duplicated sourceText/explanation since verbatim blocks are already included above
+      const fullClaimsPayload = verifyParams.indexedClaims.map(({ index, claim }) => {
+        if (claim.evaluationStatus === 'CORRECT') {
+          return {
+            claimIndex: index,
+            claimId: claim.claimId,
+            blockId: claim.blockId || '',
+            sourcePage: claim.sourcePage,
+            evaluationStatus: claim.evaluationStatus,
+          };
+        }
+        return {
+          claimIndex: index,
+          claimId: claim.claimId,
+          blockId: claim.blockId || '',
+          sourcePage: claim.sourcePage,
+          sourceText: (claim.sourceText || '').slice(0, 180),
+          evaluationStatus: claim.evaluationStatus,
+          ...(claim.errorSpan ? { errorSpan: claim.errorSpan } : {}),
+          ...(claim.shortFix ? { shortFix: claim.shortFix.slice(0, 120) } : {}),
+          explanation: (claim.explanation || '').slice(0, 140),
+        };
+      });
 
       const verifyPrompt = [
-        `Tầng 3 — CHUYÊN GIA PHẢN BIỆN & SĂN LỖI BỎ SÓT ĐỘC LẬP (${subjectName} lớp ${grade}).`,
-        'CẢNH BÁO: Tầng Chấm trước rất hay mắc lỗi "cả nể" (đóng dấu CORRECT hàng loạt cho các đoạn viết trôi chảy nhưng thực chất sai công thức/dấu/đơn vị/định nghĩa hoặc thiếu điều kiện áp dụng cốt lõi). Hãy ĐỌC KỸ TỪNG BLOCK trong "BÀI LÀM NGUYÊN BẢN" và rà ngược lại "CLAIMS ĐÃ CHẤM":',
-        '1) TRUY TÌM LỖI SAI BỊ LỌT (CORRECT → INCORRECT hoặc thêm mới claimIndex: -1): Tự kiểm ngược mọi công thức (dấu +/-, hệ số, số mũ, sin/cos), đơn vị đo SI, quy đổi đơn vị/hệ đếm, định nghĩa & quy tắc đảo chiều, bản chất định luật khoa học, giao thức/chuẩn kỹ thuật, cú pháp/chỉ số/cận lập trình và kết quả tính trong ví dụ. Nếu thấy sai bản chất mà tầng chấm ghi CORRECT hoặc bỏ qua → BẮT BUỘC đưa vào "adjustments" kèm previousStatus đúng, evaluationStatus="INCORRECT", errorSpan NGUYÊN VĂN từ bài, shortFix chuẩn (≤18 từ), explanation, correctKnowledge, reason, evidenceBasis.',
-        '2) TRUY TÌM LỖI THIẾU ĐIỀU KIỆN / TRƯỜNG HỢP CỐT LÕI (CORRECT → PARTIALLY_CORRECT hoặc claimIndex: -1): Nếu một định nghĩa, công thức, định luật, phương pháp hoặc cấu trúc thuật toán thiếu điều kiện áp dụng bắt buộc, thiếu trường hợp biên, thiếu phương/chiều hay quy tắc trọng tâm mà TOÀN BỘ BÀI LÀM KHÔNG NÊU → BẮT BUỘC đưa vào "adjustments" với evaluationStatus="PARTIALLY_CORRECT", errorSpan nguyên văn câu bị thiếu và shortFix nêu rõ ý cần bổ sung.',
-        '3) SỬA MÂU THUẪN & LIÊN KẾT XUYÊN TRANG: Nếu errorSpan bị điền nhầm đáp án đúng thay vì cụm sai nguyên văn thì sửa về nguyên văn. CHỈ nâng PARTIALLY_CORRECT/MISSING lên CORRECT nếu chứng minh được blockId khác trong bài THỰC SỰ đã nêu đúng điều kiện đó. CẤM hạ INCORRECT xuống CORRECT nếu không có evidenceBasis khoa học chắc chắn.',
-        '4) CHỈ trả về các mục thực sự cần chỉnh/bổ sung trong "adjustments" (nén gọn, mỗi reason/explanation ≤25 từ). Chỉ trả {"adjustments":[]} sau khi đã kiểm chứng từng block, từng công thức và từng điều kiện áp dụng mà không phát hiện bất kỳ lỗi nào.',
+        `Tầng 3 — PHẢN BIỆN & SĂN LỖI BỎ SÓT ĐỘC LẬP (${subjectName} lớp ${grade}).`,
+        'ĐỌC KỸ "BÀI LÀM NGUYÊN BẢN" và rà ngược "CLAIMS ĐÃ CHẤM" (mệnh đề CORRECT chỉ liệt kê blockId để tiết kiệm token — hãy đọc trực tiếp text ở blockId tương ứng):',
+        '1) SĂN LỖI SAI BỊ LỌT (CORRECT → INCORRECT hoặc claimIndex: -1): Kiểm ngược công thức (dấu/hệ số/số mũ/sin-cos), đơn vị SI, quy đổi đơn vị/hệ đếm, định nghĩa/định luật, cú pháp/chỉ số lập trình và kết quả tính trong ví dụ. Sai bản chất → thêm vào "adjustments" với errorSpan NGUYÊN VĂN từ bài, shortFix ≤18 từ, explanation, correctKnowledge, reason, evidenceBasis.',
+        '2) SĂN LỖI THIẾU ĐIỀU KIỆN CỐT LÕI (CORRECT → PARTIALLY_CORRECT hoặc claimIndex: -1): Nếu định nghĩa/công thức/định luật/thuật toán thiếu điều kiện áp dụng bắt buộc, trường hợp biên hoặc phương/chiều mà TOÀN BỘ BÀI KHÔNG NÊU → đưa vào "adjustments" với evaluationStatus="PARTIALLY_CORRECT", errorSpan nguyên văn và shortFix nêu rõ ý cần bổ sung.',
+        '3) SỬA MÂU THUẪN: Nếu errorSpan bị điền nhầm đáp án đúng thì sửa về nguyên văn. CHỈ nâng PARTIALLY_CORRECT/MISSING lên CORRECT nếu blockId khác trong bài THỰC SỰ đã nêu đúng điều kiện đó. CẤM hạ INCORRECT xuống CORRECT nếu thiếu evidenceBasis chắc chắn.',
+        '4) CHỈ trả mục thực sự cần chỉnh/bổ sung trong "adjustments" (reason/explanation ≤25 từ). Nếu đã rà từng block mà không sót lỗi nào thì trả {"adjustments":[]}.',
         '',
         '=== BÀI LÀM NGUYÊN BẢN ===',
         verifierStudentBlocksJson,
@@ -2181,7 +2199,7 @@ export class KnowledgeAnalysisService {
         '=== CLAIMS ĐÃ CHẤM ===',
         JSON.stringify(fullClaimsPayload),
         verifierRubricSummary ? `\n=== RUBRIC ===\n${verifierRubricSummary}` : '',
-        textbookSlice ? `\n=== SGK THAM CHIẾU ===\n${textbookSlice.slice(0, 1_800)}` : '',
+        textbookSlice ? `\n=== SGK THAM CHIẾU ===\n${textbookSlice.slice(0, 1_500)}` : '',
       ]
         .filter(Boolean)
         .join('\n');
@@ -2251,7 +2269,23 @@ export class KnowledgeAnalysisService {
 
     const indexedAllClaims = initialClaims.map((claim, index) => ({ index, claim }));
     const collectedAdjustments: VerifierAdjustment[] = [];
-    const shouldRunVerifier = !useBearApiPrimary || isBearApiVerifyEnabled();
+    const bearApiVerifyMode = getBearApiVerifyMode();
+    const detectedDefectCount = initialClaims.filter(
+      (c) =>
+        c.evaluationStatus === 'INCORRECT' ||
+        c.evaluationStatus === 'PARTIALLY_CORRECT' ||
+        c.evaluationStatus === 'MISSING'
+    ).length;
+    const uncertainClaimCount = initialClaims.filter(
+      (c) => c.evaluationStatus === 'UNVERIFIED' || c.evaluationStatus === 'AMBIGUOUS'
+    ).length;
+    const shouldRunVerifier = !useBearApiPrimary
+      ? true
+      : bearApiVerifyMode === 'always'
+        ? true
+        : bearApiVerifyMode === 'off'
+          ? false
+          : (detectedDefectCount === 0 && normalizedWordCount >= 200) || uncertainClaimCount > 0;
 
     // 1-API Verifier checking the unified grading output against the full document context
     if (indexedAllClaims.length > 0 && shouldRunVerifier) {
@@ -2578,10 +2612,12 @@ export class QuizGenerationService {
 
     const refLabel = textbookTitle || `SGK & chuẩn chương trình GDPT 2018 môn ${SUBJECT_LABELS[subject]} Lớp ${grade}`;
 
+    const hasFreeQuizProvider =
+      isGroqConfigured() || isMistralConfigured() || isCloudflareConfigured();
     const runResult = await runQuizGenerationWithTopUp({
       baseTargetCount,
       advancedTargetCount: safeAdvancedExtra,
-      maxTopUpPasses: 2,
+      maxTopUpPasses: !hasFreeQuizProvider && isBearApiConfigured() ? 1 : 2,
       generateBatch: async ({ attempt, missingBase, missingAdvanced, existingQuestions }) => {
         const batchTotal = missingBase + missingAdvanced;
         const allowTextbookOnThisPass =

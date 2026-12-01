@@ -258,12 +258,11 @@ function mapGeminiErrorResponse(
       ? (err as Error & { attemptTrace?: RoutedAttemptTrace[] }).attemptTrace
       : undefined;
   const cfg = getAuthoritativeAiConfigSnapshot();
-  const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
   const configuredProviders = {
     bearapi: isBearApiConfigured(),
-    mistral: legacyFreeEnabled && isMistralConfigured(),
-    groq: legacyFreeEnabled && isGroqConfigured(),
-    cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
+    mistral: isMistralConfigured(),
+    groq: isGroqConfigured(),
+    cloudflare: isCloudflareConfigured(),
   };
   const providerHealth = getProviderHealthSnapshot();
   const debugExtras = includeDebug
@@ -1382,9 +1381,9 @@ export function createApiApp(): express.Express {
         coldStartReadiness: evaluateColdStartReadiness(config.activeModel),
         bearapiConfigured: isBearApiConfigured(),
         legacyFreeProvidersEnabled: isLegacyFreeProvidersEnabled(),
-        mistralConfigured: isLegacyFreeProvidersEnabled() && isMistralConfigured(),
-        groqConfigured: isLegacyFreeProvidersEnabled() && isGroqConfigured(),
-        cloudflareConfigured: isLegacyFreeProvidersEnabled() && isCloudflareConfigured(),
+        mistralConfigured: isMistralConfigured(),
+        groqConfigured: isGroqConfigured(),
+        cloudflareConfigured: isCloudflareConfigured(),
         executionLogs: getRecentExecutionLogs(),
         modelCatalog: MODEL_CATALOG,
       });
@@ -1543,9 +1542,9 @@ export function createApiApp(): express.Express {
         configuredProviders: {
           bearapi: isBearApiConfigured(),
           legacyFreeEnabled: isLegacyFreeProvidersEnabled(),
-          mistral: isLegacyFreeProvidersEnabled() && isMistralConfigured(),
-          groq: isLegacyFreeProvidersEnabled() && isGroqConfigured(),
-          cloudflare: isLegacyFreeProvidersEnabled() && isCloudflareConfigured(),
+          mistral: isMistralConfigured(),
+          groq: isGroqConfigured(),
+          cloudflare: isCloudflareConfigured(),
         },
         singleKeyStatus: mistralStatus,
         providerKeys,

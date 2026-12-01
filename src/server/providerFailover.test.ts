@@ -71,30 +71,35 @@ test('classifyProviderFailure detects Mistral HTTP 402 subscription errors for b
   assert.equal(c4.cooldownStatus, 'billing_blocked');
 });
 
-test('BearAPI falls back cleanly between BearAPI models without touching disabled legacy free providers', async () => {
+test('BearAPI Kiểm định falls back cleanly between BearAPI models without touching free providers, while Quiz uses Free first and falls back to BearAPI on cold start', async () => {
   const prevBear = process.env.BEARAPI_API_KEY;
   const prevLegacy = process.env.ENABLE_LEGACY_FREE_PROVIDERS;
   const prevMistral = process.env.MISTRAL_API_KEY;
   const prevGroq = process.env.GROQ_API_KEY;
+  const prevCfAcc = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const prevCfTok = process.env.CLOUDFLARE_API_TOKEN;
 
   delete process.env.ENABLE_LEGACY_FREE_PROVIDERS;
   process.env.BEARAPI_API_KEY = 'sk-bear-unit-test-123456';
-  process.env.MISTRAL_API_KEY = 'mistral_disabled_key_123456';
-  process.env.GROQ_API_KEY = 'gsk_disabled_key_123456';
+  process.env.MISTRAL_API_KEY = 'mistral_free_key_123456';
+  process.env.GROQ_API_KEY = 'gsk_free_key_123456';
+  delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  delete process.env.CLOUDFLARE_API_TOKEN;
 
   clearProviderCooldown();
   clearAiResponseCache();
 
   try {
-    const cfg = createBaseConfig('bear:claude-sonnet-5', 'bear:gpt-6-sol');
-    const called: string[] = [];
+    // 1) Kiểm định (knowledge_analysis): ONLY uses BearAPI (claude-sonnet-5 -> gpt-5.6-sol), never touches free providers
+    const cfg = createBaseConfig('bear:claude-sonnet-5', 'bear:gpt-5.6-sol');
+    const calledGrade: string[] = [];
 
-    const res = await executeRoutedAiTask({
+    const gradeRes = await executeRoutedAiTask({
       taskType: 'knowledge_analysis',
       config: cfg,
       bypassCache: true,
       runWithModel: async (modelId) => {
-        called.push(modelId);
+        calledGrade.push(modelId);
         if (modelId === 'bear:claude-sonnet-5') {
           throw new Error('BearAPI 429 RESOURCE_EXHAUSTED (claude-sonnet-5): busy');
         }
@@ -102,9 +107,43 @@ test('BearAPI falls back cleanly between BearAPI models without touching disable
       },
     });
 
-    assert.equal(res.usedFallback, true);
-    assert.equal(res.actualModel, 'bear:gpt-6-sol');
-    assert.deepEqual(called, ['bear:claude-sonnet-5', 'bear:gpt-6-sol']);
+    assert.equal(gradeRes.usedFallback, true);
+    assert.equal(gradeRes.actualModel, 'bear:gpt-5.6-sol');
+    assert.deepEqual(calledGrade, ['bear:claude-sonnet-5', 'bear:gpt-5.6-sol']);
+
+    // 2) Auxiliary tab outside Kiểm định (quiz_generation): uses Free Groq first when free key is configured
+    const hybridCfg: SystemAiConfig = {
+      ...cfg,
+      taskModels: { ...DEFAULT_TASK_MODELS },
+    };
+    const calledQuizFree: string[] = [];
+    const quizFreeRes = await executeRoutedAiTask({
+      taskType: 'quiz_generation',
+      config: hybridCfg,
+      bypassCache: true,
+      runWithModel: async (modelId) => {
+        calledQuizFree.push(modelId);
+        return { ok: true, used: modelId };
+      },
+    });
+    assert.equal(quizFreeRes.actualModel.startsWith('groq:'), true);
+    assert.equal(calledQuizFree.length, 1);
+
+    // 3) Cold start with ONLY BEARAPI_API_KEY (no free keys): Quiz still works seamlessly via bear:gemini-3.8-flash
+    delete process.env.MISTRAL_API_KEY;
+    delete process.env.GROQ_API_KEY;
+    const calledQuizColdStart: string[] = [];
+    const quizColdRes = await executeRoutedAiTask({
+      taskType: 'quiz_generation',
+      config: hybridCfg,
+      bypassCache: true,
+      runWithModel: async (modelId) => {
+        calledQuizColdStart.push(modelId);
+        return { ok: true, used: modelId };
+      },
+    });
+    assert.equal(quizColdRes.actualModel, 'bear:gemini-3.8-flash');
+    assert.deepEqual(calledQuizColdStart, ['bear:gemini-3.8-flash']);
 
     const snap = getProviderHealthSnapshot();
     assert.equal(snap.bearapi.configured, true);
@@ -122,6 +161,10 @@ test('BearAPI falls back cleanly between BearAPI models without touching disable
     else process.env.MISTRAL_API_KEY = prevMistral;
     if (prevGroq === undefined) delete process.env.GROQ_API_KEY;
     else process.env.GROQ_API_KEY = prevGroq;
+    if (prevCfAcc === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    else process.env.CLOUDFLARE_ACCOUNT_ID = prevCfAcc;
+    if (prevCfTok === undefined) delete process.env.CLOUDFLARE_API_TOKEN;
+    else process.env.CLOUDFLARE_API_TOKEN = prevCfTok;
   }
 });
 

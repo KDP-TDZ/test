@@ -12,7 +12,11 @@ import {
   firestoreRestList,
   SUPER_ADMIN_EMAIL,
 } from './firebaseServer.js';
-import { DEFAULT_TASK_MODELS, UNIFIED_PRIMARY_MODEL } from './modelDefaults.js';
+import {
+  DEFAULT_TASK_MODELS,
+  TASK_MODELS_SCHEMA_VERSION,
+  UNIFIED_PRIMARY_MODEL,
+} from './modelDefaults.js';
 import { clearAiResponseCache, normalizeSupportedModelId } from './modelRouter.js';
 import {
   ADAPTIVE_LONG_TEXT_CHAR_THRESHOLD,
@@ -160,11 +164,11 @@ function mergeTaskModels(
   const merged = {} as Record<AiTaskType, TaskModelConfig>;
   for (const taskKey of Object.keys(DEFAULT_TASK_MODELS) as AiTaskType[]) {
     const incomingPatch = patch?.[taskKey];
-    const isLegacyPreV42 =
+    const isLegacyPreV50 =
       upgradeLegacyPreV42 &&
-      (!incomingPatch?.promptVersion || incomingPatch.promptVersion !== 'v4.2_3provider');
+      (!incomingPatch?.promptVersion || incomingPatch.promptVersion !== TASK_MODELS_SCHEMA_VERSION);
 
-    if (isLegacyPreV42) {
+    if (isLegacyPreV50) {
       merged[taskKey] = {
         ...DEFAULT_TASK_MODELS[taskKey],
       };
@@ -175,7 +179,7 @@ function mergeTaskModels(
       ...DEFAULT_TASK_MODELS[taskKey],
       ...(base?.[taskKey] || {}),
       ...(incomingPatch || {}),
-      promptVersion: 'v4.2_3provider',
+      promptVersion: TASK_MODELS_SCHEMA_VERSION,
     };
     merged[taskKey] = {
       ...combined,
@@ -209,7 +213,9 @@ export async function loadAuthoritativeAiConfig(
       if (remote && typeof remote.enabled === 'boolean') {
         const remoteTasks = remote.taskModels || ({} as Record<AiTaskType, TaskModelConfig>);
         const hasLegacyPreV42Tasks = (Object.keys(DEFAULT_TASK_MODELS) as AiTaskType[]).some(
-          (k) => !remoteTasks[k]?.promptVersion || remoteTasks[k]?.promptVersion !== 'v4.2_3provider'
+          (k) =>
+            !remoteTasks[k]?.promptVersion ||
+            remoteTasks[k]?.promptVersion !== TASK_MODELS_SCHEMA_VERSION
         );
         const migratedTaskModels = mergeTaskModels(
           authoritativeAiConfig.taskModels,
