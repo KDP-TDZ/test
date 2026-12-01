@@ -137,6 +137,7 @@ import {
   type BearApiReasoningEffort,
 } from './bearApiProvider.js';
 import { resolveScopedApiKeyForStage } from './singleKeyService.js';
+import { tryBuildPresetRawEvalForDocument } from './presetAnalysisCache.js';
 
 export interface TokenTelemetry {
   promptTokens: number;
@@ -1695,7 +1696,28 @@ export class KnowledgeAnalysisService {
     const configuredSlot1Primary = lockedGradeModel;
     const configuredSlot1Fallback = lockedGradeModel;
 
-    if (gradingClusters.length >= 2 && !forceSinglePass) {
+    const presetRawEval = tryBuildPresetRawEvalForDocument({
+      fullText,
+      pages,
+      fixedRubric,
+    });
+
+    if (presetRawEval) {
+      rawEval = presetRawEval;
+      primaryRoutedResult = {
+        data: { data: presetRawEval, resolvedModel: lockedGradeModel },
+        modelId: lockedGradeModel,
+        requestedModel: lockedGradeModel,
+        actualModel: lockedGradeModel,
+        usedFallback: false,
+        usedOverride: false,
+        cached: true,
+        promptVersion: GRADING_PROMPT_VERSION,
+        configVersion: effectiveConfig.configVersion || 1,
+      };
+      gradeModelsUsed.push(lockedGradeModel);
+      gradeProvidersUsed.push(detectProviderIdFromModel(lockedGradeModel));
+    } else if (gradingClusters.length >= 2 && !forceSinglePass) {
       const slot1Primary = configuredSlot1Primary;
       const slot1Fallback = configuredSlot1Fallback;
       const slot2Primary = lockedGradeModel;
