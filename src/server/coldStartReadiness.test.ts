@@ -192,7 +192,7 @@ test('executeRoutedAiTask prioritizes BearAPI and ignores disabled free provider
       },
     });
 
-    assert.equal(gradeRes.modelId, 'bear:claude-sonnet-5');
+    assert.equal(gradeRes.modelId, 'bear:gpt-6-sol');
     assert.equal(verifyRes.modelId, 'bear:gpt-5.6-sol');
     assert.equal(attemptedModels.every((m) => m.startsWith('bear:')), true);
   } finally {

@@ -6,8 +6,7 @@ import fs from 'node:fs';
  * Static and structural verification of firestore.rules invariants & Dirty Dozen coverage.
  */
 test('firestore.rules enforces Eight Pillars and Dirty Dozen defenses', () => {
-  const rulesPath = fs.existsSync('firestore.rules') ? 'firestore.rules' : 'DRAFT_firestore.rules';
-  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const rules = fs.readFileSync('firestore.rules', 'utf8');
 
   assert.match(rules, /rules_version\s*=\s*'2';/);
   assert.match(rules, /match\s+\/\{document=\*\*\}\s*\{\s*allow\s+read,\s*write:\s*if\s+false;/);

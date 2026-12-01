@@ -142,6 +142,12 @@ function attachSharedExperienceSse(listener: SharedSseListener): () => void {
         sharedEventSource = new EventSource(
           typeof streamUrl === 'string' ? streamUrl : String(streamUrl)
         );
+        sharedEventSource.onopen = () => {
+          if (sharedPollTimer !== null) {
+            window.clearInterval(sharedPollTimer);
+            sharedPollTimer = null;
+          }
+        };
         sharedEventSource.addEventListener('config', (event: MessageEvent) => {
           try {
             const parsed = JSON.parse(String(event.data || '{}')) as { enabled?: boolean };

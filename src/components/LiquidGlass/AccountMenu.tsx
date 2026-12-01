@@ -4,7 +4,6 @@ import {
   ChevronDown,
   Eye,
   EyeOff,
-  FileText,
   LogOut,
   Moon,
   Sun,
@@ -31,8 +30,7 @@ interface AccountMenuProps {
 
 /**
  * Unified Account Avatar Popover consolidating Theme (Sáng/Tối), Privacy Text Blur (Che chữ),
- * Quick Grade Switcher (Lớp 10/11/12), Water Drop Audio Toggle, System Summary Download,
- * and Logout into a single clean header zone.
+ * Quick Grade Switcher (Lớp 10/11/12), Water Drop Audio Toggle, and Logout into a single clean header zone.
  */
 export const AccountMenu: React.FC<AccountMenuProps> = ({ showIdentityText = false }) => {
   const { user, profile, isSuperAdmin, logout, refreshProfile } = useAuth();
@@ -266,20 +264,6 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ showIdentityText = fal
                 <span className="text-[10px] font-mono opacity-80">Ctrl+H</span>
               </button>
             )}
-
-            <a
-              href="/TONG_KET_HE_THONG_STUDYCHECK_AI.txt"
-              download="TONG_KET_HE_THONG_STUDYCHECK_AI.txt"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="w-full min-h-[40px] px-2.5 py-2 rounded-xl flex items-center justify-between text-xs font-medium text-[#172033] dark:text-[#E6EFFC] hover:bg-[#F1F5FA] dark:hover:bg-[#0D1628] cursor-pointer transition-colors"
-            >
-              <span className="inline-flex items-center gap-2.5">
-                <FileText className="size-4 shrink-0 text-[#059669] dark:text-emerald-400" />
-                <span>Tải bản Tổng kết hệ thống</span>
-              </span>
-              <span className="text-[10px] font-mono text-[#525E75] dark:text-[#94A3B8]">.txt</span>
-            </a>
           </div>
 
           {/* Sign Out */}

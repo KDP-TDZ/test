@@ -13,6 +13,7 @@ import {
 
 const MAX_STORED_RATINGS = 500;
 const MAX_SSE_CLIENTS = 200;
+const SSE_SERVERLESS_MAX_LIFE_MS = 230_000;
 const RATING_RATE_LIMIT_WINDOW_MS = 15 * 60_000;
 const RATING_RATE_LIMIT_MAX_GUEST = 3;
 const RATING_RATE_LIMIT_MAX_AUTH = 10;
@@ -242,6 +243,7 @@ export function attachExperienceRatingsSseClient(res: Response): (() => void) | 
   res.flushHeaders?.();
 
   sseClients.add(res);
+  res.write('retry: 15000\n\n');
   const cfg = getExperienceRatingConfig();
   res.write(`event: config\ndata: ${JSON.stringify(cfg)}\n\n`);
   const initialPayload = JSON.stringify({
@@ -250,25 +252,51 @@ export function attachExperienceRatingsSseClient(res: Response): (() => void) | 
   });
   res.write(`event: ratings\ndata: ${initialPayload}\n\n`);
 
-  const heartbeat = setInterval(() => {
+  let cleanedUp = false;
+  let serverlessRecycleTimer: ReturnType<typeof setTimeout> | null = null;
+  let heartbeat: ReturnType<typeof setInterval>;
+
+  const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    clearInterval(heartbeat);
+    if (serverlessRecycleTimer) {
+      clearTimeout(serverlessRecycleTimer);
+      serverlessRecycleTimer = null;
+    }
+    sseClients.delete(res);
+  };
+
+  heartbeat = setInterval(() => {
     if (res.writableEnded || res.destroyed) {
-      clearInterval(heartbeat);
-      sseClients.delete(res);
+      cleanup();
       return;
     }
     try {
       res.write(': ping\n\n');
     } catch {
-      clearInterval(heartbeat);
-      sseClients.delete(res);
+      cleanup();
     }
   }, 25_000);
   heartbeat.unref?.();
 
-  return () => {
-    clearInterval(heartbeat);
-    sseClients.delete(res);
-  };
+  // Gracefully close SSE streams before Vercel's 300s function timeout so visitors
+  // cleanly reconnect instead of triggering runtime timeout errors.
+  if (process.env.VERCEL === '1') {
+    serverlessRecycleTimer = setTimeout(() => {
+      cleanup();
+      if (!res.writableEnded && !res.destroyed) {
+        try {
+          res.end();
+        } catch {
+          // Ignore already-closed stream
+        }
+      }
+    }, SSE_SERVERLESS_MAX_LIFE_MS);
+    serverlessRecycleTimer.unref?.();
+  }
+
+  return cleanup;
 }
 
 export function saveStoredExperienceRating(params: {
