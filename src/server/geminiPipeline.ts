@@ -226,7 +226,7 @@ function normalizeJsonEscapeAndControlChars(jsonCandidate: string): string {
 }
 
 export const DETERMINISTIC_GRADING_SEED = 20261123;
-export const GRADING_PROMPT_VERSION = 'v4.7_fast_3tier_budget';
+export const GRADING_PROMPT_VERSION = 'v4.8_adversarial_audit_compact';
 export const MAX_STUDENT_GRADING_CHARS = 48_000;
 export const MAX_TEXTBOOK_GRADING_CHARS = 24_000;
 
@@ -1331,8 +1331,8 @@ export class KnowledgeAnalysisService {
       rubricMode === 'fixed_textbook_rubric'
         ? `- ĐÁNH GIÁ ĐỘ ĐẦY ĐỦ (coverageItems): BẮT BUỘC chấm đủ TẤT CẢ ${fixedRubric.criteria.length} tiêu chí KT01..KT${String(fixedRubric.criteria.length).padStart(2, '0')} từ bảng Rubric cố định bên dưới. Ghi đúng trường "criterionId", giữ nguyên "importanceWeight" của rubric, trích dẫn đúng "matchedChunkId" & "referenceExcerpt". KHÔNG giới hạn 10 ý và KHÔNG bỏ sót tiêu chí nào.`
         : rubricMode === 'scope_guided'
-        ? '- ĐÁNH GIÁ ĐỘ ĐẦY ĐỦ (coverageItems): Đánh giá đầy đủ các ý trọng tâm theo phạm vi chương đã chọn (không tự cắt ngắn khi tài liệu dài), phân loại rõ COVERED / PARTIALLY_COVERED / MISSING.'
-        : '- Không có SGK hay phạm vi chương cố định: chỉ ghi nhận các thiếu sót trực tiếp trong bài viết (như thiếu chú thích ký hiệu/đơn vị của công thức) nếu thực sự tồn tại.';
+        ? '- ĐÁNH GIÁ ĐỘ ĐẦY ĐỦ (coverageItems): Đánh giá các ý trọng tâm theo phạm vi chương/mục trong bài, phân loại rõ COVERED / PARTIALLY_COVERED / MISSING.'
+        : '- Không có rubric SGK cố định: vẫn BẮT BUỘC ghi nhận trong "claims" (trạng thái PARTIALLY_CORRECT) và "coverageItems" (PARTIALLY_COVERED/MISSING) mọi điều kiện áp dụng cốt lõi, trường hợp biên hoặc quy tắc trọng tâm bị bỏ sót xuyên suốt toàn bài.';
 
     const buildGradingPrompt = (
       studentBodyText: string,
@@ -1350,34 +1350,44 @@ export class KnowledgeAnalysisService {
       const isScopedCluster = assignedBlockIds.length > 0;
 
       return [
-        `Bạn là chuyên gia kiểm định kiến thức THPT Việt Nam (StudyCheck AI). Môn: ${subjectName} | Lớp: ${grade} | Sách: ${textbookTitle || 'Chuẩn GDPT 2018'} | Phạm vi: ${scope || selectedChapters.join(', ') || 'Theo chủ đề bài làm'}.`,
-        partNote ? `PHẠM VI GIAO CHẤM: ${partNote}` : '',
-        isScopedCluster
-          ? `KHÓA PHẠM VI: CHỈ tạo claims cho đúng các blockId [${assignedBlockIds.join(', ')}]. Phần "NGỮ CẢNH TOÀN BÀI (CHỈ ĐỌC)" chỉ để tra cứu định nghĩa/ký hiệu/điều kiện xuyên trang — CẤM tạo claim ngoài danh sách này, và KHÔNG bỏ sót mệnh đề/công thức nào trong phần được giao.`
-          : '',
-        'QUY TẮC KIỂM ĐỊNH CỐT LÕI:',
-        '1) NGỮ CẢNH TOÀN BÀI: Mọi định nghĩa, giả thiết, điều kiện, quy ước ký hiệu hoặc đơn vị đo đã nêu đúng ở phần trên/ngữ cảnh chỉ đọc đều có hiệu lực cho phần dưới. KHÔNG bắt lỗi thiếu (PARTIALLY_CORRECT/MISSING) nếu bài đã nêu ở chỗ khác; gom câu dẫn + công thức + chú thích thành cụm hợp lý và KHÔNG tạo claim độc lập cho dòng nhãn dẫn nhập kết thúc bằng ":" (như "Công thức:", "Trong đó:").',
-        '2) CHỐNG DỄ DÃI & SOI CÔNG THỨC: Tự kiểm chứng mọi định nghĩa, tính chất, quan hệ ("không đổi/thay đổi", "tỉ lệ thuận/nghịch", "tăng/giảm", "cùng/ngược chiều"), dấu phép toán (+,-,×,/,^), hệ số, cân bằng phương trình, thứ nguyên. Lỗi sai bản chất/công thức BẮT BUỘC đánh INCORRECT (không hạ nhẹ).',
-        '3) NGUYÊN VĂN 100%: "sourceText" và "errorSpan" PHẢI sao chép nguyên văn từ bài học sinh — CẤM tự sửa chữ/điền đáp án đúng vào errorSpan (vd: viết "s = v + t" thì errorSpan="s = v + t"). Mọi claim INCORRECT/PARTIALLY_CORRECT bắt buộc có errorSpan nguyên văn + shortFix (1 câu ngắn ≤18 từ), thêm contextBefore/contextAfter (5–15 ký tự) nếu cụm lỗi lặp lại.',
-        '4) TRẠNG THÁI & NHẤT QUÁN:',
-        '- CORRECT: Đúng bản chất, đúng công thức/lập luận và đủ đơn vị/điều kiện xét trên toàn bài.',
-        '- INCORRECT: Sai kiến thức, sai công thức/phép toán/dấu/quan hệ/lập luận.',
-        '- PARTIALLY_CORRECT: Ý chính đúng nhưng thiếu đơn vị, điều kiện hoặc giải thích ký hiệu trên toàn bộ bài.',
+        'VAI TRÒ: Chuyên gia phản biện & kiểm định kiến thức THPT Việt Nam (StudyCheck AI).',
+        'NGUYÊN TẮC TỐI THƯỢNG — CHỐNG CẢ NỂ: Bài viết có thể trình bày rất mượt mà nhưng vẫn chứa lỗi sai ngầm hoặc bỏ sót điều kiện quan trọng. TUYỆT ĐỐI KHÔNG đọc lướt rồi gắn CORRECT hàng loạt. Trước khi chấm CORRECT cho BẤT KỲ mệnh đề nào, BẮT BUỘC tự kiểm ngược độc lập 5 trục:',
+        '  (a) Công thức, biểu thức & phép toán: kiểm tra từng dấu (+/-), hệ số, số mũ, hàm lượng giác (sin/cos/tan), lượng từ (∀/∃), chiều bất đẳng thức, thứ tự phép toán, cân bằng phương trình hóa học/vật lí và quy tắc xét dấu.',
+        '  (b) Đơn vị đo, quy đổi & ví dụ tính toán: kiểm tra chuẩn đơn vị SI/thứ nguyên, hệ số quy đổi đơn vị & hệ đếm, tự tính lại từng phép đổi và từng bước giải trong ví dụ minh họa.',
+        '  (c) Định nghĩa, định luật, cơ chế & cú pháp: kiểm tra tính đúng bản chất của khái niệm, đối tượng chịu tác dụng lực/tương tác, quan hệ nhân quả/tỉ lệ (thuận/nghịch, cùng/ngược chiều), giao thức/chuẩn kỹ thuật và quy tắc cú pháp/chỉ số/biên trong lập trình.',
+        '  (d) Điều kiện áp dụng & trường hợp biên (XÉT TRÊN TOÀN BÀI): nếu một định nghĩa, định luật, công thức, phương pháp hoặc cấu trúc thuật toán bỏ sót điều kiện tồn tại/áp dụng bắt buộc (vd: mẫu/hệ số khác 0, điều kiện lí tưởng/bỏ qua ma sát, chiều vectơ, trường hợp biên, điều kiện dừng, quy tắc nhớ hoặc yếu tố cốt lõi của chủ đề) mà TOÀN BỘ BÀI KHÔNG NÊU → BẮT BUỘC đánh PARTIALLY_CORRECT.',
+        '  (e) Ngữ cảnh xuyên trang: CHỈ miễn lỗi thiếu nếu điều kiện/đơn vị đó THỰC SỰ ĐÃ CÓ ở đoạn khác trong bài hoặc trong "NGỮ CẢNH TOÀN BÀI (CHỈ ĐỌC)". Không tạo claim riêng cho tiêu đề/nhãn ngắn kết thúc bằng ":".',
+        '',
+        'QUY TẮC TRẠNG THÁI & NGUYÊN VĂN:',
+        '- INCORRECT: Sai kiến thức, sai công thức, sai dấu/hệ số/đơn vị, ngược định nghĩa/quy tắc, tính sai ví dụ. BẮT BUỘC gắn INCORRECT (cấm hạ nhẹ).',
+        '- PARTIALLY_CORRECT: Ý chính đúng nhưng thiếu điều kiện áp dụng cốt lõi, thiếu trường hợp quan trọng, thiếu phương/chiều hoặc thiếu quy tắc trọng tâm trên toàn bộ bài.',
+        '- CORRECT: Đã tự kiểm ngược đủ 5 trục (a–e), đúng bản chất và đủ điều kiện xét trên toàn bài.',
         rubricMode === 'unscoped'
-          ? '- MISSING: KHÔNG tự bịa claim MISSING khi không có rubric/phạm vi cố định.'
-          : '- MISSING: Chỉ dùng khi thiếu hẳn yêu cầu bắt buộc của rubric/phạm vi trên toàn bài; không tạo errorSpan giả.',
+          ? '- MISSING: Chỉ dùng khi một mục lý thuyết trong bài bỏ sót hoàn toàn quy tắc/công thức nền tảng đi kèm; không bịa yêu cầu ngoài phạm vi bài.'
+          : '- MISSING: Dùng khi thiếu hẳn yêu cầu bắt buộc của rubric/phạm vi trên toàn bài; không tạo errorSpan giả.',
         hasLowConfidenceOcrBlock
           ? '- OCR_UNCERTAIN: Dùng cho đoạn chứa "[KHÔNG NHÌN RÕ]" hoặc ocrConf < 0.65 (không đoán bừa); vẫn chấm nghiêm túc các đoạn rõ.'
           : '- OCR_UNCERTAIN: Chỉ dùng khi có "[KHÔNG NHÌN RÕ]" hoặc mất ký tự không đọc được.',
-        '- UNVERIFIED/AMBIGUOUS: CẤM dùng cho kiến thức/công thức phổ thông rõ ràng. OUT_OF_SCOPE: Lạc đề ngoài môn.',
-        '- NHẤT QUÁN: Nếu explanation chỉ ra lỗi sai → BẮT BUỘC INCORRECT; chỉ ra thiếu trên toàn bài → PARTIALLY_CORRECT. Cấm explanation chê lỗi mà gắn CORRECT.',
-        '- importanceWeight: 3 (định nghĩa/định luật/công thức cốt lõi), 2 (ký hiệu/đơn vị/điều kiện), 1 (ví dụ/ý phụ).',
+        '- UNVERIFIED/AMBIGUOUS: CẤM dùng cho kiến thức phổ thông rõ ràng. OUT_OF_SCOPE: Lạc đề ngoài môn.',
+        '- NGUYÊN VĂN 100%: "sourceText" và "errorSpan" PHẢI sao chép nguyên văn từ bài học sinh — CẤM sửa chữ hay điền đáp án đúng vào errorSpan. Mọi claim INCORRECT/PARTIALLY_CORRECT bắt buộc có errorSpan nguyên văn + shortFix (≤18 từ), thêm contextBefore/contextAfter (5–15 ký tự) nếu cụm lặp lại.',
+        '- NHẤT QUÁN: Nếu explanation nêu lỗi sai → BẮT BUỘC INCORRECT; nêu thiếu điều kiện/ý trên toàn bài → PARTIALLY_CORRECT. Cấm explanation chê lỗi/thiếu mà gắn CORRECT.',
+        '- importanceWeight: 3 (định nghĩa/định luật/công thức/quy tắc cốt lõi), 2 (điều kiện/đơn vị/trường hợp), 1 (ví dụ/ý phụ).',
         hasIndexedTextbookChunks
           ? '- Chỉ gắn matchedChunkId/matchedPage khi có thật trong đoạn trích SGK bên dưới; kiến thức GDPT 2018 ngoài đoạn trích vẫn chấm dứt khoát nhưng không bịa số trang.'
           : '- Chưa có đoạn trích SGK: dùng chuẩn GDPT 2018 & khoa học phổ thông để chấm dứt khoát, không bịa matchedChunkId/matchedPage.',
         coverageInstruction,
-        '- Viết súc tích (explanation/correctKnowledge/suggestedFix ≤2 câu; weaknesses ≤8; strengths ≤4; suggestions ≤4).',
         '',
+        'TỐI ƯU TOKEN ĐẦU RA (BẮT BUỘC):',
+        '- Trả JSON nén hợp lệ, bỏ qua trường rỗng/null.',
+        '- Với claim CORRECT: CHỈ xuất blockId, sourcePage, sourceText (ngắn gọn ≤120 ký tự), chapter, concept, importanceWeight, evaluationStatus="CORRECT", explanation="Đúng chuẩn.", correctKnowledge="" — KHÔNG xuất errorSpan, shortFix, suggestedFix, contextBefore, contextAfter.',
+        '- Với claim INCORRECT / PARTIALLY_CORRECT / MISSING: điền ĐẦY ĐỦ errorSpan nguyên văn, shortFix (≤18 từ), explanation (≤25 từ, chỉ thẳng chỗ sai/thiếu), correctKnowledge (≤30 từ).',
+        '- strengths ≤3 ý, weaknesses ≤6 ý, suggestions ≤4 ý (mỗi ý 1 câu súc tích).',
+        '',
+        `THÔNG TIN BÀI: Môn: ${subjectName} | Lớp: ${grade} | Sách: ${textbookTitle || 'Chuẩn GDPT 2018'} | Phạm vi: ${scope || selectedChapters.join(', ') || 'Theo chủ đề bài làm'}.`,
+        partNote ? `PHẠM VI GIAO CHẤM: ${partNote}` : '',
+        isScopedCluster
+          ? `KHÓA PHẠM VI: CHỈ tạo claims cho đúng các blockId [${assignedBlockIds.join(', ')}]. Phần "NGỮ CẢNH TOÀN BÀI (CHỈ ĐỌC)" chỉ để tra cứu điều kiện xuyên trang — CẤM tạo claim ngoài danh sách này, và KHÔNG bỏ sót mệnh đề/công thức nào trong phần được giao.`
+          : '',
         rubricSection,
         readOnlyContext
           ? `=== NGỮ CẢNH TOÀN BÀI (CHỈ ĐỌC — KHÔNG CHẤM) ===\n${readOnlyContext}\n`
@@ -1405,7 +1415,7 @@ export class KnowledgeAnalysisService {
     const analysisPrompt = buildGradingPrompt(studentSlice);
 
     const gradeSchemaHint =
-      '{"claims":[{"blockId":"...","blockIds":["..."],"sourcePage":1,"sourceText":"nguyên văn từ bài học sinh","errorSpan":"cụm sai/thiếu trích nguyên văn từ bài","contextBefore":"5-15 ký tự ngay trước errorSpan","contextAfter":"5-15 ký tự ngay sau errorSpan","shortFix":"câu sửa ngắn gọn 1 dòng","chapter":"...","concept":"...","importanceWeight":1|2|3,"knowledgeType":"textbook_core|advanced_extension|insufficient_evidence","evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|UNVERIFIED|AMBIGUOUS|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"...","correctKnowledge":"...","suggestedFix":"...","matchedChunkId":"...","matchedExcerpt":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","referenceExcerpt":"...","referencePage":1,"matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","sourceExcerpt":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
+      '{"claims":[{"blockId":"...","sourcePage":1,"sourceText":"nguyên văn từ bài học sinh","chapter":"...","concept":"...","importanceWeight":1|2|3,"evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"Đúng chuẩn. (nếu CORRECT) hoặc giải thích lỗi ≤25 từ","correctKnowledge":"(bỏ trống nếu CORRECT; nêu kiến thức đúng ≤30 từ nếu sai/thiếu)","errorSpan":"(chỉ khi INCORRECT/PARTIALLY_CORRECT: trích nguyên văn cụm sai/thiếu)","contextBefore":"(tuỳ chọn 5-15 ký tự)","contextAfter":"(tuỳ chọn 5-15 ký tự)","shortFix":"(chỉ khi sai/thiếu: câu sửa ≤18 từ)","suggestedFix":"(chỉ khi sai/thiếu)","matchedChunkId":"...","matchedExcerpt":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","referenceExcerpt":"...","referencePage":1,"matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
 
     const adaptiveModeKey =
       gradingClusters.length >= 2
@@ -1549,9 +1559,15 @@ export class KnowledgeAnalysisService {
     const gradeModelsUsed: string[] = [];
     const gradeProvidersUsed: AiProviderId[] = [];
 
+    const configuredKnowledgeTask = effectiveConfig.taskModels?.knowledge_analysis;
+    const configuredSlot1Primary =
+      configuredKnowledgeTask?.defaultModel?.trim() || MISTRAL_GRADE_MODEL;
+    const configuredSlot1Fallback =
+      configuredKnowledgeTask?.fallbackModel?.trim() || GROQ_GRADE_FALLBACK_MODEL;
+
     if (gradingClusters.length >= 2) {
-      const slot1Primary = MISTRAL_GRADE_MODEL;
-      const slot1Fallback = GROQ_GRADE_FALLBACK_MODEL;
+      const slot1Primary = configuredSlot1Primary;
+      const slot1Fallback = configuredSlot1Fallback;
       const slot2Choice = selectSecondGraderModel({
         slot1Provider: detectProviderIdFromModel(slot1Primary),
         configuredProviders,
@@ -1790,8 +1806,8 @@ export class KnowledgeAnalysisService {
     } else {
       const singleGradeRes = await runGradeSlot({
         promptText: analysisPrompt,
-        preferredPrimaryModelId: MISTRAL_GRADE_MODEL,
-        preferredFallbackModelId: GROQ_GRADE_FALLBACK_MODEL,
+        preferredPrimaryModelId: configuredSlot1Primary,
+        preferredFallbackModelId: configuredSlot1Fallback,
         slot: 1,
         partKey: 'single_grade',
         maxOutputTokens: maxGradeOutputTokens,
@@ -2035,10 +2051,12 @@ export class KnowledgeAnalysisService {
       }));
 
       const verifyPrompt = [
-        `Tầng 3 — API Dò Tổng Thể Độc Lập (${subjectName} lớp ${grade}). KHÔNG chấm lại toàn bộ; CHỈ trả về các mục thực sự cần chỉnh trong "adjustments" (nếu đã đúng và nhất quán trả ngay {"adjustments":[]}):`,
-        '1) RÀ BỎ SÓT: Rà claims đang "CORRECT" và các đoạn chưa có claim. Nếu sai kiến thức/công thức/quan hệ/dấu hoặc explanation đang chỉ lỗi mà status="CORRECT" → chuyển sang INCORRECT (errorSpan NGUYÊN VĂN từ bài, shortFix chuẩn). Nếu bỏ sót lỗi rõ ràng chưa có claim → thêm claimIndex: -1 kèm blockId, sourceText, errorSpan nguyên văn, shortFix, reason, evidenceBasis.',
-        '2) RÀ MÂU THUẪN: Sửa mâu thuẫn chấm giữa các trang/cụm; nếu errorSpan bị điền nhầm đáp án đúng thay vì cụm sai nguyên văn thì sửa về nguyên văn.',
-        '3) LIÊN KẾT XUYÊN TRANG: Nếu trang trước đã nêu đúng định nghĩa/điều kiện/ký hiệu/đơn vị mà trang sau bị chấm PARTIALLY_CORRECT/MISSING oan → nâng lên CORRECT (nêu rõ blockId/trang trước). CẤM hạ lỗi sai kiến thức thực sự từ INCORRECT xuống CORRECT nếu không có evidenceBasis khoa học chứng minh học sinh đúng.',
+        `Tầng 3 — CHUYÊN GIA PHẢN BIỆN & SĂN LỖI BỎ SÓT ĐỘC LẬP (${subjectName} lớp ${grade}).`,
+        'CẢNH BÁO: Tầng Chấm trước rất hay mắc lỗi "cả nể" (đóng dấu CORRECT hàng loạt cho các đoạn viết trôi chảy nhưng thực chất sai công thức/dấu/đơn vị/định nghĩa hoặc thiếu điều kiện áp dụng cốt lõi). Hãy ĐỌC KỸ TỪNG BLOCK trong "BÀI LÀM NGUYÊN BẢN" và rà ngược lại "CLAIMS ĐÃ CHẤM":',
+        '1) TRUY TÌM LỖI SAI BỊ LỌT (CORRECT → INCORRECT hoặc thêm mới claimIndex: -1): Tự kiểm ngược mọi công thức (dấu +/-, hệ số, số mũ, sin/cos), đơn vị đo SI, quy đổi đơn vị/hệ đếm, định nghĩa & quy tắc đảo chiều, bản chất định luật khoa học, giao thức/chuẩn kỹ thuật, cú pháp/chỉ số/cận lập trình và kết quả tính trong ví dụ. Nếu thấy sai bản chất mà tầng chấm ghi CORRECT hoặc bỏ qua → BẮT BUỘC đưa vào "adjustments" kèm previousStatus đúng, evaluationStatus="INCORRECT", errorSpan NGUYÊN VĂN từ bài, shortFix chuẩn (≤18 từ), explanation, correctKnowledge, reason, evidenceBasis.',
+        '2) TRUY TÌM LỖI THIẾU ĐIỀU KIỆN / TRƯỜNG HỢP CỐT LÕI (CORRECT → PARTIALLY_CORRECT hoặc claimIndex: -1): Nếu một định nghĩa, công thức, định luật, phương pháp hoặc cấu trúc thuật toán thiếu điều kiện áp dụng bắt buộc, thiếu trường hợp biên, thiếu phương/chiều hay quy tắc trọng tâm mà TOÀN BỘ BÀI LÀM KHÔNG NÊU → BẮT BUỘC đưa vào "adjustments" với evaluationStatus="PARTIALLY_CORRECT", errorSpan nguyên văn câu bị thiếu và shortFix nêu rõ ý cần bổ sung.',
+        '3) SỬA MÂU THUẪN & LIÊN KẾT XUYÊN TRANG: Nếu errorSpan bị điền nhầm đáp án đúng thay vì cụm sai nguyên văn thì sửa về nguyên văn. CHỈ nâng PARTIALLY_CORRECT/MISSING lên CORRECT nếu chứng minh được blockId khác trong bài THỰC SỰ đã nêu đúng điều kiện đó. CẤM hạ INCORRECT xuống CORRECT nếu không có evidenceBasis khoa học chắc chắn.',
+        '4) CHỈ trả về các mục thực sự cần chỉnh/bổ sung trong "adjustments" (nén gọn, mỗi reason/explanation ≤25 từ). Chỉ trả {"adjustments":[]} sau khi đã kiểm chứng từng block, từng công thức và từng điều kiện áp dụng mà không phát hiện bất kỳ lỗi nào.',
         '',
         '=== BÀI LÀM NGUYÊN BẢN ===',
         verifierStudentBlocksJson,
@@ -2051,8 +2069,8 @@ export class KnowledgeAnalysisService {
         .filter(Boolean)
         .join('\n');
 
-      const verifyOverallTimeoutMs = Math.min(13_500, verifyRemainingMs);
-      const verifyHopTimeoutMs = Math.min(11_000, Math.max(4_000, verifyOverallTimeoutMs - 1_000));
+      const verifyOverallTimeoutMs = Math.min(15_500, verifyRemainingMs);
+      const verifyHopTimeoutMs = Math.min(13_000, Math.max(4_500, verifyOverallTimeoutMs - 1_000));
       const verifyDeadlineMs = Date.now() + verifyOverallTimeoutMs;
 
       try {
@@ -2071,7 +2089,7 @@ export class KnowledgeAnalysisService {
             systemFingerprint: out.systemFingerprint,
           }),
           cacheInput: {
-            verifyRev: 'v4.7_holistic_fast_budget',
+            verifyRev: 'v4.8_adversarial_error_hunter',
             slot: verifyParams.slot,
             inputHash,
             gradedByProvider: verifyParams.gradedByProvider,
@@ -2090,7 +2108,7 @@ export class KnowledgeAnalysisService {
               modelId,
               prompt: verifyPrompt,
               thinkingTier: 'low',
-              maxOutputTokens: 1536,
+              maxOutputTokens: 2560,
               timeoutMs: Math.max(3_500, Math.min(verifyHopTimeoutMs, remMs - 250)),
               temperature: 0,
               seed: DETERMINISTIC_GRADING_SEED,
