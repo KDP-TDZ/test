@@ -102,6 +102,7 @@ export const ExamCenterView: React.FC<ExamCenterViewProps> = ({ onOpenLeaderboar
   const [exams, setExams] = useState<ExamDocument[]>([]);
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<'all' | ExamType | 'history'>('all');
   const [gradeFilter, setGradeFilter] = useState<'all' | GradeLevel>('all');
@@ -133,24 +134,59 @@ export const ExamCenterView: React.FC<ExamCenterViewProps> = ({ onOpenLeaderboar
   const [printIncludeKey, setPrintIncludeKey] = useState(false);
   const examRef = useRef<HTMLDivElement>(null);
 
-  const reloadExams = React.useCallback(async () => {
+  const reloadExams = React.useCallback(async (forceRefresh = false) => {
+    if (!user) {
+      setExams([]);
+      setAttempts([]);
+      setLoadError('Vui lòng đăng nhập tài khoản đã xác minh email để tải kho đề kiểm tra.');
+      setLoading(false);
+      return;
+    }
+    if (!user.emailVerified) {
+      setExams([]);
+      setAttempts([]);
+      setLoadError('Tài khoản chưa xác minh email nên Firestore chưa cấp quyền đọc kho đề.');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
+    setLoadError(null);
     try {
       const [exRes, attRes] = await Promise.allSettled([
-        listExams(true),
-        user ? listUserExamAttempts(user.uid) : Promise.resolve([]),
+        listExams(true, { forceRefresh }),
+        listUserExamAttempts(user.uid),
       ]);
-      setExams(exRes.status === 'fulfilled' ? exRes.value : []);
+      if (exRes.status === 'fulfilled') {
+        let loaded = exRes.value;
+        if (loaded.length === 0 && isSuperAdmin) {
+          const allAdminExams = await listExams(false, { forceRefresh }).catch(() => [] as ExamDocument[]);
+          if (allAdminExams.length > 0) {
+            loaded = allAdminExams;
+          }
+        }
+        setExams(loaded);
+      } else {
+        const rawErr = exRes.reason instanceof Error ? exRes.reason.message : String(exRes.reason || '');
+        const lowerErr = rawErr.toLowerCase();
+        if (lowerErr.includes('resource-exhausted') || lowerErr.includes('quota')) {
+          setLoadError('Firestore đã tạm chạm hạn mức đọc trong ngày (Quota exceeded). Hãy thử làm mới lại sau hoặc kiểm tra gói Firebase Spark/Blaze.');
+        } else if (lowerErr.includes('permission') || lowerErr.includes('insufficient')) {
+          setLoadError('Không có quyền đọc bộ sưu tập exams trên Firestore (kiểm tra trạng thái xác minh email hoặc Firestore Rules).');
+        } else {
+          setLoadError(`Không thể tải kho đề từ cơ sở dữ liệu Firestore: ${rawErr.slice(0, 220)}`);
+        }
+        setExams([]);
+      }
       setAttempts(attRes.status === 'fulfilled' ? attRes.value : []);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, isSuperAdmin]);
 
   useEffect(() => {
-    void reloadExams();
+    void reloadExams(false);
     const onExamsUpdated = () => {
-      void reloadExams();
+      void reloadExams(true);
     };
     window.addEventListener('studycheck:exams-updated', onExamsUpdated);
     return () => {
@@ -967,7 +1003,7 @@ export const ExamCenterView: React.FC<ExamCenterViewProps> = ({ onOpenLeaderboar
             <div className="flex items-center gap-2 text-xs text-[#475B78] dark:text-[#B4C7E2]">
               <button
                 type="button"
-                onClick={() => void reloadExams()}
+                onClick={() => void reloadExams(true)}
                 title="Làm mới danh sách đề thi"
                 className="glass-control inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-sky-700 dark:text-sky-400 cursor-pointer"
               >
@@ -1100,6 +1136,23 @@ export const ExamCenterView: React.FC<ExamCenterViewProps> = ({ onOpenLeaderboar
             )}
           </div>
         )
+      ) : loadError ? (
+        <GlassSurface className="rounded-3xl p-8 sm:p-10 text-center space-y-3 text-sm border border-rose-500/30">
+          <p className="font-semibold text-rose-700 dark:text-rose-400">
+            Lỗi kết nối cơ sở dữ liệu kho đề
+          </p>
+          <p className="text-xs text-[#475B78] dark:text-[#B4C7E2] max-w-lg mx-auto break-words">
+            {loadError}
+          </p>
+          <button
+            type="button"
+            onClick={() => void reloadExams(true)}
+            className="glass-control inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-sky-700 dark:text-sky-300 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Thử tải lại kho đề
+          </button>
+        </GlassSurface>
       ) : filteredExams.length === 0 ? (
         <GlassSurface className="rounded-3xl p-8 sm:p-10 text-center space-y-3 text-sm text-[#525E75] dark:text-[#94A3B8]">
           <svg viewBox="0 0 96 72" className="w-24 h-18 mx-auto" aria-hidden="true">

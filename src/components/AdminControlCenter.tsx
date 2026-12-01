@@ -466,6 +466,7 @@ export const AdminControlCenter: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
+      let examLoadWarning = '';
       const [overviewRes, rolesRes, refList, userList, fbList, bpList, examList] = await Promise.all([
         authorizedFetch('/api/admin/overview'),
         authorizedFetch('/api/admin/roles'),
@@ -473,8 +474,14 @@ export const AdminControlCenter: React.FC = () => {
         listAllUsersForAdmin(),
         listAllFeedbackForAdmin().catch(() => [] as FeedbackEntry[]),
         listExamBlueprints().catch(() => [] as ExamBlueprint[]),
-        listExams(false).catch(() => [] as ExamDocument[]),
+        listExams(false, { forceRefresh: true }).catch((err) => {
+          examLoadWarning = err instanceof Error ? err.message : String(err || 'Lỗi tải kho đề Firestore');
+          return [] as ExamDocument[];
+        }),
       ]);
+      if (examLoadWarning) {
+        setError(`Không thể tải danh sách đề thi từ Firestore: ${examLoadWarning.slice(0, 220)}`);
+      }
 
       const data = await parseApiResponse<any>(overviewRes, 'Không thể tải dữ liệu Super Admin từ máy chủ.');
       setConfig(data.config);

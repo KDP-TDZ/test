@@ -1055,18 +1055,81 @@ function sanitizeExamForFirestore(
   });
 }
 
-export async function listExams(onlyPublished = true): Promise<import('../core/types').ExamDocument[]> {
+const EXAM_LIST_CACHE_TTL_MS = 10 * 60 * 1000;
+const examListCache = new Map<
+  string,
+  { expiresAt: number; docs: import('../core/types').ExamDocument[] }
+>();
+
+export function invalidateExamListCache(): void {
+  examListCache.clear();
+}
+
+export async function listExams(
+  onlyPublished = true,
+  options?: { forceRefresh?: boolean }
+): Promise<import('../core/types').ExamDocument[]> {
   const path = 'exams';
-  try {
-    const q = onlyPublished
-      ? query(collection(db, 'exams'), where('published', '==', true))
-      : query(collection(db, 'exams'));
-    const snap = await getDocs(q);
-    const docs = snap.docs.map((d) => d.data() as import('../core/types').ExamDocument);
-    return docs.sort((a, b) =>
+  const cacheKey = onlyPublished ? 'published' : 'all';
+  const cached = examListCache.get(cacheKey);
+  if (!options?.forceRefresh && cached && Date.now() < cached.expiresAt) {
+    return cached.docs;
+  }
+
+  const sortExams = (docs: import('../core/types').ExamDocument[]) =>
+    docs.sort((a, b) =>
       (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '')
     );
+
+  try {
+    const PAGE_SIZE = 150;
+    const allDocs: import('../core/types').ExamDocument[] = [];
+    let cursor: QueryDocumentSnapshot | null = null;
+    let usedDirectFallback = false;
+
+    for (let pageIdx = 0; pageIdx < 30; pageIdx += 1) {
+      const constraints = [
+        ...(onlyPublished ? [where('published', '==', true)] : []),
+        ...(cursor ? [startAfter(cursor)] : []),
+        limit(PAGE_SIZE),
+      ];
+      try {
+        const snap = await getDocs(query(collection(db, 'exams'), ...constraints));
+        for (const d of snap.docs) {
+          allDocs.push(d.data() as import('../core/types').ExamDocument);
+        }
+        if (snap.docs.length < PAGE_SIZE) {
+          break;
+        }
+        cursor = snap.docs[snap.docs.length - 1];
+      } catch (pageErr) {
+        if (pageIdx === 0) {
+          const fallbackQuery = onlyPublished
+            ? query(collection(db, 'exams'), where('published', '==', true))
+            : query(collection(db, 'exams'));
+          const fallbackSnap = await getDocs(fallbackQuery);
+          for (const d of fallbackSnap.docs) {
+            allDocs.push(d.data() as import('../core/types').ExamDocument);
+          }
+          usedDirectFallback = true;
+          break;
+        }
+        throw pageErr;
+      }
+      if (usedDirectFallback) break;
+    }
+
+    const sorted = sortExams(allDocs);
+    examListCache.set(cacheKey, {
+      expiresAt: Date.now() + EXAM_LIST_CACHE_TTL_MS,
+      docs: sorted,
+    });
+    return sorted;
   } catch (error) {
+    if (cached && cached.docs.length > 0) {
+      console.warn('Firestore listExams fallback to cached docs after error:', error);
+      return cached.docs;
+    }
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
@@ -1076,6 +1139,7 @@ export async function saveExamDocument(exam: import('../core/types').ExamDocumen
   const path = `exams/${clean.examId}`;
   try {
     await setDoc(doc(db, 'exams', clean.examId), clean);
+    invalidateExamListCache();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -1097,6 +1161,7 @@ export async function saveExamDocumentsBatch(
       }
       await batch.commit();
     }
+    invalidateExamListCache();
     return cleaned;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -1107,6 +1172,7 @@ export async function deleteExamDocument(examId: string): Promise<void> {
   const path = `exams/${examId}`;
   try {
     await deleteDoc(doc(db, 'exams', examId));
+    invalidateExamListCache();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

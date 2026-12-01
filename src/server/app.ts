@@ -57,7 +57,7 @@ import {
   TextbookSynthesisService,
   type TokenTelemetry,
 } from './geminiPipeline.js';
-import { matchesPhysics10ReviewPreset } from './presetAnalysisCache.js';
+import { matchesAnyPresetDocument } from './presetAnalysisCache.js';
 import {
   ingestReferenceFromDocxBuffer,
   ingestReferenceFromPdfBuffer,
@@ -938,7 +938,7 @@ export function createApiApp(): express.Express {
         .createHash('sha256')
         .update(
           JSON.stringify({
-            rev: 'v6.3_gpt_6_sol_low_parallel_preset',
+            rev: 'v6.4_gpt_6_sol_low_parallel_presets_and_math10',
             configVersion: preCfg.configVersion || 1,
             activeModel: preCfg.activeModel || '',
             adaptiveThreshold: preCfg.adaptiveLongTextThresholdChars || 1500,
@@ -973,7 +973,7 @@ export function createApiApp(): express.Express {
         ? `${user.uid}:analyze:${idempotencyKey}:${canonicalDocSignature.slice(0, 12)}`
         : '';
 
-      const isPresetDoc = matchesPhysics10ReviewPreset(
+      const isPresetDoc = matchesAnyPresetDocument(
         canonicalPages.map((p) => p.rawText).join('\n')
       );
       const hasOneTimeOverride = Boolean(
