@@ -3,7 +3,6 @@ build/
 dist/
 coverage/
 .data/
-api/index.mjs
 .DS_Store
 *.log
 .env*
