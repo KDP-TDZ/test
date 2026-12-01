@@ -142,7 +142,7 @@ test('MODEL_CATALOG prioritizes BearAPI (#1) and retains legacy 3-provider free 
   for (const t of verificationTasks) {
     const taskModel = DEFAULT_TASK_MODELS[t].defaultModel;
     if (t === 'knowledge_analysis') {
-      assert.equal(taskModel, 'groq:openai/gpt-oss-120b');
+      assert.equal(taskModel, 'bear:claude-sonnet-5.5');
       assert.equal(DEFAULT_TASK_MODELS[t].fallbackModel, taskModel);
     } else {
       assert.ok(taskModel.startsWith('bear:'));
