@@ -828,6 +828,7 @@ export const UploadWorkspace: React.FC<UploadWorkspaceProps> = ({ onAnalysisComp
                 const formData = new FormData();
                 batch.forEach((f) => formData.append('files', f));
                 formData.append('pageOffset', String(pageOffsetCursor));
+                formData.append('forceMistralOcr', 'true');
                 formData.append('skipScope', Boolean(manualSubject) || !isLastBatch ? 'true' : 'false');
                 if (manualSubject) {
                   formData.append('presetGrade', manualGrade);

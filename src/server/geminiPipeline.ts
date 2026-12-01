@@ -660,6 +660,7 @@ async function runTaskWithRouter<T>(params: {
   idToken?: string;
   cacheInput?: Record<string, unknown>;
   bypassCache?: boolean;
+  allowCrossProviderRescue?: boolean;
   allowGroqRescue?: boolean;
   groqRescueModelId?: string;
   preferredPrimaryModelId?: string;
@@ -677,6 +678,7 @@ async function runTaskWithRouter<T>(params: {
     consumeOneTimeOverride: (task) => consumeOneTimeModelOverride(task, params.idToken),
     cacheInput: params.cacheInput,
     bypassCache: params.bypassCache,
+    allowCrossProviderRescue: params.allowCrossProviderRescue,
     allowGroqRescue: params.allowGroqRescue,
     groqRescueModelId: params.groqRescueModelId,
     preferredPrimaryModelId: params.preferredPrimaryModelId,
@@ -728,7 +730,7 @@ export class DocumentExtractionService {
   static async extractFromImageBuffers(
     files: Array<{ buffer: Buffer; mimeType: string; originalName: string }>,
     tokensOut: TokenTelemetry,
-    opts?: { config?: SystemAiConfig; idToken?: string; pageOffset?: number }
+    opts?: { config?: SystemAiConfig; idToken?: string; pageOffset?: number; forceMistralOcr?: boolean }
   ): Promise<ExtractedPage[]> {
     const pageOffset = Math.max(0, Number(opts?.pageOffset) || 0);
     const cfg = opts?.config || getAuthoritativeAiConfigSnapshot();
@@ -825,7 +827,7 @@ export class DocumentExtractionService {
         },
         mistral: {
           name: 'Mistral',
-          enabled: legacyFreeEnabled && isMistralConfigured(),
+          enabled: (opts?.forceMistralOcr || legacyFreeEnabled) && isMistralConfigured(),
           run: async () => {
             const apiKeyOverride =
               resolveScopedApiKeyForStage('mistral', 'QUET', params.slot) || undefined;
@@ -914,11 +916,26 @@ export class DocumentExtractionService {
             taskType: 'curriculum_extraction',
             config: cfg,
             idToken: opts?.idToken,
-            preferredPrimaryModelId: bearApiActive || !legacyFreeEnabled ? getBearApiVisionModel() : GROQ_SCAN_VISION_MODEL,
-            preferredFallbackModelId: bearApiActive || !legacyFreeEnabled ? getBearApiGradeModel() : ADAPTIVE_CF_VISION_MODEL,
-            allowGroqRescue: legacyFreeEnabled,
+            preferredPrimaryModelId: opts?.forceMistralOcr
+              ? MISTRAL_VISION_MODEL
+              : bearApiActive || !legacyFreeEnabled
+                ? getBearApiVisionModel()
+                : GROQ_SCAN_VISION_MODEL,
+            preferredFallbackModelId: opts?.forceMistralOcr
+              ? MISTRAL_VISION_MODEL
+              : bearApiActive || !legacyFreeEnabled
+                ? getBearApiGradeModel()
+                : ADAPTIVE_CF_VISION_MODEL,
+            strictModelLock: Boolean(opts?.forceMistralOcr),
+            allowGroqRescue: !opts?.forceMistralOcr && legacyFreeEnabled,
+            allowCrossProviderRescue: !opts?.forceMistralOcr,
             groqRescueModelId: GROQ_SCAN_VISION_MODEL,
-            cacheInput: { ocrKind: 'image_fast_v6_bearapi_verbatim', mimeType: file.mimeType, sha256: contentHash },
+            cacheInput: {
+              ocrKind: opts?.forceMistralOcr ? 'pdf_mistral_ocr_v1' : 'image_fast_v6_bearapi_verbatim',
+              mimeType: file.mimeType,
+              sha256: contentHash,
+            },
+            bypassCache: Boolean(opts?.forceMistralOcr),
             runWithModel: async (modelId) => {
               const ocrPrompt = [
                 'SAO CHÉP NGUYÊN VĂN 100% toàn bộ văn bản, công thức, ký hiệu, dấu câu và chữ viết tay trong trang ảnh này từ trên xuống dưới.',
@@ -928,8 +945,9 @@ export class DocumentExtractionService {
                 '- Nhận diện luôn lớp ("10"|"11"|"12"), môn học THPT, tên chương và tiêu đề bài ghi.',
               ].join('\n');
 
-              const order: Array<'bearapi' | 'groq' | 'cloudflare' | 'mistral'> =
-                bearApiActive || !legacyFreeEnabled || isBearApiModelId(modelId)
+              const order: Array<'bearapi' | 'groq' | 'cloudflare' | 'mistral'> = opts?.forceMistralOcr
+                ? ['mistral']
+                : bearApiActive || !legacyFreeEnabled || isBearApiModelId(modelId)
                   ? ['bearapi', 'groq', 'cloudflare', 'mistral']
                   : isCloudflareModelId(modelId)
                     ? ['cloudflare', 'groq', 'mistral', 'bearapi']
