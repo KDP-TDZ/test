@@ -124,7 +124,7 @@ export const MODEL_CATALOG: ModelCatalogItem[] = [
 ];
 
 // 3 core BearAPI models (Quét -> Chấm -> Dò)
-export const UNIFIED_PRIMARY_MODEL = 'bear:claude-sonnet-5';
+export const UNIFIED_PRIMARY_MODEL = 'bear:claude-sonnet-5.5';
 export const UNIFIED_VERIFY_MODEL = 'bear:gpt-5.6-sol';
 export const UNIFIED_FALLBACK_MODEL = UNIFIED_VERIFY_MODEL;
 export const UNIFIED_FAST_MODEL = 'bear:gemini-3.8-flash';

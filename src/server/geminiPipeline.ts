@@ -1306,7 +1306,8 @@ export class KnowledgeAnalysisService {
     } = params;
 
     const analysisStartMs = Date.now();
-    const ANALYSIS_HARD_BUDGET_MS = 44_000;
+    // Allow slower full-document grading calls enough time to finish before aborting.
+    const ANALYSIS_HARD_BUDGET_MS = 180_000;
     const remainingBudgetMs = (reserveMs = 0): number =>
       Math.max(0, ANALYSIS_HARD_BUDGET_MS - (Date.now() - analysisStartMs) - reserveMs);
 
@@ -1928,10 +1929,10 @@ export class KnowledgeAnalysisService {
         partKey: useBearApiPrimary ? 'single_grade_bearapi' : 'single_grade',
         maxOutputTokens: useBearApiPrimary ? Math.max(maxGradeOutputTokens, 4096) : maxGradeOutputTokens,
         thinkingTier: 'low',
-        timeoutMs: useBearApiPrimary ? 28_000 : 18_000,
+        timeoutMs: useBearApiPrimary ? 120_000 : 90_000,
         overallTimeoutMs: useBearApiPrimary
-          ? Math.min(34_000, Math.max(12_000, remainingBudgetMs(8_000)))
-          : Math.min(25_000, Math.max(10_000, remainingBudgetMs(10_000))),
+          ? Math.min(150_000, Math.max(30_000, remainingBudgetMs(8_000)))
+          : Math.min(120_000, Math.max(30_000, remainingBudgetMs(10_000))),
       });
       primaryRoutedResult = singleGradeRes;
       rawEval = singleGradeRes.data.data;
@@ -2279,13 +2280,8 @@ export class KnowledgeAnalysisService {
     const uncertainClaimCount = initialClaims.filter(
       (c) => c.evaluationStatus === 'UNVERIFIED' || c.evaluationStatus === 'AMBIGUOUS'
     ).length;
-    const shouldRunVerifier = !useBearApiPrimary
-      ? true
-      : bearApiVerifyMode === 'always'
-        ? true
-        : bearApiVerifyMode === 'off'
-          ? false
-          : (detectedDefectCount === 0 && normalizedWordCount >= 200) || uncertainClaimCount > 0;
+    // Grading is a single-pass operation: do not launch any post-grading verifier/recheck.
+    const shouldRunVerifier = false;
 
     // 1-API Verifier checking the unified grading output against the full document context
     if (indexedAllClaims.length > 0 && shouldRunVerifier) {

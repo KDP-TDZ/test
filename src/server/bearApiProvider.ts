@@ -2,7 +2,7 @@ import { extractJsonStringFromModelOutput } from './groqProvider.js';
 
 export const DEFAULT_BEARAPI_BASE_URL = 'https://api.bearapiai.com/v1';
 
-export const BEARAPI_DEFAULT_GRADE_MODEL = 'bear:claude-sonnet-5';
+export const BEARAPI_DEFAULT_GRADE_MODEL = 'bear:claude-sonnet-5.5';
 export const BEARAPI_DEFAULT_VERIFY_MODEL = 'bear:gpt-5.6-sol';
 export const BEARAPI_DEFAULT_VISION_MODEL = 'bear:gemini-3.8-flash';
 // Reuse the 3 core BearAPI models (no extra 4th/5th model needed)
@@ -113,7 +113,7 @@ function parseReasoningEffort(
  * Override via BEARAPI_GRADE_EFFORT=none|minimal|low.
  */
 export function getBearApiGradeEffort(): BearApiReasoningEffort {
-  return parseReasoningEffort(process.env.BEARAPI_GRADE_EFFORT, 'minimal');
+  return parseReasoningEffort(process.env.BEARAPI_GRADE_EFFORT, 'low');
 }
 
 /**
