@@ -720,6 +720,15 @@ export async function callBearApiChatCompletion(
   const candidateTokens = parsedPayload.usage?.completion_tokens ?? 0;
   const totalTokens = parsedPayload.usage?.total_tokens ?? promptTokens + candidateTokens;
   const resolvedModel = normalizeBearApiModelId(parsedPayload.model || rawModel);
+  if (
+    params.strictModelLock &&
+    parsedPayload.model &&
+    stripBearApiPrefix(resolvedModel).toLowerCase() !== rawModel.toLowerCase()
+  ) {
+    throw new Error(
+      `BEARAPI_MODEL_MISMATCH: Requested ${rawModel}, but BearAPI responded with ${stripBearApiPrefix(resolvedModel)}. Refusing to accept a result from a different model.`
+    );
+  }
 
   return {
     text: finalText,
