@@ -96,9 +96,9 @@ test('extractJsonStringFromModelOutput strips markdown fences and surrounding pr
 
 test('MODEL_CATALOG prioritizes BearAPI (#1) and retains legacy 3-provider free entries', () => {
   assert.equal(MODEL_CATALOG[0].provider, 'bearapi');
-  assert.equal(MODEL_CATALOG[0].modelId, 'bear:claude-sonnet-5');
+  assert.equal(MODEL_CATALOG[0].modelId, 'bear:claude-sonnet-5.5');
   const ids = MODEL_CATALOG.map((m) => m.modelId);
-  assert.ok(ids.includes('bear:claude-sonnet-5'));
+  assert.ok(ids.includes('bear:claude-sonnet-5.5'));
   assert.ok(ids.includes('bear:gpt-5.6-sol'));
   assert.ok(ids.includes('bear:gemini-3.8-flash'));
   assert.ok(ids.includes('mistral:mistral-small-latest'));
@@ -127,7 +127,7 @@ test('MODEL_CATALOG prioritizes BearAPI (#1) and retains legacy 3-provider free 
   // Exactly 3 core BearAPI models (Quét -> Chấm -> Dò)
   const bearModels = MODEL_CATALOG.filter((m) => m.provider === 'bearapi').map((m) => m.modelId);
   assert.deepEqual(bearModels, [
-    'bear:claude-sonnet-5',
+    'bear:claude-sonnet-5.5',
     'bear:gpt-5.6-sol',
     'bear:gemini-3.8-flash',
   ]);
@@ -140,14 +140,18 @@ test('MODEL_CATALOG prioritizes BearAPI (#1) and retains legacy 3-provider free 
     'claim_validation',
   ] as const;
   for (const t of verificationTasks) {
-    assert.ok(DEFAULT_TASK_MODELS[t].defaultModel.startsWith('bear:'));
-    assert.ok(DEFAULT_TASK_MODELS[t].fallbackModel.startsWith('bear:'));
-    assert.equal(DEFAULT_TASK_MODELS[t].promptVersion, 'v5.0_bearapi_hybrid');
+    const taskModel = DEFAULT_TASK_MODELS[t].defaultModel;
+    if (t === 'knowledge_analysis') {
+      assert.equal(taskModel, 'groq:openai/gpt-oss-120b');
+      assert.equal(DEFAULT_TASK_MODELS[t].fallbackModel, taskModel);
+    } else {
+      assert.ok(taskModel.startsWith('bear:'));
+      assert.ok(DEFAULT_TASK_MODELS[t].fallbackModel.startsWith('bear:'));
+    }
+    assert.equal(DEFAULT_TASK_MODELS[t].promptVersion, 'v6.0_groq_single_pass');
     assert.equal(DEFAULT_TASK_MODELS[t].enableFallback, true);
   }
   assert.equal(DEFAULT_TASK_MODELS.curriculum_extraction.defaultModel, 'bear:gemini-3.8-flash');
-  assert.equal(DEFAULT_TASK_MODELS.knowledge_analysis.defaultModel, 'bear:claude-sonnet-5');
-  assert.equal(DEFAULT_TASK_MODELS.knowledge_analysis.fallbackModel, 'bear:gpt-5.6-sol');
   assert.equal(DEFAULT_TASK_MODELS.claim_validation.defaultModel, 'bear:gpt-5.6-sol');
 
   // Auxiliary tabs outside Kiểm định default to Free providers (saving BearAPI credits)
@@ -162,7 +166,7 @@ test('MODEL_CATALOG prioritizes BearAPI (#1) and retains legacy 3-provider free 
   ] as const;
   for (const t of auxiliaryTasks) {
     assert.equal(DEFAULT_TASK_MODELS[t].defaultModel.startsWith('bear:'), false);
-    assert.equal(DEFAULT_TASK_MODELS[t].promptVersion, 'v5.0_bearapi_hybrid');
+    assert.equal(DEFAULT_TASK_MODELS[t].promptVersion, 'v6.0_groq_single_pass');
     assert.equal(DEFAULT_TASK_MODELS[t].enableFallback, true);
   }
 });

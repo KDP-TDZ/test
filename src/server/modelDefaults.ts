@@ -129,7 +129,7 @@ export const UNIFIED_VERIFY_MODEL = 'bear:gpt-5.6-sol';
 export const UNIFIED_FALLBACK_MODEL = UNIFIED_VERIFY_MODEL;
 export const UNIFIED_FAST_MODEL = 'bear:gemini-3.8-flash';
 
-export const TASK_MODELS_SCHEMA_VERSION = 'v5.0_bearapi_hybrid';
+export const TASK_MODELS_SCHEMA_VERSION = 'v6.0_groq_single_pass';
 
 /**
  * Core Verification (Kiểm định: Quét -> Chấm -> Dò) defaults 100% to BearAPI (3 models).
@@ -146,8 +146,8 @@ export const DEFAULT_TASK_MODELS: Record<AiTaskType, TaskModelConfig> = {
     promptVersion: TASK_MODELS_SCHEMA_VERSION,
   },
   knowledge_analysis: {
-    defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: UNIFIED_VERIFY_MODEL,
+    defaultModel: 'groq:openai/gpt-oss-120b',
+    fallbackModel: 'groq:openai/gpt-oss-120b',
     enableFallback: true,
     oneTimeOverrideModel: null,
     promptVersion: TASK_MODELS_SCHEMA_VERSION,
