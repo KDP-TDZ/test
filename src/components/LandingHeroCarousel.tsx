@@ -589,7 +589,7 @@ export const LandingHeroCarousel: React.FC<LandingHeroCarouselProps> = ({
             <button
               type="button"
               onClick={() => onOpenAuth('login')}
-              className="inline-flex items-center justify-center h-9 sm:h-10 px-3.5 sm:px-5 rounded-full bg-white/14 hover:bg-[#F5A623] text-white hover:text-[#0A0F1A] border border-white/30 hover:border-[#F5A623] backdrop-blur-md text-[11px] sm:text-xs font-bold tracking-[0.08em] sm:tracking-[0.1em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
+              className="inline-flex items-center justify-center min-h-[40px] h-10 px-4 sm:px-5 rounded-full bg-white/14 hover:bg-[#F5A623] text-white hover:text-[#0A0F1A] border border-white/30 hover:border-[#F5A623] backdrop-blur-md text-xs font-bold tracking-[0.08em] sm:tracking-[0.1em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
             >
               Đăng nhập
             </button>
@@ -601,7 +601,7 @@ export const LandingHeroCarousel: React.FC<LandingHeroCarouselProps> = ({
               aria-expanded={mobileNavOpen}
               aria-controls={landingDrawerId}
               onClick={() => setMobileNavOpen((v) => !v)}
-              className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/14 hover:bg-white/25 border border-white/30 backdrop-blur-md flex items-center justify-center text-white shrink-0 transition-colors cursor-pointer"
+              className="lg:hidden w-10 h-10 rounded-full bg-white/14 hover:bg-white/25 border border-white/30 backdrop-blur-md flex items-center justify-center text-white shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -703,19 +703,36 @@ export const LandingHeroCarousel: React.FC<LandingHeroCarouselProps> = ({
                 {/* Tall Bold Condensed Headline with generous Vietnamese diacritic clearance */}
                 <h1
                   style={{ fontFamily: 'var(--font-condensed)' }}
-                  className="mt-3.5 text-[clamp(2.85rem,5.2vw,4.95rem)] font-extrabold uppercase tracking-[-0.01em] leading-[1.12] text-white text-balance drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)]"
+                  className="mt-3.5 text-[clamp(2.85rem,5.2vw,4.95rem)] font-extrabold uppercase tracking-[-0.01em] leading-[1.16] text-white text-balance drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)]"
                 >
                   <span className="block">{activeSlide.titleLines[0]}</span>
                   <span className="block">{activeSlide.titleLines[1]}</span>
                 </h1>
 
                 {/* Concise 2-3 Line Description (never crammed) */}
-                <p className="mt-4 text-sm sm:text-[15px] text-white/88 leading-[1.65] max-w-[44ch] drop-shadow-[0_2px_10px_rgba(0,0,0,0.4)]">
+                <p className="mt-4 text-sm sm:text-[15px] text-white/90 leading-[1.65] max-w-[44ch] drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
                   {activeSlide.shortDescription}
                 </p>
 
-                {/* CTA Row: Golden Circular Bookmark + Outlined Pill "XEM THÊM" + Direct Start */}
-                <div className="mt-6 sm:mt-7 flex flex-wrap items-center gap-3.5">
+                {/* CTA Row: Dominant High-Contrast Primary CTA + Outlined "Xem thêm" + Subtle Bookmark */}
+                <div className="mt-6 sm:mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth('login')}
+                    className="h-11 px-4 sm:px-6 rounded-full bg-[#F5A623] hover:bg-[#E09212] text-[#0A0F1A] shadow-[0_12px_28px_-6px_rgba(245,166,35,0.65)] text-xs font-bold tracking-[0.06em] sm:tracking-[0.08em] uppercase inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 transition-all duration-200 hover:scale-[1.02] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B14]"
+                  >
+                    <span>Bắt đầu ngay</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDetailSlideId(activeSlide.id)}
+                    className="h-11 px-4 sm:px-5 rounded-full bg-[#070B14]/45 hover:bg-white/15 border border-white/75 hover:border-white backdrop-blur-sm text-xs font-bold tracking-[0.1em] sm:tracking-[0.12em] uppercase text-white whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
+                  >
+                    Xem thêm
+                  </button>
+
                   <button
                     type="button"
                     aria-label={
@@ -723,11 +740,16 @@ export const LandingHeroCarousel: React.FC<LandingHeroCarouselProps> = ({
                         ? `Bỏ lưu mục ${activeSlide.titleLines.join(' ')}`
                         : `Lưu mục ${activeSlide.titleLines.join(' ')}`
                     }
+                    title={isCurrentBookmarked ? 'Đã lưu mục này' : 'Lưu mục này'}
                     aria-pressed={isCurrentBookmarked}
                     onClick={() =>
                       setBookmarkedIds((prev) => toggleBookmarkId(prev, activeSlide.id))
                     }
-                    className="w-11 h-11 rounded-full bg-[#F5A623] hover:bg-[#E09212] text-[#0A0F1A] shadow-[0_12px_28px_-6px_rgba(245,166,35,0.65)] flex items-center justify-center shrink-0 transition-transform duration-200 hover:scale-105 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className={`w-11 h-11 rounded-full border backdrop-blur-sm flex items-center justify-center shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] ${
+                      isCurrentBookmarked
+                        ? 'bg-[#F5A623]/20 border-[#F5A623] text-[#F5A623]'
+                        : 'bg-[#070B14]/45 hover:bg-white/15 border-white/40 text-white/90 hover:text-white'
+                    }`}
                   >
                     <Bookmark
                       className={`w-4 h-4 transition-transform ${
@@ -735,34 +757,17 @@ export const LandingHeroCarousel: React.FC<LandingHeroCarouselProps> = ({
                       }`}
                     />
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setDetailSlideId(activeSlide.id)}
-                    className="h-11 px-6 rounded-full border border-white/80 hover:border-white hover:bg-white/15 backdrop-blur-sm text-xs font-bold tracking-[0.14em] uppercase text-white whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
-                  >
-                    Xem thêm
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenAuth('login')}
-                    className="h-11 px-4 rounded-full text-xs font-semibold tracking-wide text-amber-300 hover:text-amber-200 hover:bg-white/10 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
-                  >
-                    <span>Bắt đầu ngay</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
                 </div>
             </div>
           </div>
 
           {/* RIGHT COLUMN: Overlapping Vertical Poster Cards + Bottom Nav/Progress/Counter Rail */}
           <div className="lg:col-span-7 xl:col-span-7 flex flex-col justify-end lg:pl-6 xl:pl-10">
-            {/* Horizontal Strip of Upcoming Cards (4th card peeks past right edge on desktop like reference) */}
+            {/* Horizontal Strip of Upcoming Cards with smooth right-edge gradient fade on desktop */}
             <div
               role="region"
               aria-label="Danh sách trụ cột tiếp theo"
-              className="flex items-end gap-3.5 sm:gap-5 overflow-x-auto lg:overflow-visible no-scrollbar pb-2 -mx-5 px-5 sm:-mx-10 sm:px-10 lg:mx-0 lg:px-0 lg:-mr-24 xl:-mr-36"
+              className="flex items-end gap-3.5 sm:gap-5 overflow-x-auto lg:overflow-visible no-scrollbar pb-2 -mx-5 px-5 sm:-mx-10 sm:px-10 lg:mx-0 lg:px-0 lg:-mr-24 xl:-mr-36 lg:[-webkit-mask-image:linear-gradient(to_right,black_0%,black_82%,transparent_99%)] lg:[mask-image:linear-gradient(to_right,black_0%,black_82%,transparent_99%)]"
             >
               {upcomingIndices.map((slideIdx, position) => {
                 const card = HERO_SLIDES[slideIdx];

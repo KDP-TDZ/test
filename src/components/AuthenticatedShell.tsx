@@ -475,6 +475,12 @@ export const AuthenticatedShell: React.FC = () => {
 
   return (
     <div className="sc-auth-shell min-h-dvh flex flex-col">
+      <a
+        href="#workspace-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#2563EB] focus:text-white focus:font-bold focus:text-xs focus:shadow-lg"
+      >
+        Chuyển tới nội dung chính
+      </a>
       {/* Unified Sticky Editorial Academic Header */}
       <header className="sticky top-0 z-[45] no-print glass-nav">
         <div className="mx-auto w-full max-w-[1320px] px-3.5 sm:px-6 h-[60px] md:h-16 flex items-center justify-between gap-3">
@@ -789,7 +795,7 @@ export const AuthenticatedShell: React.FC = () => {
       />
 
       {/* Unified Editorial Main Workspace */}
-      <main className="flex-1 min-w-0 w-full mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-24 md:pb-12">
+      <main id="workspace-main" className="flex-1 min-w-0 w-full mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-24 md:pb-12">
         {renderActiveWorkspaceView()}
       </main>
 

@@ -995,7 +995,7 @@ export const PracticeBankView: React.FC<PracticeBankViewProps> = ({
                   onClick={handleFlipCard}
                   aria-pressed={cardFlipped}
                   aria-label={cardFlipped ? 'Đang xem mặt sau thẻ ghi nhớ, chạm để lật lại mặt trước' : 'Đang xem mặt trước thẻ ghi nhớ, chạm để lật xem đáp án'}
-                  className="w-full text-left cursor-pointer focus:outline-none group"
+                  className="w-full text-left cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/60 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#09111E] group"
                 >
                   <div ref={cardInnerRef} className="flashcard-inner grid grid-cols-1">
                     {/* Front Face */}

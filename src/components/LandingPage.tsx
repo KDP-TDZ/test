@@ -230,7 +230,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   return (
     <div className="flex flex-col min-h-dvh bg-[#F8FAFC] dark:bg-[#09111E] text-[#172033] dark:text-[#E6EFFC] selection:bg-[#F5A623]/25 selection:text-[#172033] dark:selection:text-white">
-      <main className="flex-1">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#F5A623] focus:text-[#0A0F1A] focus:font-bold focus:text-xs focus:shadow-lg"
+      >
+        Chuyển tới nội dung chính
+      </a>
+      <main id="main-content" className="flex-1">
         {/* =====================================================================
             A. CINEMATIC FULLSCREEN EXPANDING CARDS HERO + OVERLAY TOP BAR
            ===================================================================== */}
@@ -259,14 +265,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Nhấp vào từng câu ghi chép để xem cách chấm theo SGK
               </h2>
             </div>
-            <div className="flex items-center gap-4">
-              <p className="text-sm text-[#5A677D] dark:text-slate-300 max-w-md leading-[1.6]">
-                Mỗi nhận định trong vở được đối chiếu riêng biệt và trích dẫn chính xác số trang sách giáo khoa GDPT 2018.
-              </p>
-              <div className="hidden md:block shrink-0">
-                <ThemeToggle />
-              </div>
-            </div>
+            <p className="text-sm text-[#5A677D] dark:text-slate-300 max-w-md leading-[1.6]">
+              Mỗi nhận định trong vở được đối chiếu riêng biệt và trích dẫn chính xác số trang sách giáo khoa GDPT 2018.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -566,26 +567,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-3.5 px-4 py-2 rounded-2xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E6ECF5] dark:border-slate-800">
-            <div className="text-right">
-              <p className="text-[11px] font-medium text-[#5A677D] dark:text-slate-400">
-                Thiết kế &amp; Phát triển
-              </p>
-              <p className="text-xs font-bold text-[#172033] dark:text-white">
-                {BRAND_CONFIG.authorName}
-              </p>
-            </div>
-            <div className="h-11 w-32 sm:w-36 overflow-hidden flex items-center justify-center rounded-xl bg-white dark:bg-slate-900/50">
-              <img
-                src={BRAND_CONFIG.signatureImageUrl}
-                alt={`Chữ ký ${BRAND_CONFIG.authorName}`}
-                width={144}
-                height={44}
-                loading="lazy"
-                decoding="async"
-                data-no-privacy-blur="true"
-                className="w-full h-full object-contain scale-[2.3] select-none pointer-events-none mix-blend-multiply dark:invert dark:mix-blend-screen"
-              />
+          <div className="flex flex-wrap items-center gap-3">
+            <ThemeToggle />
+            <div className="flex items-center gap-3.5 px-4 py-2 rounded-2xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E6ECF5] dark:border-slate-800">
+              <div className="text-right">
+                <p className="text-[11px] font-medium text-[#5A677D] dark:text-slate-400">
+                  Thiết kế &amp; Phát triển
+                </p>
+                <p className="text-xs font-bold text-[#172033] dark:text-white">
+                  {BRAND_CONFIG.authorName}
+                </p>
+              </div>
+              <div className="h-11 w-32 sm:w-36 overflow-hidden flex items-center justify-center rounded-xl bg-white dark:bg-slate-900/50">
+                <img
+                  src={BRAND_CONFIG.signatureImageUrl}
+                  alt={`Chữ ký ${BRAND_CONFIG.authorName}`}
+                  width={144}
+                  height={44}
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  data-no-privacy-blur="true"
+                  className="w-full h-full object-contain scale-[2.3] select-none pointer-events-none mix-blend-multiply dark:invert dark:mix-blend-screen"
+                />
+              </div>
             </div>
           </div>
         </div>

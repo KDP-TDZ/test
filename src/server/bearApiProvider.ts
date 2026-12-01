@@ -36,7 +36,12 @@ export function getBearApiChatCompletionsUrl(): string {
 }
 
 export function getBearApiKey(): string {
-  return String(process.env.BEARAPI_API_KEY || '').trim();
+  return String(
+    process.env.BEARAPI_API_KEY ||
+      process.env.BEAR_API_KEY ||
+      process.env.BEARAPIAI_API_KEY ||
+      ''
+  ).trim();
 }
 
 export function isBearApiConfigured(): boolean {
@@ -160,6 +165,7 @@ export interface BearApiCallParams {
   temperature?: number;
   seed?: number;
   reasoningEffort?: BearApiReasoningEffort;
+  stream?: boolean;
   strictModelLock?: boolean;
   apiKeyOverride?: string;
   signal?: AbortSignal;
@@ -182,12 +188,31 @@ export interface BearApiCallResult {
 
 interface ModelCapabilityHints {
   disableReasoningEffort?: boolean;
+  preferLowOverMinimalEffort?: boolean;
   disableResponseFormat?: boolean;
   disableSeed?: boolean;
+  disableTemperature?: boolean;
+  useMaxCompletionTokens?: boolean;
+  disableStream?: boolean;
 }
 
 // Per-model capability cache learned automatically if the proxy rejects optional OpenAI parameters with HTTP 400
 const modelCapabilityCache = new Map<string, ModelCapabilityHints>();
+
+export function clearBearApiModelCapabilityCache(): void {
+  modelCapabilityCache.clear();
+}
+
+/**
+ * Default to SSE streaming (matching terminal clients like Codex/Claude Code/OpenCode)
+ * because OpenAI-compatible proxy gateways handle reasoning models much faster and avoid
+ * non-streaming gateway buffering timeouts. Disable via BEARAPI_STREAM=false if needed.
+ */
+export function isBearApiStreamingEnabled(): boolean {
+  const raw = String(process.env.BEARAPI_STREAM || '').trim().toLowerCase();
+  if (raw === 'false' || raw === '0' || raw === 'off') return false;
+  return true;
+}
 
 function buildUserContent(
   prompt: string,
@@ -209,6 +234,242 @@ function buildUserContent(
   }
   parts.push({ type: 'text', text: prompt });
   return parts;
+}
+
+interface ParsedChatCompletionPayload {
+  content: string;
+  model?: string;
+  systemFingerprint?: string;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  };
+}
+
+function extractTextFromContentField(rawContent: unknown): string {
+  if (typeof rawContent === 'string') return rawContent;
+  if (Array.isArray(rawContent)) {
+    return rawContent
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string') {
+          return (part as { text: string }).text;
+        }
+        return '';
+      })
+      .join('');
+  }
+  return '';
+}
+
+function applySseDataLine(
+  line: string,
+  acc: {
+    contentParts: string[];
+    model?: string;
+    systemFingerprint?: string;
+    usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+    done: boolean;
+  },
+  rawModel: string
+): void {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith(':')) return;
+  if (!trimmed.startsWith('data:')) return;
+  const payloadStr = trimmed.slice(5).trim();
+  if (!payloadStr) return;
+  if (payloadStr === '[DONE]') {
+    acc.done = true;
+    return;
+  }
+
+  let chunk: {
+    model?: string;
+    system_fingerprint?: string;
+    error?: { message?: string; code?: string };
+    type?: string;
+    delta?: string | { content?: unknown; text?: string };
+    output_text?: string;
+    choices?: Array<{
+      delta?: { content?: unknown; text?: string };
+      message?: { content?: unknown };
+      text?: string;
+    }>;
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+      total_tokens?: number;
+    };
+  };
+  try {
+    chunk = JSON.parse(payloadStr);
+  } catch {
+    return;
+  }
+
+  if (chunk?.error?.message) {
+    throw new Error(`BearAPI stream error (${rawModel}): ${chunk.error.message}`);
+  }
+  if (chunk.model) acc.model = chunk.model;
+  if (chunk.system_fingerprint) acc.systemFingerprint = chunk.system_fingerprint;
+  if (chunk.usage) acc.usage = chunk.usage;
+
+  const choice = chunk.choices?.[0];
+  if (choice) {
+    const piece =
+      extractTextFromContentField(choice.delta?.content) ||
+      (typeof choice.delta?.text === 'string' ? choice.delta.text : '') ||
+      extractTextFromContentField(choice.message?.content) ||
+      (typeof choice.text === 'string' ? choice.text : '');
+    if (piece) {
+      acc.contentParts.push(piece);
+    }
+    return;
+  }
+
+  // Fallback for proxies emitting Anthropic content_block_delta or OpenAI Responses delta chunks
+  if (typeof chunk.delta === 'string' && chunk.delta) {
+    acc.contentParts.push(chunk.delta);
+  } else if (chunk.delta && typeof chunk.delta === 'object') {
+    const altPiece =
+      (typeof chunk.delta.text === 'string' ? chunk.delta.text : '') ||
+      extractTextFromContentField(chunk.delta.content);
+    if (altPiece) acc.contentParts.push(altPiece);
+  } else if (typeof chunk.output_text === 'string' && chunk.output_text) {
+    acc.contentParts.push(chunk.output_text);
+  }
+}
+
+export function parseBearApiSseText(
+  rawText: string,
+  rawModel: string
+): ParsedChatCompletionPayload {
+  const acc: {
+    contentParts: string[];
+    model?: string;
+    systemFingerprint?: string;
+    usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+    done: boolean;
+  } = {
+    contentParts: [],
+    done: false,
+  };
+
+  for (const line of rawText.split(/\r?\n/)) {
+    applySseDataLine(line, acc, rawModel);
+    if (acc.done) break;
+  }
+
+  return {
+    content: acc.contentParts.join(''),
+    model: acc.model,
+    systemFingerprint: acc.systemFingerprint,
+    usage: acc.usage,
+  };
+}
+
+function parseBearApiJsonPayload(rawText: string): ParsedChatCompletionPayload {
+  const data = JSON.parse(rawText) as {
+    model?: string;
+    system_fingerprint?: string;
+    output_text?: string;
+    content?: unknown;
+    choices?: Array<{
+      message?: {
+        content?: unknown;
+        reasoning_content?: string;
+      };
+      text?: string;
+    }>;
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+      total_tokens?: number;
+    };
+  };
+
+  const firstChoice = data?.choices?.[0];
+  const content =
+    extractTextFromContentField(firstChoice?.message?.content) ||
+    (typeof firstChoice?.text === 'string' ? firstChoice.text : '') ||
+    (typeof data.output_text === 'string' ? data.output_text : '') ||
+    extractTextFromContentField(data.content);
+
+  return {
+    content,
+    model: data.model,
+    systemFingerprint: data.system_fingerprint,
+    usage: data.usage,
+  };
+}
+
+async function readBearApiSuccessResponse(
+  res: Response,
+  rawModel: string
+): Promise<ParsedChatCompletionPayload> {
+  const contentType = (res.headers?.get?.('content-type') || '').toLowerCase();
+  const isSseHeader = contentType.includes('text/event-stream');
+
+  if (isSseHeader && res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const acc: {
+      contentParts: string[];
+      model?: string;
+      systemFingerprint?: string;
+      usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+      done: boolean;
+    } = {
+      contentParts: [],
+      done: false,
+    };
+
+    try {
+      while (!acc.done) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let newlineIdx = buffer.indexOf('\n');
+        while (newlineIdx !== -1) {
+          const line = buffer.slice(0, newlineIdx);
+          buffer = buffer.slice(newlineIdx + 1);
+          applySseDataLine(line, acc, rawModel);
+          if (acc.done) break;
+          newlineIdx = buffer.indexOf('\n');
+        }
+      }
+      buffer += decoder.decode();
+      if (!acc.done && buffer.trim()) {
+        for (const line of buffer.split(/\r?\n/)) {
+          applySseDataLine(line, acc, rawModel);
+          if (acc.done) break;
+        }
+      }
+    } finally {
+      if (acc.done) {
+        // Close stream immediately once [DONE] arrives so keep-alive proxies don't stall
+        await reader.cancel().catch(() => undefined);
+      } else {
+        reader.releaseLock();
+      }
+    }
+
+    return {
+      content: acc.contentParts.join(''),
+      model: acc.model,
+      systemFingerprint: acc.systemFingerprint,
+      usage: acc.usage,
+    };
+  }
+
+  const rawText = await res.text();
+  const trimmed = rawText.trimStart();
+  if (isSseHeader || trimmed.startsWith('data:')) {
+    return parseBearApiSseText(rawText, rawModel);
+  }
+  return parseBearApiJsonPayload(rawText);
 }
 
 export async function callBearApiChatCompletion(
@@ -240,25 +501,39 @@ export async function callBearApiChatCompletion(
   });
 
   const buildRequestBody = (opts: {
-    includeReasoningEffort: boolean;
+    reasoningEffortValue?: BearApiReasoningEffort;
     includeResponseFormat: boolean;
     includeSeed: boolean;
+    includeTemperature: boolean;
+    useMaxCompletionTokens: boolean;
+    useStream: boolean;
   }): Record<string, unknown> => {
+    const tokenLimit = params.maxOutputTokens ?? 4096;
     const body: Record<string, unknown> = {
       model: rawModel,
       messages,
-      temperature: params.temperature ?? 0,
-      max_tokens: params.maxOutputTokens ?? 4096,
     };
 
+    if (opts.useMaxCompletionTokens) {
+      body.max_completion_tokens = tokenLimit;
+    } else {
+      body.max_tokens = tokenLimit;
+    }
+
+    if (opts.includeTemperature) {
+      body.temperature = params.temperature ?? 0;
+    }
     if (opts.includeSeed && typeof params.seed === 'number' && Number.isFinite(params.seed)) {
       body.seed = Math.max(0, Math.floor(Math.abs(params.seed)));
     }
     if (opts.includeResponseFormat && params.jsonMode && (!params.images || params.images.length === 0)) {
       body.response_format = { type: 'json_object' };
     }
-    if (opts.includeReasoningEffort && params.reasoningEffort && params.reasoningEffort !== 'none') {
-      body.reasoning_effort = params.reasoningEffort;
+    if (opts.reasoningEffortValue && opts.reasoningEffortValue !== 'none') {
+      body.reasoning_effort = opts.reasoningEffortValue;
+    }
+    if (opts.useStream) {
+      body.stream = true;
     }
     return body;
   };
@@ -269,39 +544,84 @@ export async function callBearApiChatCompletion(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Accept: body.stream ? 'text/event-stream, application/json' : 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(body),
       signal: params.signal,
     });
 
-  let useReasoning =
-    !hints.disableReasoningEffort &&
-    Boolean(params.reasoningEffort && params.reasoningEffort !== 'none');
+  let reasoningEffortValue: BearApiReasoningEffort | undefined =
+    !hints.disableReasoningEffort && params.reasoningEffort && params.reasoningEffort !== 'none'
+      ? hints.preferLowOverMinimalEffort && params.reasoningEffort === 'minimal'
+        ? 'low'
+        : params.reasoningEffort
+      : undefined;
   let useResponseFormat = !hints.disableResponseFormat && Boolean(params.jsonMode);
   let useSeed = !hints.disableSeed && typeof params.seed === 'number';
+  let useTemperature = !hints.disableTemperature;
+  let useMaxCompletionTokens = Boolean(hints.useMaxCompletionTokens);
+  let useStream =
+    !hints.disableStream &&
+    (typeof params.stream === 'boolean' ? params.stream : isBearApiStreamingEnabled());
 
   let res = await doFetch(
     buildRequestBody({
-      includeReasoningEffort: useReasoning,
+      reasoningEffortValue,
       includeResponseFormat: useResponseFormat,
       includeSeed: useSeed,
+      includeTemperature: useTemperature,
+      useMaxCompletionTokens,
+      useStream,
     })
   );
 
-  // Auto-adapt on HTTP 400 when a specific upstream model does not support reasoning_effort / response_format / seed
-  if (res.status === 400 && (useReasoning || useResponseFormat || useSeed)) {
+  // Auto-adapt on HTTP 400 (up to 2 retries) when a specific upstream model rejects optional OpenAI parameters
+  for (let retry = 0; retry < 2 && res.status === 400; retry += 1) {
+    const hasAdaptableOption = Boolean(
+      reasoningEffortValue ||
+        useResponseFormat ||
+        useSeed ||
+        useTemperature ||
+        !useMaxCompletionTokens ||
+        useStream
+    );
+    if (!hasAdaptableOption) break;
+
     const firstErrText = await res.text();
     const lowerErr = firstErrText.toLowerCase();
-    const nextHints: ModelCapabilityHints = { ...hints };
+    const nextHints: ModelCapabilityHints = {
+      ...(modelCapabilityCache.get(rawModel) || hints),
+    };
     let changed = false;
 
     if (
-      useReasoning &&
-      (lowerErr.includes('reasoning') || lowerErr.includes('effort') || lowerErr.includes('unsupported'))
+      reasoningEffortValue &&
+      (lowerErr.includes('reasoning') || lowerErr.includes('effort'))
     ) {
-      useReasoning = false;
-      nextHints.disableReasoningEffort = true;
+      if (reasoningEffortValue === 'minimal' && !nextHints.preferLowOverMinimalEffort) {
+        reasoningEffortValue = 'low';
+        nextHints.preferLowOverMinimalEffort = true;
+      } else {
+        reasoningEffortValue = undefined;
+        nextHints.disableReasoningEffort = true;
+      }
+      changed = true;
+    }
+    if (
+      useTemperature &&
+      lowerErr.includes('temperature')
+    ) {
+      useTemperature = false;
+      nextHints.disableTemperature = true;
+      changed = true;
+    }
+    if (
+      !useMaxCompletionTokens &&
+      (lowerErr.includes('max_completion_tokens') || lowerErr.includes('max_tokens'))
+    ) {
+      useMaxCompletionTokens = true;
+      nextHints.useMaxCompletionTokens = true;
       changed = true;
     }
     if (
@@ -317,34 +637,51 @@ export async function callBearApiChatCompletion(
       nextHints.disableSeed = true;
       changed = true;
     }
+    if (useStream && lowerErr.includes('stream')) {
+      useStream = false;
+      nextHints.disableStream = true;
+      changed = true;
+    }
     if (!changed) {
-      // Generic 400 fallback: strip all optional hints so the core chat completion succeeds
-      if (useReasoning) {
-        useReasoning = false;
+      // Generic 400 fallback: strip optional hints so the core chat completion succeeds
+      if (reasoningEffortValue) {
+        reasoningEffortValue = undefined;
         nextHints.disableReasoningEffort = true;
+        changed = true;
       }
       if (useResponseFormat) {
         useResponseFormat = false;
         nextHints.disableResponseFormat = true;
+        changed = true;
       }
       if (useSeed) {
         useSeed = false;
         nextHints.disableSeed = true;
+        changed = true;
+      }
+      if (useTemperature) {
+        useTemperature = false;
+        nextHints.disableTemperature = true;
+        changed = true;
       }
     }
 
+    if (!changed) break;
     modelCapabilityCache.set(rawModel, nextHints);
     res = await doFetch(
       buildRequestBody({
-        includeReasoningEffort: useReasoning,
+        reasoningEffortValue,
         includeResponseFormat: useResponseFormat,
         includeSeed: useSeed,
+        includeTemperature: useTemperature,
+        useMaxCompletionTokens,
+        useStream,
       })
     );
   }
 
-  const rawText = await res.text();
   if (!res.ok) {
+    const rawText = await res.text();
     let errDetail = rawText.slice(0, 320);
     try {
       const parsed = JSON.parse(rawText);
@@ -367,31 +704,8 @@ export async function callBearApiChatCompletion(
     throw new Error(`BearAPI HTTP ${res.status} (${rawModel}): ${errDetail}`);
   }
 
-  const data = JSON.parse(rawText) as {
-    model?: string;
-    system_fingerprint?: string;
-    choices?: Array<{
-      message?: {
-        content?: string | Array<{ type?: string; text?: string }>;
-        reasoning_content?: string;
-      };
-    }>;
-    usage?: {
-      prompt_tokens?: number;
-      completion_tokens?: number;
-      total_tokens?: number;
-    };
-  };
-
-  const rawContent = data?.choices?.[0]?.message?.content;
-  let content = '';
-  if (typeof rawContent === 'string') {
-    content = rawContent;
-  } else if (Array.isArray(rawContent)) {
-    content = rawContent
-      .map((part) => (typeof part?.text === 'string' ? part.text : ''))
-      .join('');
-  }
+  const parsedPayload = await readBearApiSuccessResponse(res, rawModel);
+  const content = parsedPayload.content || '';
 
   if (!content.trim()) {
     throw new Error(`BearAPI (${rawModel}) trả về phản hồi rỗng.`);
@@ -402,20 +716,20 @@ export async function callBearApiChatCompletion(
     ? extractJsonStringFromModelOutput(cleanedContent)
     : cleanedContent;
 
-  const promptTokens = data.usage?.prompt_tokens ?? 0;
-  const candidateTokens = data.usage?.completion_tokens ?? 0;
-  const totalTokens = data.usage?.total_tokens ?? promptTokens + candidateTokens;
-  const resolvedModel = normalizeBearApiModelId(data.model || rawModel);
+  const promptTokens = parsedPayload.usage?.prompt_tokens ?? 0;
+  const candidateTokens = parsedPayload.usage?.completion_tokens ?? 0;
+  const totalTokens = parsedPayload.usage?.total_tokens ?? promptTokens + candidateTokens;
+  const resolvedModel = normalizeBearApiModelId(parsedPayload.model || rawModel);
 
   return {
     text: finalText,
     modelUsed: resolvedModel,
     resolvedModel,
-    ...(data.system_fingerprint ? { systemFingerprint: data.system_fingerprint } : {}),
+    ...(parsedPayload.systemFingerprint ? { systemFingerprint: parsedPayload.systemFingerprint } : {}),
     promptTokens,
     candidateTokens,
     totalTokens,
-    usageMetadata: data.usage
+    usageMetadata: parsedPayload.usage
       ? {
           promptTokenCount: promptTokens,
           candidatesTokenCount: candidateTokens,
@@ -424,3 +738,4 @@ export async function callBearApiChatCompletion(
       : undefined,
   };
 }
+

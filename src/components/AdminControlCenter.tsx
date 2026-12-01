@@ -274,6 +274,7 @@ export const AdminControlCenter: React.FC = () => {
   const [showDeployGuide, setShowDeployGuide] = useState(false);
   const [executionLogs, setExecutionLogs] = useState<AiExecutionLog[]>([]);
   const [modelCatalog, setModelCatalog] = useState<ModelCatalogItem[]>(FALLBACK_MODEL_CATALOG);
+  const [bearapiConfigured, setBearapiConfigured] = useState<boolean>(false);
   const [mistralConfigured, setMistralConfigured] = useState<boolean>(false);
   const [groqConfigured, setGroqConfigured] = useState<boolean>(false);
   const [cloudflareConfigured, setCloudflareConfigured] = useState<boolean>(false);
@@ -512,6 +513,7 @@ export const AdminControlCenter: React.FC = () => {
       setSingleKeyStatus(data.singleKeyStatus || data.providerKeys?.mistral || null);
       setProviderKeys(data.providerKeys || null);
       setColdStartReadiness(data.coldStartReadiness || null);
+      setBearapiConfigured(Boolean(data.bearapiConfigured));
       setMistralConfigured(Boolean(data.mistralConfigured || data.providerKeys?.mistral?.configured));
       setGroqConfigured(Boolean(data.groqConfigured || data.providerKeys?.groq?.configured));
       setCloudflareConfigured(Boolean(data.cloudflareConfigured || data.providerKeys?.cloudflare?.configured));
@@ -2474,10 +2476,10 @@ export const AdminControlCenter: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display text-lg font-bold text-[#16243E] dark:text-[#E6EFFC]">
-                      Điều phối 3-Provider Miễn phí &amp; Ngưỡng thích ứng 1-vs-2 API
+                      Điều phối BearAPI (#1 Kiểm định) &amp; Ngưỡng thích ứng
                     </h2>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                      Hệ thống chạy 100% trên 3 nhà cung cấp miễn phí (Mistral AI · Cloudflare Workers AI · Groq), tự động chia tải 1 API cho bài ngắn và 2 API song song cho bài dài.
+                      Tab Kiểm định ưu tiên 100% BearAPI (Quét <code className="font-mono">gemini-3.8-flash</code> → Chấm <code className="font-mono">claude-sonnet-5</code> → Dò <code className="font-mono">gpt-5.6-sol</code>, chế độ tiết kiệm token). Các tác vụ phụ dùng API miễn phí và tự dự phòng sang BearAPI.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -2536,9 +2538,20 @@ export const AdminControlCenter: React.FC = () => {
                 <div className="rounded-2xl border border-[#E6ECF5] dark:border-[#1E293B] bg-[#F1F5FA]/80 dark:bg-[#0D1628] px-4 py-4 text-xs text-[#172033] dark:text-[#E6EFFC] space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">
-                      Cấu hình 1 AI chính &amp; Dự phòng tự động · 3-Provider Free Stack
+                      Cấu hình AI chính &amp; Dự phòng tự động · BearAPI (#1) + Free Stack
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-semibold ${
+                          bearapiConfigured
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                            : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'
+                        }`}
+                      >
+                        {bearapiConfigured
+                          ? 'BearAPI (#1): Đã bật (BEARAPI_API_KEY)'
+                          : 'BearAPI (#1): Chưa có BEARAPI_API_KEY'}
+                      </span>
                       <span
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-semibold ${
                           mistralConfigured
@@ -3930,7 +3943,7 @@ export const AdminControlCenter: React.FC = () => {
                                             )
                                           )
                                         }
-                                        className="w-full font-semibold text-[#16243E] dark:text-[#E6EFFC] bg-transparent border-b border-transparent focus:border-sky-400 focus:outline-none pb-0.5"
+                                        className="w-full font-semibold text-[#16243E] dark:text-[#E6EFFC] bg-transparent border-b border-transparent focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 rounded-sm pb-0.5"
                                       />
                                       <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                                         Các bài: {ch.lessons.join(' · ')}
@@ -4878,7 +4891,7 @@ type Question = (
                                     )
                                   )
                                 }
-                                className="w-full font-display text-sm font-bold text-[#16243E] dark:text-[#E6EFFC] bg-transparent border-b border-sky-200/70 dark:border-slate-700 focus:outline-none focus:border-sky-500 pb-0.5"
+                                className="w-full font-display text-sm font-bold text-[#16243E] dark:text-[#E6EFFC] bg-transparent border-b border-sky-200/70 dark:border-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 focus:border-sky-500 rounded-sm pb-0.5"
                               />
                               <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[#475B78] dark:text-[#B4C7E2] font-mono tabular-nums">
                                 <span>Đề #{dIdx + 1}</span>
@@ -5365,7 +5378,7 @@ type Question = (
                           onChange={(e) =>
                             setActiveBlueprint({ ...activeBlueprint, title: e.target.value })
                           }
-                          className="font-display text-base font-bold bg-transparent border-b border-slate-200 dark:border-slate-700 focus:outline-none mt-0.5"
+                          className="font-display text-base font-bold bg-transparent border-b border-slate-200 dark:border-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 focus:border-sky-500 rounded-sm mt-0.5"
                         />
                       </div>
                       <button
@@ -5580,7 +5593,7 @@ type Question = (
                         onChange={(e) =>
                           setActiveExamDraft({ ...activeExamDraft, title: e.target.value })
                         }
-                        className="font-display text-lg font-bold bg-transparent border-b border-slate-300 dark:border-slate-700 focus:outline-none mt-1 w-full sm:w-96"
+                        className="font-display text-lg font-bold bg-transparent border-b border-slate-300 dark:border-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 focus:border-sky-500 rounded-sm mt-1 w-full sm:w-96"
                       />
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5 text-xs">

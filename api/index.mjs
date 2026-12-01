@@ -4181,7 +4181,9 @@ function getBearApiChatCompletionsUrl() {
   return `${base}/chat/completions`;
 }
 function getBearApiKey() {
-  return String(process.env.BEARAPI_API_KEY || "").trim();
+  return String(
+    process.env.BEARAPI_API_KEY || process.env.BEAR_API_KEY || process.env.BEARAPIAI_API_KEY || ""
+  ).trim();
 }
 function isBearApiConfigured() {
   return getBearApiKey().length > 0;
@@ -4252,6 +4254,11 @@ function getBearApiVerifyMode() {
   return "smart";
 }
 var modelCapabilityCache = /* @__PURE__ */ new Map();
+function isBearApiStreamingEnabled() {
+  const raw = String(process.env.BEARAPI_STREAM || "").trim().toLowerCase();
+  if (raw === "false" || raw === "0" || raw === "off") return false;
+  return true;
+}
 function buildUserContent2(prompt, images) {
   if (!images || images.length === 0) return prompt;
   const parts = [];
@@ -4269,6 +4276,138 @@ function buildUserContent2(prompt, images) {
   }
   parts.push({ type: "text", text: prompt });
   return parts;
+}
+function extractTextFromContentField(rawContent) {
+  if (typeof rawContent === "string") return rawContent;
+  if (Array.isArray(rawContent)) {
+    return rawContent.map((part) => {
+      if (typeof part === "string") return part;
+      if (part && typeof part === "object" && typeof part.text === "string") {
+        return part.text;
+      }
+      return "";
+    }).join("");
+  }
+  return "";
+}
+function applySseDataLine(line, acc, rawModel) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith(":")) return;
+  if (!trimmed.startsWith("data:")) return;
+  const payloadStr = trimmed.slice(5).trim();
+  if (!payloadStr) return;
+  if (payloadStr === "[DONE]") {
+    acc.done = true;
+    return;
+  }
+  let chunk;
+  try {
+    chunk = JSON.parse(payloadStr);
+  } catch {
+    return;
+  }
+  if (chunk?.error?.message) {
+    throw new Error(`BearAPI stream error (${rawModel}): ${chunk.error.message}`);
+  }
+  if (chunk.model) acc.model = chunk.model;
+  if (chunk.system_fingerprint) acc.systemFingerprint = chunk.system_fingerprint;
+  if (chunk.usage) acc.usage = chunk.usage;
+  const choice = chunk.choices?.[0];
+  if (choice) {
+    const piece = extractTextFromContentField(choice.delta?.content) || (typeof choice.delta?.text === "string" ? choice.delta.text : "") || extractTextFromContentField(choice.message?.content) || (typeof choice.text === "string" ? choice.text : "");
+    if (piece) {
+      acc.contentParts.push(piece);
+    }
+    return;
+  }
+  if (typeof chunk.delta === "string" && chunk.delta) {
+    acc.contentParts.push(chunk.delta);
+  } else if (chunk.delta && typeof chunk.delta === "object") {
+    const altPiece = (typeof chunk.delta.text === "string" ? chunk.delta.text : "") || extractTextFromContentField(chunk.delta.content);
+    if (altPiece) acc.contentParts.push(altPiece);
+  } else if (typeof chunk.output_text === "string" && chunk.output_text) {
+    acc.contentParts.push(chunk.output_text);
+  }
+}
+function parseBearApiSseText(rawText, rawModel) {
+  const acc = {
+    contentParts: [],
+    done: false
+  };
+  for (const line of rawText.split(/\r?\n/)) {
+    applySseDataLine(line, acc, rawModel);
+    if (acc.done) break;
+  }
+  return {
+    content: acc.contentParts.join(""),
+    model: acc.model,
+    systemFingerprint: acc.systemFingerprint,
+    usage: acc.usage
+  };
+}
+function parseBearApiJsonPayload(rawText) {
+  const data = JSON.parse(rawText);
+  const firstChoice = data?.choices?.[0];
+  const content = extractTextFromContentField(firstChoice?.message?.content) || (typeof firstChoice?.text === "string" ? firstChoice.text : "") || (typeof data.output_text === "string" ? data.output_text : "") || extractTextFromContentField(data.content);
+  return {
+    content,
+    model: data.model,
+    systemFingerprint: data.system_fingerprint,
+    usage: data.usage
+  };
+}
+async function readBearApiSuccessResponse(res, rawModel) {
+  const contentType = (res.headers?.get?.("content-type") || "").toLowerCase();
+  const isSseHeader = contentType.includes("text/event-stream");
+  if (isSseHeader && res.body && typeof res.body.getReader === "function") {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const acc = {
+      contentParts: [],
+      done: false
+    };
+    try {
+      while (!acc.done) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let newlineIdx = buffer.indexOf("\n");
+        while (newlineIdx !== -1) {
+          const line = buffer.slice(0, newlineIdx);
+          buffer = buffer.slice(newlineIdx + 1);
+          applySseDataLine(line, acc, rawModel);
+          if (acc.done) break;
+          newlineIdx = buffer.indexOf("\n");
+        }
+      }
+      buffer += decoder.decode();
+      if (!acc.done && buffer.trim()) {
+        for (const line of buffer.split(/\r?\n/)) {
+          applySseDataLine(line, acc, rawModel);
+          if (acc.done) break;
+        }
+      }
+    } finally {
+      if (acc.done) {
+        await reader.cancel().catch(() => void 0);
+      } else {
+        reader.releaseLock();
+      }
+    }
+    return {
+      content: acc.contentParts.join(""),
+      model: acc.model,
+      systemFingerprint: acc.systemFingerprint,
+      usage: acc.usage
+    };
+  }
+  const rawText = await res.text();
+  const trimmed = rawText.trimStart();
+  if (isSseHeader || trimmed.startsWith("data:")) {
+    return parseBearApiSseText(rawText, rawModel);
+  }
+  return parseBearApiJsonPayload(rawText);
 }
 async function callBearApiChatCompletion(params) {
   const apiKey = params.apiKeyOverride?.trim() || getBearApiKey();
@@ -4292,20 +4431,30 @@ ${params.jsonSchemaHint}` : params.prompt;
     content: buildUserContent2(effectivePrompt, params.images)
   });
   const buildRequestBody = (opts) => {
+    const tokenLimit = params.maxOutputTokens ?? 4096;
     const body = {
       model: rawModel,
-      messages,
-      temperature: params.temperature ?? 0,
-      max_tokens: params.maxOutputTokens ?? 4096
+      messages
     };
+    if (opts.useMaxCompletionTokens) {
+      body.max_completion_tokens = tokenLimit;
+    } else {
+      body.max_tokens = tokenLimit;
+    }
+    if (opts.includeTemperature) {
+      body.temperature = params.temperature ?? 0;
+    }
     if (opts.includeSeed && typeof params.seed === "number" && Number.isFinite(params.seed)) {
       body.seed = Math.max(0, Math.floor(Math.abs(params.seed)));
     }
     if (opts.includeResponseFormat && params.jsonMode && (!params.images || params.images.length === 0)) {
       body.response_format = { type: "json_object" };
     }
-    if (opts.includeReasoningEffort && params.reasoningEffort && params.reasoningEffort !== "none") {
-      body.reasoning_effort = params.reasoningEffort;
+    if (opts.reasoningEffortValue && opts.reasoningEffortValue !== "none") {
+      body.reasoning_effort = opts.reasoningEffortValue;
+    }
+    if (opts.useStream) {
+      body.stream = true;
     }
     return body;
   };
@@ -4314,29 +4463,57 @@ ${params.jsonSchemaHint}` : params.prompt;
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      Accept: body.stream ? "text/event-stream, application/json" : "application/json",
       Authorization: `Bearer ${apiKey}`
     },
     body: JSON.stringify(body),
     signal: params.signal
   });
-  let useReasoning = !hints.disableReasoningEffort && Boolean(params.reasoningEffort && params.reasoningEffort !== "none");
+  let reasoningEffortValue = !hints.disableReasoningEffort && params.reasoningEffort && params.reasoningEffort !== "none" ? hints.preferLowOverMinimalEffort && params.reasoningEffort === "minimal" ? "low" : params.reasoningEffort : void 0;
   let useResponseFormat = !hints.disableResponseFormat && Boolean(params.jsonMode);
   let useSeed = !hints.disableSeed && typeof params.seed === "number";
+  let useTemperature = !hints.disableTemperature;
+  let useMaxCompletionTokens = Boolean(hints.useMaxCompletionTokens);
+  let useStream = !hints.disableStream && (typeof params.stream === "boolean" ? params.stream : isBearApiStreamingEnabled());
   let res = await doFetch(
     buildRequestBody({
-      includeReasoningEffort: useReasoning,
+      reasoningEffortValue,
       includeResponseFormat: useResponseFormat,
-      includeSeed: useSeed
+      includeSeed: useSeed,
+      includeTemperature: useTemperature,
+      useMaxCompletionTokens,
+      useStream
     })
   );
-  if (res.status === 400 && (useReasoning || useResponseFormat || useSeed)) {
+  for (let retry = 0; retry < 2 && res.status === 400; retry += 1) {
+    const hasAdaptableOption = Boolean(
+      reasoningEffortValue || useResponseFormat || useSeed || useTemperature || !useMaxCompletionTokens || useStream
+    );
+    if (!hasAdaptableOption) break;
     const firstErrText = await res.text();
     const lowerErr = firstErrText.toLowerCase();
-    const nextHints = { ...hints };
+    const nextHints = {
+      ...modelCapabilityCache.get(rawModel) || hints
+    };
     let changed = false;
-    if (useReasoning && (lowerErr.includes("reasoning") || lowerErr.includes("effort") || lowerErr.includes("unsupported"))) {
-      useReasoning = false;
-      nextHints.disableReasoningEffort = true;
+    if (reasoningEffortValue && (lowerErr.includes("reasoning") || lowerErr.includes("effort"))) {
+      if (reasoningEffortValue === "minimal" && !nextHints.preferLowOverMinimalEffort) {
+        reasoningEffortValue = "low";
+        nextHints.preferLowOverMinimalEffort = true;
+      } else {
+        reasoningEffortValue = void 0;
+        nextHints.disableReasoningEffort = true;
+      }
+      changed = true;
+    }
+    if (useTemperature && lowerErr.includes("temperature")) {
+      useTemperature = false;
+      nextHints.disableTemperature = true;
+      changed = true;
+    }
+    if (!useMaxCompletionTokens && (lowerErr.includes("max_completion_tokens") || lowerErr.includes("max_tokens"))) {
+      useMaxCompletionTokens = true;
+      nextHints.useMaxCompletionTokens = true;
       changed = true;
     }
     if (useResponseFormat && (lowerErr.includes("response_format") || lowerErr.includes("json_object") || lowerErr.includes("format"))) {
@@ -4349,31 +4526,48 @@ ${params.jsonSchemaHint}` : params.prompt;
       nextHints.disableSeed = true;
       changed = true;
     }
+    if (useStream && lowerErr.includes("stream")) {
+      useStream = false;
+      nextHints.disableStream = true;
+      changed = true;
+    }
     if (!changed) {
-      if (useReasoning) {
-        useReasoning = false;
+      if (reasoningEffortValue) {
+        reasoningEffortValue = void 0;
         nextHints.disableReasoningEffort = true;
+        changed = true;
       }
       if (useResponseFormat) {
         useResponseFormat = false;
         nextHints.disableResponseFormat = true;
+        changed = true;
       }
       if (useSeed) {
         useSeed = false;
         nextHints.disableSeed = true;
+        changed = true;
+      }
+      if (useTemperature) {
+        useTemperature = false;
+        nextHints.disableTemperature = true;
+        changed = true;
       }
     }
+    if (!changed) break;
     modelCapabilityCache.set(rawModel, nextHints);
     res = await doFetch(
       buildRequestBody({
-        includeReasoningEffort: useReasoning,
+        reasoningEffortValue,
         includeResponseFormat: useResponseFormat,
-        includeSeed: useSeed
+        includeSeed: useSeed,
+        includeTemperature: useTemperature,
+        useMaxCompletionTokens,
+        useStream
       })
     );
   }
-  const rawText = await res.text();
   if (!res.ok) {
+    const rawText = await res.text();
     let errDetail = rawText.slice(0, 320);
     try {
       const parsed = JSON.parse(rawText);
@@ -4394,32 +4588,26 @@ ${params.jsonSchemaHint}` : params.prompt;
     }
     throw new Error(`BearAPI HTTP ${res.status} (${rawModel}): ${errDetail}`);
   }
-  const data = JSON.parse(rawText);
-  const rawContent = data?.choices?.[0]?.message?.content;
-  let content = "";
-  if (typeof rawContent === "string") {
-    content = rawContent;
-  } else if (Array.isArray(rawContent)) {
-    content = rawContent.map((part) => typeof part?.text === "string" ? part.text : "").join("");
-  }
+  const parsedPayload = await readBearApiSuccessResponse(res, rawModel);
+  const content = parsedPayload.content || "";
   if (!content.trim()) {
     throw new Error(`BearAPI (${rawModel}) tr\u1EA3 v\u1EC1 ph\u1EA3n h\u1ED3i r\u1ED7ng.`);
   }
   const cleanedContent = content.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   const finalText = params.jsonMode ? extractJsonStringFromModelOutput(cleanedContent) : cleanedContent;
-  const promptTokens = data.usage?.prompt_tokens ?? 0;
-  const candidateTokens = data.usage?.completion_tokens ?? 0;
-  const totalTokens = data.usage?.total_tokens ?? promptTokens + candidateTokens;
-  const resolvedModel = normalizeBearApiModelId(data.model || rawModel);
+  const promptTokens = parsedPayload.usage?.prompt_tokens ?? 0;
+  const candidateTokens = parsedPayload.usage?.completion_tokens ?? 0;
+  const totalTokens = parsedPayload.usage?.total_tokens ?? promptTokens + candidateTokens;
+  const resolvedModel = normalizeBearApiModelId(parsedPayload.model || rawModel);
   return {
     text: finalText,
     modelUsed: resolvedModel,
     resolvedModel,
-    ...data.system_fingerprint ? { systemFingerprint: data.system_fingerprint } : {},
+    ...parsedPayload.systemFingerprint ? { systemFingerprint: parsedPayload.systemFingerprint } : {},
     promptTokens,
     candidateTokens,
     totalTokens,
-    usageMetadata: data.usage ? {
+    usageMetadata: parsedPayload.usage ? {
       promptTokenCount: promptTokens,
       candidatesTokenCount: candidateTokens,
       totalTokenCount: totalTokens
@@ -5139,11 +5327,11 @@ async function testModelConnectivity(modelId) {
         (signal) => callBearApiChatCompletion({
           modelId: targetModel,
           prompt: "Tr\u1EA3 l\u1EDDi duy nh\u1EA5t 1 t\u1EEB: OK",
-          maxOutputTokens: 64,
-          reasoningEffort: "none",
+          maxOutputTokens: 256,
+          reasoningEffort: "low",
           signal
         }),
-        15e3
+        4e4
       );
       const text2 = (resp2.text || "").trim();
       const effectiveModel = resp2.resolvedModel || targetModel;
@@ -12507,10 +12695,10 @@ function createApiApp() {
               jsonMode: true,
               jsonSchemaHint: '{"status":"OK","provider":"bearapi"}',
               maxOutputTokens: 256,
-              reasoningEffort: "none",
+              reasoningEffort: "low",
               signal
             }),
-            15e3
+            35e3
           );
           const parsed = JSON.parse(bearResp.text || "{}");
           checks.push({

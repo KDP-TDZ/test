@@ -1115,7 +1115,7 @@ export const SplitDocumentViewer: React.FC<SplitDocumentViewerProps> = ({
                             selectClaimFromRight(claim.claimId, claim.sourcePage);
                           }
                         }}
-                        className="cursor-pointer focus-visible:outline-none"
+                        className="cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/60 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#09111E]"
                       >
                         {/* Clean Unboxed Metadata Row (Zero Pills) */}
                         <div className="flex items-center justify-between gap-2 text-xs mb-1.5">

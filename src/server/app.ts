@@ -1588,10 +1588,10 @@ export function createApiApp(): express.Express {
                 jsonMode: true,
                 jsonSchemaHint: '{"status":"OK","provider":"bearapi"}',
                 maxOutputTokens: 256,
-                reasoningEffort: 'none',
+                reasoningEffort: 'low',
                 signal,
               }),
-            15_000
+            35_000
           );
           const parsed = JSON.parse(bearResp.text || '{}') as { status?: string };
           checks.push({

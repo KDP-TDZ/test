@@ -150,7 +150,38 @@ export const LandingExperienceStats: React.FC<LandingExperienceStatsProps> = ({
         </div>
       </div>
 
-      {/* Main Content Grid */}
+      {/* Main Content Grid — show compact high-trust invitation when 0 ratings exist instead of empty 0% bars */}
+      {stats.totalCount === 0 && status === 'ready' ? (
+        <div className="rounded-3xl bg-white dark:bg-[#111B30] border border-[#E6ECF5] dark:border-slate-800 p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-xl">
+            <p
+              data-testid="experience-total-count"
+              className="text-base sm:text-lg font-bold text-[#172033] dark:text-white"
+            >
+              Chưa có lượt đánh giá công khai — hãy chia sẻ trải nghiệm đầu tiên của bạn
+            </p>
+            <p className="text-sm text-[#5A677D] dark:text-slate-300 leading-[1.6]">
+              StudyCheck AI chỉ hiển thị nhận xét và điểm trung bình từ người dùng thật sau khi sử dụng thực tế, không dùng số liệu ảo. Bảng phân bố sao sẽ tự động hiển thị ngay khi có đánh giá đầu tiên.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+            <div className="flex items-center gap-1" role="group" aria-label="Chấm nhanh từ 1 đến 5 sao">
+              {([1, 2, 3, 4, 5] as const).map((starVal) => (
+                <button
+                  key={starVal}
+                  type="button"
+                  onClick={() => onOpenRatingModal(starVal)}
+                  aria-label={`Đánh giá ${starVal} sao - ${EXPERIENCE_STAR_LABELS[starVal]}`}
+                  title={`${starVal} sao · ${EXPERIENCE_STAR_LABELS[starVal]}`}
+                  className="w-11 h-11 rounded-full border border-[#E6ECF5] dark:border-slate-700 flex items-center justify-center text-slate-400 hover:text-[#F5A623] hover:border-[#F5A623] hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
+                >
+                  <Star className="w-4 h-4" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left Column: Real-Time Overall Rating & Star Distribution */}
         <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-[#111B30] border border-[#E6ECF5] dark:border-slate-800 p-6 sm:p-8 flex flex-col justify-between">
@@ -263,7 +294,7 @@ export const LandingExperienceStats: React.FC<LandingExperienceStatsProps> = ({
                       onClick={() => onOpenRatingModal(starVal)}
                       aria-label={`Đánh giá ${starVal} sao - ${EXPERIENCE_STAR_LABELS[starVal]}`}
                       title={`${starVal} sao · ${EXPERIENCE_STAR_LABELS[starVal]}`}
-                      className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-[#F5A623] hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
+                      className="w-10 h-10 rounded-full flex items-center justify-center text-slate-400 hover:text-[#F5A623] hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
                     >
                       <Star className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -435,6 +466,7 @@ export const LandingExperienceStats: React.FC<LandingExperienceStatsProps> = ({
           )}
         </div>
       </div>
+      )}
     </section>
   );
 };

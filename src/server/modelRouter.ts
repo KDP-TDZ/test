@@ -1059,11 +1059,11 @@ export async function testModelConnectivity(modelId: string): Promise<{
           callBearApiChatCompletion({
             modelId: targetModel,
             prompt: 'Trả lời duy nhất 1 từ: OK',
-            maxOutputTokens: 64,
-            reasoningEffort: 'none',
+            maxOutputTokens: 256,
+            reasoningEffort: 'low',
             signal,
           }),
-        15_000
+        40_000
       );
       const text = (resp.text || '').trim();
       const effectiveModel = resp.resolvedModel || targetModel;
