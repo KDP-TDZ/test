@@ -244,7 +244,7 @@ export const DETERMINISTIC_GRADING_SEED = 20261123;
 export const GRADING_PROMPT_VERSION = 'v4.9.1_bearapi_token_lean';
 export const MAX_STUDENT_GRADING_CHARS = 48_000;
 export const MAX_TEXTBOOK_GRADING_CHARS = 24_000;
-const BEARAPI_SINGLEPASS_TEXTBOOK_MAX_CHARS = 8_000;
+const SINGLEPASS_TEXTBOOK_MAX_CHARS = 8_000;
 
 export interface RawKnowledgeEvalResult {
   claims?: Array<{
@@ -1519,7 +1519,7 @@ export class KnowledgeAnalysisService {
     const gradingClusters = buildAdaptiveGradingClusters(pages);
     const effectiveAdaptivePlan = {
       ...adaptivePlan,
-      gradeApiCount: (gradingClusters.length >= 2 ? 2 : 1) as 1 | 2,
+      gradeApiCount: 1 as const,
       verifyApiCount: 1 as const,
       scanApiCount: 1 as const,
     };
@@ -1531,15 +1531,14 @@ export class KnowledgeAnalysisService {
       cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
       groq: legacyFreeEnabled && isGroqConfigured(),
     };
-    // Knowledge grading always uses one locked BearAPI Sonnet 5.5 request, regardless of
+    // Knowledge grading always uses one locked Groq request, regardless of
     // configured alternate providers, document length, or adaptive cluster count.
-    const useBearApiPrimary = true;
-    const forceBearApiSinglePass = true;
-    const lockedGradeModel = 'bear:claude-sonnet-5.5';
+    const forceSinglePass = true;
+    const lockedGradeModel = GROQ_GRADE_FALLBACK_MODEL;
 
     const singlePassTextbookSlice =
-      forceBearApiSinglePass && textbookSlice.length > BEARAPI_SINGLEPASS_TEXTBOOK_MAX_CHARS
-        ? textbookSlice.slice(0, BEARAPI_SINGLEPASS_TEXTBOOK_MAX_CHARS)
+      forceSinglePass && textbookSlice.length > SINGLEPASS_TEXTBOOK_MAX_CHARS
+        ? textbookSlice.slice(0, SINGLEPASS_TEXTBOOK_MAX_CHARS)
         : textbookSlice;
 
     const analysisPrompt = buildGradingPrompt(studentSlice, {
@@ -1691,18 +1690,10 @@ export class KnowledgeAnalysisService {
     const configuredKnowledgeTask = effectiveConfig.taskModels?.knowledge_analysis;
     const rawSlot1Primary = configuredKnowledgeTask?.defaultModel?.trim() || '';
     const rawSlot1Fallback = configuredKnowledgeTask?.fallbackModel?.trim() || '';
-    const configuredSlot1Primary = useBearApiPrimary
-      ? isBearApiModelId(rawSlot1Primary)
-        ? rawSlot1Primary
-        : getBearApiGradeModel()
-      : rawSlot1Primary || MISTRAL_GRADE_MODEL;
-    const configuredSlot1Fallback = useBearApiPrimary
-      ? isBearApiModelId(rawSlot1Fallback) && rawSlot1Fallback !== configuredSlot1Primary
-        ? rawSlot1Fallback
-        : getBearApiFallbackGradeModel()
-      : rawSlot1Fallback || GROQ_GRADE_FALLBACK_MODEL;
+    const configuredSlot1Primary = lockedGradeModel;
+    const configuredSlot1Fallback = lockedGradeModel;
 
-    if (gradingClusters.length >= 2 && !forceBearApiSinglePass) {
+    if (gradingClusters.length >= 2 && !forceSinglePass) {
       const slot1Primary = configuredSlot1Primary;
       const slot1Fallback = configuredSlot1Fallback;
       const slot2Choice = selectSecondGraderModel({
@@ -1946,13 +1937,11 @@ export class KnowledgeAnalysisService {
         preferredPrimaryModelId: lockedGradeModel,
         preferredFallbackModelId: lockedGradeModel,
         slot: 1,
-        partKey: useBearApiPrimary ? 'single_grade_bearapi' : 'single_grade',
-        maxOutputTokens: useBearApiPrimary ? Math.max(maxGradeOutputTokens, 4096) : maxGradeOutputTokens,
+        partKey: 'single_grade_groq',
+        maxOutputTokens: Math.max(maxGradeOutputTokens, 4096),
         thinkingTier: 'low',
-        timeoutMs: useBearApiPrimary ? 120_000 : 90_000,
-        overallTimeoutMs: useBearApiPrimary
-          ? Math.min(150_000, Math.max(30_000, remainingBudgetMs(8_000)))
-          : Math.min(120_000, Math.max(30_000, remainingBudgetMs(10_000))),
+        timeoutMs: 120_000,
+        overallTimeoutMs: Math.min(150_000, Math.max(30_000, remainingBudgetMs(8_000))),
       });
       primaryRoutedResult = singleGradeRes;
       rawEval = singleGradeRes.data.data;
@@ -2168,19 +2157,13 @@ export class KnowledgeAnalysisService {
         return { adjustments: [], executed: false };
       }
 
-      const verifierChoice = useBearApiPrimary
-        ? {
-            primaryModel: getBearApiVerifyModel(),
-            fallbackModel: getBearApiFastModel(),
-            primaryProvider: 'bearapi' as AiProviderId,
-          }
-        : selectCrossProviderVerifierModel({
-            gradedByProvider: verifyParams.gradedByProvider,
-            gradedByProviders: verifyParams.gradedByProviders,
-            slot: verifyParams.slot,
-            configuredProviders,
-            slot1VerifyModel: verifyParams.slot1VerifyModel,
-          });
+      const verifierChoice = selectCrossProviderVerifierModel({
+        gradedByProvider: verifyParams.gradedByProvider,
+        gradedByProviders: verifyParams.gradedByProviders,
+        slot: verifyParams.slot,
+        configuredProviders,
+        slot1VerifyModel: verifyParams.slot1VerifyModel,
+      });
 
       // Token-lean claims payload: CORRECT claims omit duplicated sourceText/explanation since verbatim blocks are already included above
       const fullClaimsPayload = verifyParams.indexedClaims.map(({ index, claim }) => {
@@ -2235,7 +2218,7 @@ export class KnowledgeAnalysisService {
           config: effectiveConfig,
           idToken,
           strictModelLock: false,
-          allowGroqRescue: !useBearApiPrimary,
+          allowGroqRescue: false,
           preferredPrimaryModelId: verifierChoice.primaryModel,
           preferredFallbackModelId: verifierChoice.fallbackModel,
           overallTimeoutMs: verifyOverallTimeoutMs,
@@ -2305,7 +2288,7 @@ export class KnowledgeAnalysisService {
 
     // 1-API Verifier checking the unified grading output against the full document context
     if (indexedAllClaims.length > 0 && shouldRunVerifier) {
-      const slot1Provider = gradeProvidersUsed[0] || (useBearApiPrimary ? 'bearapi' : 'mistral');
+      const slot1Provider = gradeProvidersUsed[0] || 'groq';
       const v1 = await runVerifySlice({
         indexedClaims: indexedAllClaims,
         gradedByProvider: slot1Provider,

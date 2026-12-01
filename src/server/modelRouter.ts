@@ -460,6 +460,14 @@ export interface ResolvedModelDecision {
   configVersion: number;
 }
 
+function isProviderKeyConfigured(modelId: string): boolean {
+  if (isBearApiModelId(modelId)) return isBearApiConfigured();
+  if (isGroqModelId(modelId)) return isGroqConfigured();
+  if (isCloudflareModelId(modelId)) return isCloudflareConfigured();
+  if (isMistralModelId(modelId)) return isMistralConfigured();
+  return false;
+}
+
 export function isModelProviderConfigured(modelId: string, taskType?: AiTaskType): boolean {
   if (isBearApiModelId(modelId)) return isBearApiConfigured();
   if (isGroqModelId(modelId)) return isFreeProviderActiveForTask('groq', taskType);
@@ -770,7 +778,9 @@ export async function executeRoutedAiTask<T>(params: {
     fallbackModelId !== requestedModel &&
     isModelProviderConfigured(fallbackModelId, taskType);
 
-  const primaryUnconfigured = !isModelProviderConfigured(requestedModel, taskType);
+  const primaryUnconfigured = strictModelLock
+    ? !isProviderKeyConfigured(requestedModel)
+    : !isModelProviderConfigured(requestedModel, taskType);
 
   const finalizeSuccess = (
     result: T,
