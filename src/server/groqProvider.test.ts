@@ -94,11 +94,13 @@ test('extractJsonStringFromModelOutput strips markdown fences and surrounding pr
   assert.equal(extractJsonStringFromModelOutput(''), '{}');
 });
 
-test('MODEL_CATALOG uses 100% free 3-provider stack (Mistral, Groq, Cloudflare) with zero Gemini entries', () => {
-  assert.ok(MODEL_CATALOG.every((m) => m.tier === 'free'));
-  assert.equal(MODEL_CATALOG[0].provider, 'mistral');
+test('MODEL_CATALOG prioritizes BearAPI (#1) and retains legacy 3-provider free entries', () => {
+  assert.equal(MODEL_CATALOG[0].provider, 'bearapi');
+  assert.equal(MODEL_CATALOG[0].modelId, 'bear:claude-sonnet-5');
   const ids = MODEL_CATALOG.map((m) => m.modelId);
-  assert.equal(ids.some((id) => /gemini/i.test(id)), false);
+  assert.ok(ids.includes('bear:claude-sonnet-5'));
+  assert.ok(ids.includes('bear:gpt-5.6-sol'));
+  assert.ok(ids.includes('bear:gemini-3.8-flash'));
   assert.ok(ids.includes('mistral:mistral-small-latest'));
   assert.ok(ids.includes('mistral:ministral-8b-latest'));
   assert.ok(ids.includes('groq:openai/gpt-oss-120b'));
@@ -122,15 +124,16 @@ test('MODEL_CATALOG uses 100% free 3-provider stack (Mistral, Groq, Cloudflare) 
     true
   );
 
-  // All 11 default tasks use 3-provider IDs with fallback enabled and zero Gemini IDs
+  // All 11 default tasks route through BearAPI (#1 priority) with fallback enabled
   for (const cfg of Object.values(DEFAULT_TASK_MODELS)) {
-    assert.equal(/gemini/i.test(cfg.defaultModel), false);
-    assert.equal(/gemini/i.test(cfg.fallbackModel), false);
-    assert.equal(cfg.promptVersion, 'v4.2_3provider');
+    assert.ok(cfg.defaultModel.startsWith('bear:'));
+    assert.ok(cfg.fallbackModel.startsWith('bear:'));
+    assert.equal(cfg.promptVersion, 'v4.9_bearapi');
     assert.equal(cfg.enableFallback, true);
   }
-  assert.equal(DEFAULT_TASK_MODELS.knowledge_analysis.defaultModel, 'mistral:mistral-small-latest');
-  assert.equal(DEFAULT_TASK_MODELS.claim_validation.defaultModel, 'groq:openai/gpt-oss-20b');
+  assert.equal(DEFAULT_TASK_MODELS.knowledge_analysis.defaultModel, 'bear:claude-sonnet-5');
+  assert.equal(DEFAULT_TASK_MODELS.claim_validation.defaultModel, 'bear:gpt-5.6-sol');
+  assert.equal(DEFAULT_TASK_MODELS.curriculum_extraction.defaultModel, 'bear:gemini-3.8-flash');
 });
 
 test('provider secret encryption, validation, and Firestore maskedIdentifier constraints hold', () => {

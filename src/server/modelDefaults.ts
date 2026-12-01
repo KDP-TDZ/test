@@ -4,7 +4,7 @@ export interface ModelCatalogItem {
   modelId: string;
   displayName: string;
   provider: AiProviderId;
-  tier: 'free';
+  tier: 'free' | 'paid';
   strengths: string;
   supportsMultimodal: boolean;
   supportsGoogleSearch: boolean;
@@ -12,166 +12,218 @@ export interface ModelCatalogItem {
 
 export const MODEL_CATALOG: ModelCatalogItem[] = [
   {
+    modelId: 'bear:claude-sonnet-5',
+    displayName: 'BearAPI · Claude Sonnet 5 (Ưu tiên #1 · Chấm chính & Sinh đề)',
+    provider: 'bearapi',
+    tier: 'paid',
+    strengths:
+      'Ưu tiên số 1 cho kiểm định kiến thức, bắt lỗi công thức/định nghĩa/thiếu điều kiện chính xác cao (effort minimal tiết kiệm token).',
+    supportsMultimodal: true,
+    supportsGoogleSearch: false,
+  },
+  {
+    modelId: 'bear:gpt-5.6-sol',
+    displayName: 'BearAPI · GPT-5.6 Sol (Đối soát chéo họ model · Tiết kiệm)',
+    provider: 'bearapi',
+    tier: 'paid',
+    strengths:
+      'Khác họ với Claude — tối ưu cho Tầng 3 Đối soát phản biện độc lập với chi phí thấp và tốc độ nhanh.',
+    supportsMultimodal: true,
+    supportsGoogleSearch: false,
+  },
+  {
+    modelId: 'bear:gemini-3.8-flash',
+    displayName: 'BearAPI · Gemini 3.8 Flash (OCR ảnh & Tác vụ nhẹ · Effort None)',
+    provider: 'bearapi',
+    tier: 'paid',
+    strengths:
+      'Siêu nhanh, đọc công thức/chữ viết tay cực chuẩn — chuyên OCR ảnh, phân loại môn, flashcard và dự phòng nhanh.',
+    supportsMultimodal: true,
+    supportsGoogleSearch: false,
+  },
+  {
+    modelId: 'bear:gpt-6-sol',
+    displayName: 'BearAPI · GPT-6 Sol (Dự phòng chấm chính cao cấp)',
+    provider: 'bearapi',
+    tier: 'paid',
+    strengths:
+      'Dự phòng mạnh trong BearAPI cho các bài khó/nhiều công thức khi model chính tạm bận.',
+    supportsMultimodal: true,
+    supportsGoogleSearch: false,
+  },
+  {
+    modelId: 'bear:claude-sonnet-5-5',
+    displayName: 'BearAPI · Claude Sonnet 5.5 (Tùy chọn nâng cao)',
+    provider: 'bearapi',
+    tier: 'paid',
+    strengths:
+      'Phiên bản nâng cao của Claude Sonnet cho các đề thi hoặc tài liệu cần độ chặt chẽ cao.',
+    supportsMultimodal: true,
+    supportsGoogleSearch: false,
+  },
+  {
     modelId: 'mistral:mistral-small-latest',
-    displayName: 'Mistral AI · Mistral Small Latest (Ưu tiên #1 · Chấm chính Free)',
+    displayName: 'Mistral AI · Mistral Small Latest (Tạm tắt · Legacy Free)',
     provider: 'mistral',
     tier: 'free',
     strengths:
-      'Ưu tiên số 1 cho chấm điểm, kiểm định kiến thức, sinh đề & hỗ trợ Vision OCR dự phòng trên Mistral Free Tier.',
+      'Đang tạm tắt để ưu tiên BearAPI (bật lại bằng ENABLE_LEGACY_FREE_PROVIDERS=true).',
     supportsMultimodal: true,
     supportsGoogleSearch: false,
   },
   {
     modelId: 'mistral:ministral-8b-latest',
-    displayName: 'Mistral AI · Ministral 8B Fast (Đối soát & Tác vụ nhanh Free)',
+    displayName: 'Mistral AI · Ministral 8B Fast (Tạm tắt · Legacy Free)',
     provider: 'mistral',
     tier: 'free',
     strengths:
-      'Tốc độ cao, chi phí thấp — tối ưu cho kiểm tra chéo (Verify), phân loại môn học & tạo flashcard.',
+      'Đang tạm tắt để ưu tiên BearAPI (bật lại bằng ENABLE_LEGACY_FREE_PROVIDERS=true).',
     supportsMultimodal: false,
     supportsGoogleSearch: false,
   },
   {
     modelId: 'groq:qwen/qwen3.8-27b',
-    displayName: 'Groq · Qwen 3.8 27B Vision (Ưu tiên #1 OCR & Đối soát Free)',
+    displayName: 'Groq · Qwen 3.8 27B Vision (Tạm tắt · Legacy Free)',
     provider: 'groq',
     tier: 'free',
     strengths:
-      'Đa phương thức siêu nhanh (~450 tok/s, miễn phí) — quét ảnh chụp vở/bài làm Bước 1 và chạy nhánh đối soát độc lập.',
+      'Đang tạm tắt để ưu tiên BearAPI (bật lại bằng ENABLE_LEGACY_FREE_PROVIDERS=true).',
     supportsMultimodal: true,
     supportsGoogleSearch: false,
   },
   {
     modelId: 'groq:openai/gpt-oss-120b',
-    displayName: 'Groq · GPT-OSS 120B (Dự phòng suy luận siêu nhanh Free)',
+    displayName: 'Groq · GPT-OSS 120B (Tạm tắt · Legacy Free)',
     provider: 'groq',
     tier: 'free',
     strengths:
-      'Tốc độ ~500 tok/s, miễn phí — tầng dự phòng mạnh cho chấm điểm, tổng hợp SGK & tạo đề trắc nghiệm.',
+      'Đang tạm tắt để ưu tiên BearAPI (bật lại bằng ENABLE_LEGACY_FREE_PROVIDERS=true).',
     supportsMultimodal: false,
     supportsGoogleSearch: false,
   },
   {
     modelId: 'groq:openai/gpt-oss-20b',
-    displayName: 'Groq · GPT-OSS 20B Fast (Đối soát chéo ~1.000 tok/s Free)',
+    displayName: 'Groq · GPT-OSS 20B Fast (Tạm tắt · Legacy Free)',
     provider: 'groq',
     tier: 'free',
     strengths:
-      'Siêu nhanh (~1.000 tok/s), miễn phí — ưu tiên cho bước Đối soát (Verify) chéo nhà cung cấp & tác vụ nhẹ.',
+      'Đang tạm tắt để ưu tiên BearAPI (bật lại bằng ENABLE_LEGACY_FREE_PROVIDERS=true).',
     supportsMultimodal: false,
     supportsGoogleSearch: false,
   },
   {
     modelId: 'cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-    displayName: 'Cloudflare · Llama 3.3 70B FP8 Fast (Chấm song song Phần 2 Free)',
+    displayName: 'Cloudflare · Llama 3.3 70B FP8 Fast (Tạm tắt · Legacy Free)',
     provider: 'cloudflare',
     tier: 'free',
     strengths:
-      'Miễn phí (10.000 Neurons/ngày trên Cloudflare Edge) — chạy song song Phần 2 khi văn bản dài & làm tầng dự phòng độc lập.',
+      'Đang tạm tắt để ưu tiên BearAPI (bật lại bằng ENABLE_LEGACY_FREE_PROVIDERS=true).',
     supportsMultimodal: false,
     supportsGoogleSearch: false,
   },
   {
     modelId: 'cf:@cf/qwen/qwen3.8-27b',
-    displayName: 'Cloudflare · Qwen 3.8 27B Vision (Quét tinh chỉnh Bước 2 Free)',
+    displayName: 'Cloudflare · Qwen 3.8 27B Vision (Tạm tắt · Legacy Free)',
     provider: 'cloudflare',
     tier: 'free',
     strengths:
-      'Đa phương thức trên Cloudflare Edge — chạy Quét tinh chỉnh (Scan Pass 2) cho tài liệu dài & dự phòng Vision OCR.',
+      'Đang tạm tắt để ưu tiên BearAPI (bật lại bằng ENABLE_LEGACY_FREE_PROVIDERS=true).',
     supportsMultimodal: true,
     supportsGoogleSearch: false,
   },
   {
     modelId: 'cf:@cf/meta/llama-3.1-8b-instruct-fast',
-    displayName: 'Cloudflare · Llama 3.1 8B Fast (Đối soát dự phòng tiết kiệm Free)',
+    displayName: 'Cloudflare · Llama 3.1 8B Fast (Tạm tắt · Legacy Free)',
     provider: 'cloudflare',
     tier: 'free',
     strengths:
-      'Miễn phí, tiêu tốn cực ít Neuron trên Cloudflare Edge — đối soát dự phòng, phân loại môn & flashcard.',
+      'Đang tạm tắt để ưu tiên BearAPI (bật lại bằng ENABLE_LEGACY_FREE_PROVIDERS=true).',
     supportsMultimodal: false,
     supportsGoogleSearch: false,
   },
 ];
 
-export const UNIFIED_PRIMARY_MODEL = 'mistral:mistral-small-latest';
-export const UNIFIED_FALLBACK_MODEL = 'groq:openai/gpt-oss-120b';
+export const UNIFIED_PRIMARY_MODEL = 'bear:claude-sonnet-5';
+export const UNIFIED_FALLBACK_MODEL = 'bear:gpt-6-sol';
+export const UNIFIED_FAST_MODEL = 'bear:gemini-3.8-flash';
+export const UNIFIED_VERIFY_MODEL = 'bear:gpt-5.6-sol';
 
 export const DEFAULT_TASK_MODELS: Record<AiTaskType, TaskModelConfig> = {
   subject_classification: {
-    defaultModel: 'groq:openai/gpt-oss-20b',
-    fallbackModel: 'mistral:ministral-8b-latest',
+    defaultModel: UNIFIED_FAST_MODEL,
+    fallbackModel: UNIFIED_VERIFY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
   curriculum_extraction: {
-    defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: UNIFIED_FALLBACK_MODEL,
+    defaultModel: UNIFIED_FAST_MODEL,
+    fallbackModel: UNIFIED_PRIMARY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
   knowledge_analysis: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
     fallbackModel: UNIFIED_FALLBACK_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
   completeness_analysis: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: 'cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    fallbackModel: UNIFIED_FALLBACK_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
   claim_validation: {
-    defaultModel: 'groq:openai/gpt-oss-20b',
-    fallbackModel: 'cf:@cf/meta/llama-3.1-8b-instruct-fast',
+    defaultModel: UNIFIED_VERIFY_MODEL,
+    fallbackModel: UNIFIED_FAST_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
   quiz_blueprint: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
     fallbackModel: UNIFIED_FALLBACK_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
   quiz_generation: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
     fallbackModel: UNIFIED_FALLBACK_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
   quiz_validation: {
-    defaultModel: 'groq:openai/gpt-oss-20b',
-    fallbackModel: 'mistral:ministral-8b-latest',
+    defaultModel: UNIFIED_FAST_MODEL,
+    fallbackModel: UNIFIED_VERIFY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
   answer_explanation: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: UNIFIED_FALLBACK_MODEL,
+    fallbackModel: UNIFIED_FAST_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
   flashcard_generation: {
-    defaultModel: 'mistral:ministral-8b-latest',
-    fallbackModel: 'groq:openai/gpt-oss-20b',
+    defaultModel: UNIFIED_FAST_MODEL,
+    fallbackModel: UNIFIED_PRIMARY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
   feedback_analysis: {
-    defaultModel: 'mistral:ministral-8b-latest',
-    fallbackModel: 'groq:openai/gpt-oss-20b',
+    defaultModel: UNIFIED_FAST_MODEL,
+    fallbackModel: UNIFIED_VERIFY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: 'v4.2_3provider',
+    promptVersion: 'v4.9_bearapi',
   },
 };

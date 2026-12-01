@@ -86,6 +86,12 @@ import {
   isGroqConfigured,
 } from './groqProvider.js';
 import { callCloudflareChatCompletion, isCloudflareConfigured } from './cloudflareProvider.js';
+import {
+  callBearApiChatCompletion,
+  getBearApiGradeModel,
+  isBearApiConfigured,
+  isLegacyFreeProvidersEnabled,
+} from './bearApiProvider.js';
 import { clampAdaptiveThresholdChars } from '../core/adaptiveApiPlan.js';
 import {
   SUBJECT_LABELS,
@@ -238,8 +244,8 @@ function mapGeminiErrorResponse(
   technicalDetail?: string;
   debug?: {
     activeModel: string;
-    configuredProviders: { mistral: boolean; groq: boolean; cloudflare: boolean };
-    providerHealth: Record<'mistral' | 'groq' | 'cloudflare', ProviderHealthSnapshotItem>;
+    configuredProviders: { bearapi: boolean; mistral: boolean; groq: boolean; cloudflare: boolean };
+    providerHealth: Record<'bearapi' | 'mistral' | 'groq' | 'cloudflare', ProviderHealthSnapshotItem>;
     attemptTrace?: RoutedAttemptTrace[];
     recentExecutions: ReturnType<typeof getRecentExecutionLogs>;
     timestamp: string;
@@ -252,10 +258,12 @@ function mapGeminiErrorResponse(
       ? (err as Error & { attemptTrace?: RoutedAttemptTrace[] }).attemptTrace
       : undefined;
   const cfg = getAuthoritativeAiConfigSnapshot();
+  const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
   const configuredProviders = {
-    mistral: isMistralConfigured(),
-    groq: isGroqConfigured(),
-    cloudflare: isCloudflareConfigured(),
+    bearapi: isBearApiConfigured(),
+    mistral: legacyFreeEnabled && isMistralConfigured(),
+    groq: legacyFreeEnabled && isGroqConfigured(),
+    cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
   };
   const providerHealth = getProviderHealthSnapshot();
   const debugExtras = includeDebug
@@ -295,6 +303,26 @@ function mapGeminiErrorResponse(
       status: 504,
       code: 'AI_TIMEOUT',
       error: 'AI phản hồi quá thời gian chờ nên hệ thống đã tự động ngắt để bảo vệ kết nối. Vui lòng thử lại.',
+      ...debugExtras,
+    };
+  }
+  if (msg.includes('BEARAPI_API_KEY_UNCONFIGURED')) {
+    return {
+      status: 503,
+      code: 'BEARAPI_KEY_MISSING',
+      error: includeDebug
+        ? 'Chưa có BEARAPI_API_KEY trên máy chủ. Hãy thêm biến môi trường BEARAPI_API_KEY trong Vercel Environment Variables rồi redeploy.'
+        : 'Hệ thống AI đang chờ cấu hình khóa kết nối máy chủ. Vui lòng thử lại sau ít phút hoặc báo cho quản trị viên.',
+      ...debugExtras,
+    };
+  }
+  if (msg.includes('BEARAPI_BILLING_REQUIRED')) {
+    return {
+      status: 402,
+      code: 'BEARAPI_BILLING_REQUIRED',
+      error: includeDebug
+        ? 'Tài khoản BearAPI báo HTTP 402 (hết credit hoặc cần nạp thêm số dư tại bearapiai.com).'
+        : 'Dịch vụ AI tạm thời không khả dụng do giới hạn tài khoản nhà cung cấp. Vui lòng báo quản trị viên.',
       ...debugExtras,
     };
   }
@@ -363,6 +391,7 @@ function mapGeminiErrorResponse(
   if (msg.includes('NOT_FOUND') || msg.includes('404')) {
     const activeProvidersList =
       [
+        configuredProviders.bearapi ? 'BearAPI' : '',
         configuredProviders.mistral ? 'Mistral AI' : '',
         configuredProviders.groq ? 'Groq' : '',
         configuredProviders.cloudflare ? 'Cloudflare' : '',
@@ -1351,9 +1380,11 @@ export function createApiApp(): express.Express {
         singleKeyStatus: mistralStatus,
         providerKeys,
         coldStartReadiness: evaluateColdStartReadiness(config.activeModel),
-        mistralConfigured: isMistralConfigured(),
-        groqConfigured: isGroqConfigured(),
-        cloudflareConfigured: isCloudflareConfigured(),
+        bearapiConfigured: isBearApiConfigured(),
+        legacyFreeProvidersEnabled: isLegacyFreeProvidersEnabled(),
+        mistralConfigured: isLegacyFreeProvidersEnabled() && isMistralConfigured(),
+        groqConfigured: isLegacyFreeProvidersEnabled() && isGroqConfigured(),
+        cloudflareConfigured: isLegacyFreeProvidersEnabled() && isCloudflareConfigured(),
         executionLogs: getRecentExecutionLogs(),
         modelCatalog: MODEL_CATALOG,
       });
@@ -1471,13 +1502,13 @@ export function createApiApp(): express.Express {
   app.post('/api/admin/models/test', requireSuperAdmin, async (req, res) => {
     try {
       const { modelId } = (req.body || {}) as { modelId?: string };
-      const targetModel = (modelId || MISTRAL_PRIMARY_MODEL).trim();
+      const targetModel = (modelId || getBearApiGradeModel()).trim();
       const result = await testModelConnectivity(targetModel);
       res.json(result);
     } catch (err) {
       res.status(500).json({
         ok: false,
-        modelId: String(req.body?.modelId || MISTRAL_PRIMARY_MODEL),
+        modelId: String(req.body?.modelId || getBearApiGradeModel()),
         latencyMs: 0,
         message: err instanceof Error ? err.message : 'Không thể kiểm tra kết nối model.',
       });
@@ -1510,9 +1541,11 @@ export function createApiApp(): express.Express {
         adaptiveLongTextThresholdChars: config.adaptiveLongTextThresholdChars,
         enabled: config.enabled,
         configuredProviders: {
-          mistral: isMistralConfigured(),
-          groq: isGroqConfigured(),
-          cloudflare: isCloudflareConfigured(),
+          bearapi: isBearApiConfigured(),
+          legacyFreeEnabled: isLegacyFreeProvidersEnabled(),
+          mistral: isLegacyFreeProvidersEnabled() && isMistralConfigured(),
+          groq: isLegacyFreeProvidersEnabled() && isGroqConfigured(),
+          cloudflare: isLegacyFreeProvidersEnabled() && isCloudflareConfigured(),
         },
         singleKeyStatus: mistralStatus,
         providerKeys,
@@ -1530,8 +1563,9 @@ export function createApiApp(): express.Express {
     const user = req.authUser!;
     try {
       const config = await loadAuthoritativeAiConfig(user.idToken);
+      const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
       const checks: Array<{
-        provider: 'mistral' | 'groq' | 'cloudflare';
+        provider: 'bearapi' | 'mistral' | 'groq' | 'cloudflare';
         mode: 'text' | 'json_schema';
         configured: boolean;
         ok: boolean;
@@ -1542,8 +1576,62 @@ export function createApiApp(): express.Express {
         availableModels?: string[];
       }> = [];
 
-      // 1. Probe Mistral AI (JSON mode)
-      if (isMistralConfigured()) {
+      // 0. Probe BearAPI (#1 Priority)
+      if (isBearApiConfigured()) {
+        const targetBear = getBearApiGradeModel();
+        const bStart = Date.now();
+        try {
+          const bearResp = await callWithTimeout(
+            (signal) =>
+              callBearApiChatCompletion({
+                modelId: targetBear,
+                prompt: 'Trả về JSON đúng chuẩn: {"status":"OK","provider":"bearapi"}',
+                jsonMode: true,
+                jsonSchemaHint: '{"status":"OK","provider":"bearapi"}',
+                maxOutputTokens: 256,
+                reasoningEffort: 'none',
+                signal,
+              }),
+            15_000
+          );
+          const parsed = JSON.parse(bearResp.text || '{}') as { status?: string };
+          checks.push({
+            provider: 'bearapi',
+            mode: 'json_schema',
+            configured: true,
+            ok: Boolean(parsed && typeof parsed === 'object'),
+            requestedModel: targetBear,
+            resolvedModel: bearResp.resolvedModel || targetBear,
+            latencyMs: Date.now() - bStart,
+            detail: `BearAPI JSON Mode thành công trên ${bearResp.resolvedModel} (${bearResp.text.slice(0, 90)})`,
+          });
+        } catch (err) {
+          checks.push({
+            provider: 'bearapi',
+            mode: 'json_schema',
+            configured: true,
+            ok: false,
+            requestedModel: targetBear,
+            resolvedModel: targetBear,
+            latencyMs: Date.now() - bStart,
+            detail: err instanceof Error ? err.message : String(err),
+          });
+        }
+      } else {
+        checks.push({
+          provider: 'bearapi',
+          mode: 'json_schema',
+          configured: false,
+          ok: false,
+          requestedModel: getBearApiGradeModel(),
+          resolvedModel: '-',
+          latencyMs: 0,
+          detail: 'Chưa cấu hình biến môi trường BEARAPI_API_KEY.',
+        });
+      }
+
+      // 1. Probe Mistral AI (JSON mode — disabled unless ENABLE_LEGACY_FREE_PROVIDERS=true)
+      if (legacyFreeEnabled && isMistralConfigured()) {
         const targetMistral = config.activeModel.startsWith('mistral:')
           ? config.activeModel
           : MISTRAL_PRIMARY_MODEL;
@@ -1593,12 +1681,14 @@ export function createApiApp(): express.Express {
           requestedModel: MISTRAL_PRIMARY_MODEL,
           resolvedModel: '-',
           latencyMs: 0,
-          detail: 'Chưa cấu hình Mistral AI API Key.',
+          detail: legacyFreeEnabled
+            ? 'Chưa cấu hình Mistral AI API Key.'
+            : 'Đã tạm tắt để ưu tiên BearAPI (đặt ENABLE_LEGACY_FREE_PROVIDERS=true để bật lại).',
         });
       }
 
-      // 2. Probe Groq (JSON mode)
-      if (isGroqConfigured()) {
+      // 2. Probe Groq (JSON mode — disabled unless ENABLE_LEGACY_FREE_PROVIDERS=true)
+      if (legacyFreeEnabled && isGroqConfigured()) {
         const groqKey = getGroqApiKey();
         const availableGroq = await fetchAvailableGroqChatModels(groqKey, undefined, true);
         const targetGroq = config.activeModel.startsWith('groq:')
@@ -1652,12 +1742,14 @@ export function createApiApp(): express.Express {
           requestedModel: 'groq:openai/gpt-oss-120b',
           resolvedModel: '-',
           latencyMs: 0,
-          detail: 'Chưa cấu hình Groq API Key.',
+          detail: legacyFreeEnabled
+            ? 'Chưa cấu hình Groq API Key.'
+            : 'Đã tạm tắt để ưu tiên BearAPI (đặt ENABLE_LEGACY_FREE_PROVIDERS=true để bật lại).',
         });
       }
 
-      // 3. Probe Cloudflare (JSON mode)
-      if (isCloudflareConfigured()) {
+      // 3. Probe Cloudflare (JSON mode — disabled unless ENABLE_LEGACY_FREE_PROVIDERS=true)
+      if (legacyFreeEnabled && isCloudflareConfigured()) {
         const targetCf = config.activeModel.startsWith('cf:')
           ? config.activeModel
           : 'cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -1707,7 +1799,9 @@ export function createApiApp(): express.Express {
           requestedModel: 'cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast',
           resolvedModel: '-',
           latencyMs: 0,
-          detail: 'Chưa cấu hình Cloudflare Workers AI.',
+          detail: legacyFreeEnabled
+            ? 'Chưa cấu hình Cloudflare Workers AI.'
+            : 'Đã tạm tắt để ưu tiên BearAPI (đặt ENABLE_LEGACY_FREE_PROVIDERS=true để bật lại).',
         });
       }
 

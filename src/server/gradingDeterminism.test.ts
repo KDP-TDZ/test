@@ -316,7 +316,14 @@ test('Fixed Pre-Grading Rubric locks weights & denominator and prevents AI from 
 
 test(
   'executeRoutedAiTask strictModelLock blocks silent cross-provider fallback and throws STRICT_GRADING_MODEL_UNAVAILABLE',
-  withEnv({ GROQ_API_KEY: 'gsk_test_strict_1', MISTRAL_API_KEY: 'mistral_test_strict_1' }, async () => {
+  withEnv(
+    {
+      BEARAPI_API_KEY: undefined,
+      ENABLE_LEGACY_FREE_PROVIDERS: 'true',
+      GROQ_API_KEY: 'gsk_test_strict_1',
+      MISTRAL_API_KEY: 'mistral_test_strict_1',
+    },
+    async () => {
     const cfg = makeTestConfig('groq:openai/gpt-oss-120b', 'mistral:mistral-small-latest');
     const calledModels: string[] = [];
 
@@ -342,7 +349,14 @@ test(
 
 test(
   'executeRoutedAiTask cache hits preserve actualModel, usedFallback=true, and systemFingerprint when fallback ran',
-  withEnv({ GROQ_API_KEY: 'gsk_test_fb_1', MISTRAL_API_KEY: 'mistral_test_fb_1' }, async () => {
+  withEnv(
+    {
+      BEARAPI_API_KEY: undefined,
+      ENABLE_LEGACY_FREE_PROVIDERS: 'true',
+      GROQ_API_KEY: 'gsk_test_fb_1',
+      MISTRAL_API_KEY: 'mistral_test_fb_1',
+    },
+    async () => {
     const cfg = makeTestConfig('groq:openai/gpt-oss-120b', 'mistral:mistral-small-latest');
     let invocations = 0;
 
@@ -390,7 +404,14 @@ test(
 
 test(
   '10x Repeatability Harness: grading the same document 10 times yields 100% identical scores, claims, rubric, and audit provenance',
-  withEnv({ GROQ_API_KEY: 'gsk_test_repeat_10x', MISTRAL_API_KEY: undefined }, async () => {
+  withEnv(
+    {
+      BEARAPI_API_KEY: undefined,
+      ENABLE_LEGACY_FREE_PROVIDERS: 'true',
+      GROQ_API_KEY: 'gsk_test_repeat_10x',
+      MISTRAL_API_KEY: undefined,
+    },
+    async () => {
     const cfg = makeTestConfig('groq:openai/gpt-oss-120b', 'groq:openai/gpt-oss-20b');
     const studentText =
       'Carbohydrate gồm C, H, O tỉ lệ 1:2:1, chia thành đường đơn, đường đôi và đường đa. Protein có đơn phân là amino acid liên kết peptide. DNA có 2 mạch xoắn kép theo nguyên tắc A-U và G-C.';

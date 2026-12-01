@@ -1003,157 +1003,204 @@ import crypto5 from "node:crypto";
 // src/server/modelDefaults.ts
 var MODEL_CATALOG = [
   {
+    modelId: "bear:claude-sonnet-5",
+    displayName: "BearAPI \xB7 Claude Sonnet 5 (\u01AFu ti\xEAn #1 \xB7 Ch\u1EA5m ch\xEDnh & Sinh \u0111\u1EC1)",
+    provider: "bearapi",
+    tier: "paid",
+    strengths: "\u01AFu ti\xEAn s\u1ED1 1 cho ki\u1EC3m \u0111\u1ECBnh ki\u1EBFn th\u1EE9c, b\u1EAFt l\u1ED7i c\xF4ng th\u1EE9c/\u0111\u1ECBnh ngh\u0129a/thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n ch\xEDnh x\xE1c cao (effort minimal ti\u1EBFt ki\u1EC7m token).",
+    supportsMultimodal: true,
+    supportsGoogleSearch: false
+  },
+  {
+    modelId: "bear:gpt-5.6-sol",
+    displayName: "BearAPI \xB7 GPT-5.6 Sol (\u0110\u1ED1i so\xE1t ch\xE9o h\u1ECD model \xB7 Ti\u1EBFt ki\u1EC7m)",
+    provider: "bearapi",
+    tier: "paid",
+    strengths: "Kh\xE1c h\u1ECD v\u1EDBi Claude \u2014 t\u1ED1i \u01B0u cho T\u1EA7ng 3 \u0110\u1ED1i so\xE1t ph\u1EA3n bi\u1EC7n \u0111\u1ED9c l\u1EADp v\u1EDBi chi ph\xED th\u1EA5p v\xE0 t\u1ED1c \u0111\u1ED9 nhanh.",
+    supportsMultimodal: true,
+    supportsGoogleSearch: false
+  },
+  {
+    modelId: "bear:gemini-3.8-flash",
+    displayName: "BearAPI \xB7 Gemini 3.8 Flash (OCR \u1EA3nh & T\xE1c v\u1EE5 nh\u1EB9 \xB7 Effort None)",
+    provider: "bearapi",
+    tier: "paid",
+    strengths: "Si\xEAu nhanh, \u0111\u1ECDc c\xF4ng th\u1EE9c/ch\u1EEF vi\u1EBFt tay c\u1EF1c chu\u1EA9n \u2014 chuy\xEAn OCR \u1EA3nh, ph\xE2n lo\u1EA1i m\xF4n, flashcard v\xE0 d\u1EF1 ph\xF2ng nhanh.",
+    supportsMultimodal: true,
+    supportsGoogleSearch: false
+  },
+  {
+    modelId: "bear:gpt-6-sol",
+    displayName: "BearAPI \xB7 GPT-6 Sol (D\u1EF1 ph\xF2ng ch\u1EA5m ch\xEDnh cao c\u1EA5p)",
+    provider: "bearapi",
+    tier: "paid",
+    strengths: "D\u1EF1 ph\xF2ng m\u1EA1nh trong BearAPI cho c\xE1c b\xE0i kh\xF3/nhi\u1EC1u c\xF4ng th\u1EE9c khi model ch\xEDnh t\u1EA1m b\u1EADn.",
+    supportsMultimodal: true,
+    supportsGoogleSearch: false
+  },
+  {
+    modelId: "bear:claude-sonnet-5-5",
+    displayName: "BearAPI \xB7 Claude Sonnet 5.5 (T\xF9y ch\u1ECDn n\xE2ng cao)",
+    provider: "bearapi",
+    tier: "paid",
+    strengths: "Phi\xEAn b\u1EA3n n\xE2ng cao c\u1EE7a Claude Sonnet cho c\xE1c \u0111\u1EC1 thi ho\u1EB7c t\xE0i li\u1EC7u c\u1EA7n \u0111\u1ED9 ch\u1EB7t ch\u1EBD cao.",
+    supportsMultimodal: true,
+    supportsGoogleSearch: false
+  },
+  {
     modelId: "mistral:mistral-small-latest",
-    displayName: "Mistral AI \xB7 Mistral Small Latest (\u01AFu ti\xEAn #1 \xB7 Ch\u1EA5m ch\xEDnh Free)",
+    displayName: "Mistral AI \xB7 Mistral Small Latest (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
     provider: "mistral",
     tier: "free",
-    strengths: "\u01AFu ti\xEAn s\u1ED1 1 cho ch\u1EA5m \u0111i\u1EC3m, ki\u1EC3m \u0111\u1ECBnh ki\u1EBFn th\u1EE9c, sinh \u0111\u1EC1 & h\u1ED7 tr\u1EE3 Vision OCR d\u1EF1 ph\xF2ng tr\xEAn Mistral Free Tier.",
+    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
     supportsMultimodal: true,
     supportsGoogleSearch: false
   },
   {
     modelId: "mistral:ministral-8b-latest",
-    displayName: "Mistral AI \xB7 Ministral 8B Fast (\u0110\u1ED1i so\xE1t & T\xE1c v\u1EE5 nhanh Free)",
+    displayName: "Mistral AI \xB7 Ministral 8B Fast (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
     provider: "mistral",
     tier: "free",
-    strengths: "T\u1ED1c \u0111\u1ED9 cao, chi ph\xED th\u1EA5p \u2014 t\u1ED1i \u01B0u cho ki\u1EC3m tra ch\xE9o (Verify), ph\xE2n lo\u1EA1i m\xF4n h\u1ECDc & t\u1EA1o flashcard.",
+    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
     supportsMultimodal: false,
     supportsGoogleSearch: false
   },
   {
     modelId: "groq:qwen/qwen3.8-27b",
-    displayName: "Groq \xB7 Qwen 3.8 27B Vision (\u01AFu ti\xEAn #1 OCR & \u0110\u1ED1i so\xE1t Free)",
+    displayName: "Groq \xB7 Qwen 3.8 27B Vision (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
     provider: "groq",
     tier: "free",
-    strengths: "\u0110a ph\u01B0\u01A1ng th\u1EE9c si\xEAu nhanh (~450 tok/s, mi\u1EC5n ph\xED) \u2014 qu\xE9t \u1EA3nh ch\u1EE5p v\u1EDF/b\xE0i l\xE0m B\u01B0\u1EDBc 1 v\xE0 ch\u1EA1y nh\xE1nh \u0111\u1ED1i so\xE1t \u0111\u1ED9c l\u1EADp.",
+    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
     supportsMultimodal: true,
     supportsGoogleSearch: false
   },
   {
     modelId: "groq:openai/gpt-oss-120b",
-    displayName: "Groq \xB7 GPT-OSS 120B (D\u1EF1 ph\xF2ng suy lu\u1EADn si\xEAu nhanh Free)",
+    displayName: "Groq \xB7 GPT-OSS 120B (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
     provider: "groq",
     tier: "free",
-    strengths: "T\u1ED1c \u0111\u1ED9 ~500 tok/s, mi\u1EC5n ph\xED \u2014 t\u1EA7ng d\u1EF1 ph\xF2ng m\u1EA1nh cho ch\u1EA5m \u0111i\u1EC3m, t\u1ED5ng h\u1EE3p SGK & t\u1EA1o \u0111\u1EC1 tr\u1EAFc nghi\u1EC7m.",
+    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
     supportsMultimodal: false,
     supportsGoogleSearch: false
   },
   {
     modelId: "groq:openai/gpt-oss-20b",
-    displayName: "Groq \xB7 GPT-OSS 20B Fast (\u0110\u1ED1i so\xE1t ch\xE9o ~1.000 tok/s Free)",
+    displayName: "Groq \xB7 GPT-OSS 20B Fast (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
     provider: "groq",
     tier: "free",
-    strengths: "Si\xEAu nhanh (~1.000 tok/s), mi\u1EC5n ph\xED \u2014 \u01B0u ti\xEAn cho b\u01B0\u1EDBc \u0110\u1ED1i so\xE1t (Verify) ch\xE9o nh\xE0 cung c\u1EA5p & t\xE1c v\u1EE5 nh\u1EB9.",
+    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
     supportsMultimodal: false,
     supportsGoogleSearch: false
   },
   {
     modelId: "cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    displayName: "Cloudflare \xB7 Llama 3.3 70B FP8 Fast (Ch\u1EA5m song song Ph\u1EA7n 2 Free)",
+    displayName: "Cloudflare \xB7 Llama 3.3 70B FP8 Fast (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
     provider: "cloudflare",
     tier: "free",
-    strengths: "Mi\u1EC5n ph\xED (10.000 Neurons/ng\xE0y tr\xEAn Cloudflare Edge) \u2014 ch\u1EA1y song song Ph\u1EA7n 2 khi v\u0103n b\u1EA3n d\xE0i & l\xE0m t\u1EA7ng d\u1EF1 ph\xF2ng \u0111\u1ED9c l\u1EADp.",
+    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
     supportsMultimodal: false,
     supportsGoogleSearch: false
   },
   {
     modelId: "cf:@cf/qwen/qwen3.8-27b",
-    displayName: "Cloudflare \xB7 Qwen 3.8 27B Vision (Qu\xE9t tinh ch\u1EC9nh B\u01B0\u1EDBc 2 Free)",
+    displayName: "Cloudflare \xB7 Qwen 3.8 27B Vision (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
     provider: "cloudflare",
     tier: "free",
-    strengths: "\u0110a ph\u01B0\u01A1ng th\u1EE9c tr\xEAn Cloudflare Edge \u2014 ch\u1EA1y Qu\xE9t tinh ch\u1EC9nh (Scan Pass 2) cho t\xE0i li\u1EC7u d\xE0i & d\u1EF1 ph\xF2ng Vision OCR.",
+    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
     supportsMultimodal: true,
     supportsGoogleSearch: false
   },
   {
     modelId: "cf:@cf/meta/llama-3.1-8b-instruct-fast",
-    displayName: "Cloudflare \xB7 Llama 3.1 8B Fast (\u0110\u1ED1i so\xE1t d\u1EF1 ph\xF2ng ti\u1EBFt ki\u1EC7m Free)",
+    displayName: "Cloudflare \xB7 Llama 3.1 8B Fast (T\u1EA1m t\u1EAFt \xB7 Legacy Free)",
     provider: "cloudflare",
     tier: "free",
-    strengths: "Mi\u1EC5n ph\xED, ti\xEAu t\u1ED1n c\u1EF1c \xEDt Neuron tr\xEAn Cloudflare Edge \u2014 \u0111\u1ED1i so\xE1t d\u1EF1 ph\xF2ng, ph\xE2n lo\u1EA1i m\xF4n & flashcard.",
+    strengths: "\u0110ang t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (b\u1EADt l\u1EA1i b\u1EB1ng ENABLE_LEGACY_FREE_PROVIDERS=true).",
     supportsMultimodal: false,
     supportsGoogleSearch: false
   }
 ];
-var UNIFIED_PRIMARY_MODEL = "mistral:mistral-small-latest";
-var UNIFIED_FALLBACK_MODEL = "groq:openai/gpt-oss-120b";
+var UNIFIED_PRIMARY_MODEL = "bear:claude-sonnet-5";
+var UNIFIED_FALLBACK_MODEL = "bear:gpt-6-sol";
+var UNIFIED_FAST_MODEL = "bear:gemini-3.8-flash";
+var UNIFIED_VERIFY_MODEL = "bear:gpt-5.6-sol";
 var DEFAULT_TASK_MODELS = {
   subject_classification: {
-    defaultModel: "groq:openai/gpt-oss-20b",
-    fallbackModel: "mistral:ministral-8b-latest",
+    defaultModel: UNIFIED_FAST_MODEL,
+    fallbackModel: UNIFIED_VERIFY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   },
   curriculum_extraction: {
-    defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: UNIFIED_FALLBACK_MODEL,
+    defaultModel: UNIFIED_FAST_MODEL,
+    fallbackModel: UNIFIED_PRIMARY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   },
   knowledge_analysis: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
     fallbackModel: UNIFIED_FALLBACK_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   },
   completeness_analysis: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: "cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    fallbackModel: UNIFIED_FALLBACK_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   },
   claim_validation: {
-    defaultModel: "groq:openai/gpt-oss-20b",
-    fallbackModel: "cf:@cf/meta/llama-3.1-8b-instruct-fast",
+    defaultModel: UNIFIED_VERIFY_MODEL,
+    fallbackModel: UNIFIED_FAST_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   },
   quiz_blueprint: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
     fallbackModel: UNIFIED_FALLBACK_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   },
   quiz_generation: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
     fallbackModel: UNIFIED_FALLBACK_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   },
   quiz_validation: {
-    defaultModel: "groq:openai/gpt-oss-20b",
-    fallbackModel: "mistral:ministral-8b-latest",
+    defaultModel: UNIFIED_FAST_MODEL,
+    fallbackModel: UNIFIED_VERIFY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   },
   answer_explanation: {
     defaultModel: UNIFIED_PRIMARY_MODEL,
-    fallbackModel: UNIFIED_FALLBACK_MODEL,
+    fallbackModel: UNIFIED_FAST_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   },
   flashcard_generation: {
-    defaultModel: "mistral:ministral-8b-latest",
-    fallbackModel: "groq:openai/gpt-oss-20b",
+    defaultModel: UNIFIED_FAST_MODEL,
+    fallbackModel: UNIFIED_PRIMARY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   },
   feedback_analysis: {
-    defaultModel: "mistral:ministral-8b-latest",
-    fallbackModel: "groq:openai/gpt-oss-20b",
+    defaultModel: UNIFIED_FAST_MODEL,
+    fallbackModel: UNIFIED_VERIFY_MODEL,
     enableFallback: true,
     oneTimeOverrideModel: null,
-    promptVersion: "v4.2_3provider"
+    promptVersion: "v4.9_bearapi"
   }
 };
 
@@ -1251,7 +1298,7 @@ var MISTRAL_GRADE_MODEL = "mistral:mistral-small-latest";
 var MISTRAL_VERIFY_MODEL = "mistral:ministral-8b-latest";
 var MISTRAL_VISION_MODEL = "mistral:mistral-small-latest";
 var CF_GRADE_MODEL = "cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-var CF_VERIFY_MODEL = "cf:@cf/meta/llama-3.1-8b-instruct-fast";
+var CF_VERIFY_MODEL = "cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 var CF_VISION_MODEL = "cf:@cf/qwen/qwen3.8-27b";
 var GROQ_SCAN_VISION_MODEL = "groq:qwen/qwen3.8-27b";
 var GROQ_VERIFY_SLOT1_MODEL = "groq:openai/gpt-oss-20b";
@@ -1393,110 +1440,22 @@ function mergeGradedHalves(part1, part2) {
     suggestions: deduplicateStringsPreserveOrder(part1.suggestions || [], part2.suggestions || [])
   };
 }
-function isPureOmissionComplaint(explanation) {
-  const text = String(explanation || "").normalize("NFC").toLowerCase();
-  if (!text) return false;
-  const hasOmission = /\b(thiếu|chưa\s+nêu|chưa\s+ghi|không\s+nêu|không\s+nhắc\s+lại|chưa\s+giải\s+thích|bỏ\s+sót|chưa\s+bổ\s+sung)\b/i.test(
-    text
-  );
-  const hasHardFactualError = /\b(sai\s+công\s+thức|sai\s+bản\s+chất|ngược\s+lại|mâu\s+thuẫn|nhầm\s+lẫn|tỉ\s+lệ\s+nghịch|tốc\s+độ\s+thay\s+đổi)\b/i.test(
-    text
-  );
-  return hasOmission && !hasHardFactualError;
-}
-function reconcileDualFullContextGradings(eval1, eval2) {
-  const claimMap = /* @__PURE__ */ new Map();
-  const claimOrder = [];
-  const makeClaimKey = (c) => {
-    const loc = (c.blockId || `p${c.sourcePage || 1}`).trim().replace(/_part2$/, "");
-    const src = normalizeMergeKey(c.sourceText).slice(0, 140);
-    return `${loc}|${src}`;
-  };
-  for (const c of [...eval1.claims || [], ...eval2.claims || []]) {
-    if (!c || !String(c.sourceText || "").trim()) continue;
-    const key = makeClaimKey(c);
-    const existing = claimMap.get(key);
-    if (!existing) {
-      claimMap.set(key, { ...c });
-      claimOrder.push(key);
-      continue;
-    }
-    const st1 = existing.evaluationStatus;
-    const st2 = c.evaluationStatus;
-    if (st1 === "CORRECT" && (st2 === "PARTIALLY_CORRECT" || st2 === "MISSING") && isPureOmissionComplaint(c.explanation)) {
-      continue;
-    }
-    if (st2 === "CORRECT" && (st1 === "PARTIALLY_CORRECT" || st1 === "MISSING") && isPureOmissionComplaint(existing.explanation)) {
-      claimMap.set(key, {
-        ...existing,
-        ...c,
-        errorSpan: void 0,
-        shortFix: void 0,
-        suggestedFix: void 0
-      });
-      continue;
-    }
-    if (st2 === "INCORRECT" && st1 !== "INCORRECT" && c.errorSpan?.trim()) {
-      claimMap.set(key, {
-        ...existing,
-        ...c
-      });
-      continue;
-    }
-    claimMap.set(key, {
-      ...existing,
-      blockId: existing.blockId || c.blockId,
-      errorSpan: existing.errorSpan || c.errorSpan,
-      shortFix: existing.shortFix || c.shortFix,
-      matchedChunkId: existing.matchedChunkId || c.matchedChunkId,
-      matchedExcerpt: existing.matchedExcerpt || c.matchedExcerpt,
-      matchedPage: existing.matchedPage ?? c.matchedPage
-    });
-  }
-  const mergedHalves = mergeGradedHalves(
-    {
-      claims: [],
-      coverageItems: eval1.coverageItems || [],
-      strengths: [],
-      weaknesses: [],
-      suggestions: []
-    },
-    {
-      claims: [],
-      coverageItems: eval2.coverageItems || [],
-      strengths: [],
-      weaknesses: [],
-      suggestions: []
-    }
-  );
-  const dedupByTitle = (arrA, arrB) => {
-    const seen = /* @__PURE__ */ new Set();
-    const out = [];
-    for (const item of [...arrA, ...arrB]) {
-      if (!item || !String(item.title || "").trim()) continue;
-      const k = normalizeMergeKey(item.title);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      out.push(item);
-    }
-    return out;
-  };
-  return {
-    claims: claimOrder.map((k) => claimMap.get(k)),
-    coverageItems: mergedHalves.coverageItems,
-    strengths: dedupByTitle(eval1.strengths || [], eval2.strengths || []).slice(0, 6),
-    weaknesses: dedupByTitle(eval1.weaknesses || [], eval2.weaknesses || []).slice(0, 10),
-    suggestions: dedupByTitle(eval1.suggestions || [], eval2.suggestions || []).slice(0, 6).map((s, idx) => ({ ...s, priority: idx + 1 }))
-  };
-}
 function selectSecondGraderModel(params) {
   const { slot1Provider, configuredProviders } = params;
+  if (slot1Provider === "bearapi" || configuredProviders.bearapi && !configuredProviders.mistral && !configuredProviders.groq && !configuredProviders.cloudflare) {
+    return {
+      primaryModel: "bear:claude-sonnet-5",
+      fallbackModel: "bear:gpt-6-sol",
+      primaryProvider: "bearapi"
+    };
+  }
   const modelForGraderProvider = (p) => {
+    if (p === "bearapi") return "bear:claude-sonnet-5";
     if (p === "cloudflare") return CF_GRADE_MODEL;
     if (p === "groq") return GROQ_GRADE_FALLBACK_MODEL;
     return MISTRAL_GRADE_MODEL;
   };
-  const preferredOrder = ["cloudflare", "groq", "mistral"];
+  const preferredOrder = ["groq", "cloudflare", "mistral"];
   const crossConfigured = preferredOrder.filter(
     (p) => p !== slot1Provider && configuredProviders[p]
   );
@@ -1524,6 +1483,9 @@ function selectSecondGraderModel(params) {
 }
 function detectProviderIdFromModel(modelId) {
   const clean = String(modelId || "").trim().toLowerCase();
+  if (clean.startsWith("bear:") || clean.startsWith("bearapi:") || clean.startsWith("claude-") || clean.startsWith("gpt-5") || clean.startsWith("gpt-6") || clean.startsWith("gemini-3.8") || clean.startsWith("gemini-4")) {
+    return "bearapi";
+  }
   if (clean.startsWith("groq:")) return "groq";
   if (clean.startsWith("cf:") || clean.startsWith("cloudflare:") || clean.startsWith("@cf/")) {
     return "cloudflare";
@@ -1532,6 +1494,13 @@ function detectProviderIdFromModel(modelId) {
 }
 function selectCrossProviderVerifierModel(params) {
   const { gradedByProvider, gradedByProviders, slot, configuredProviders, slot1VerifyModel } = params;
+  if (configuredProviders.bearapi && (gradedByProvider === "bearapi" || !configuredProviders.mistral && !configuredProviders.groq && !configuredProviders.cloudflare)) {
+    return {
+      primaryModel: "bear:gpt-5.6-sol",
+      fallbackModel: "bear:gemini-3.8-flash",
+      primaryProvider: "bearapi"
+    };
+  }
   const excludedSet = /* @__PURE__ */ new Set([
     gradedByProvider,
     ...Array.isArray(gradedByProviders) ? gradedByProviders : []
@@ -1597,6 +1566,550 @@ function resolveScopedStageApiKey(params) {
   if (defaultKey && defaultKey.trim()) return defaultKey.trim();
   const baseEnv = pick(`${prefix}_API_KEY`);
   return baseEnv;
+}
+var DEFAULT_MAX_PAGES_PER_CLUSTER = 2;
+var DEFAULT_MAX_CLUSTERS = 4;
+var DEFAULT_DENSE_CLUSTER_CHAR_LIMIT = 3400;
+var DEFAULT_DENSE_CLUSTER_BLOCK_LIMIT = 18;
+var DEFAULT_DENSE_CLUSTER_FORMULA_LIMIT = 10;
+var DEFAULT_DENSE_CLUSTER_SCORE_LIMIT = 4600;
+function isFormulaLikeBlock(block) {
+  if (block.textType === "formula") return true;
+  const text = (block.text || "").trim();
+  if (!text) return false;
+  if (/[=≈≠≤≥∑∫√±×÷⇒→←↔^]/.test(text)) return true;
+  if (/\\(?:frac|sqrt|Delta|alpha|beta|gamma|omega|pi|cdot|times|vec|sum|int)\b/.test(text)) return true;
+  if (/\b[a-zA-Z]\s*=\s*[a-zA-Z0-9(\\]/.test(text)) return true;
+  return false;
+}
+function isLeadInOrHeadingBlock(block) {
+  if (block.textType === "heading") return true;
+  const text = (block.text || "").normalize("NFC").trim();
+  if (!text || text.length > 140) return false;
+  if (/[:：]\s*$/.test(text)) return true;
+  if (/^(chương|bài|mục|phần|[ivxlcdm]+\.|[a-z]\)|\d+[.)])\s+/i.test(text) && !/[=≈≤≥]/.test(text) && text.split(/\s+/).length <= 16) {
+    return true;
+  }
+  return false;
+}
+function isExplanationOrContinuationBlock(block) {
+  const text = (block.text || "").normalize("NFC").trim();
+  if (!text) return false;
+  if (/^(trong đó|với|ở đây|ký hiệu|kí hiệu|đơn vị|điều kiện|do đó|vì vậy|suy ra|từ đó|nên|tức là|nghĩa là|chú thích|giải thích|chú ý|lưu ý|vì|bởi vì|trong trường hợp|khi đó|=>|⇒|→|[-+•*]\s+)/i.test(
+    text
+  )) {
+    return true;
+  }
+  if (text.length <= 180 && /\b([a-zA-Z][₀-₉0-9]?)\s*(là|:|=)\s*/.test(text) && /(đơn vị|m\/s|m\/s²|kg|mol|\(m\)|\(s\)|\(n\)|\(j\)|\(w\)|tốc độ|vận tốc|thời gian|quãng đường|khối lượng|gia tốc|lực)/i.test(
+    text
+  )) {
+    return true;
+  }
+  return false;
+}
+function computeBlockMetrics(blocks) {
+  let charCount = 0;
+  let wordCount = 0;
+  let formulaCount = 0;
+  for (const b of blocks) {
+    const clean = (b.text || "").normalize("NFC").trim();
+    charCount += clean.length;
+    if (clean) {
+      wordCount += clean.split(/\s+/).filter(Boolean).length;
+    }
+    if (isFormulaLikeBlock(b)) {
+      formulaCount += 1;
+    }
+  }
+  const densityScore = charCount + formulaCount * 160 + blocks.length * 40;
+  return { charCount, wordCount, formulaCount, densityScore };
+}
+function groupBlocksIntoAtomicUnits(blocks) {
+  if (!Array.isArray(blocks) || blocks.length === 0) return [];
+  const units = [];
+  let i = 0;
+  while (i < blocks.length) {
+    const group = [blocks[i]];
+    let groupChars = blocks[i].text.length;
+    let groupHasFormula = isFormulaLikeBlock(blocks[i]);
+    i += 1;
+    while (i < blocks.length) {
+      const prev = group[group.length - 1];
+      const next = blocks[i];
+      const samePage = prev.pageNumber === next.pageNumber;
+      if (!samePage) break;
+      const prevIsLeadIn = isLeadInOrHeadingBlock(prev);
+      const nextIsExplanation = isExplanationOrContinuationBlock(next);
+      const nextIsExplicitArgumentStep = /^(do đó|vì vậy|suy ra|từ đó|khi đó|=>|⇒|→)/i.test(
+        next.text.trim()
+      );
+      if (prevIsLeadIn && groupChars < 1600) {
+        group.push(next);
+        groupChars += next.text.length;
+        if (isFormulaLikeBlock(next)) groupHasFormula = true;
+        i += 1;
+        continue;
+      }
+      if (groupHasFormula && nextIsExplanation && groupChars < 1800) {
+        group.push(next);
+        groupChars += next.text.length;
+        if (isFormulaLikeBlock(next)) groupHasFormula = true;
+        i += 1;
+        continue;
+      }
+      if (nextIsExplicitArgumentStep && groupChars < 1100) {
+        group.push(next);
+        groupChars += next.text.length;
+        if (isFormulaLikeBlock(next)) groupHasFormula = true;
+        i += 1;
+        continue;
+      }
+      break;
+    }
+    const metrics = computeBlockMetrics(group);
+    units.push({
+      blocks: group,
+      charCount: metrics.charCount,
+      formulaCount: metrics.formulaCount,
+      densityScore: metrics.densityScore
+    });
+  }
+  return units;
+}
+function splitBlocksByAtomicUnits(blocks) {
+  const units = groupBlocksIntoAtomicUnits(blocks);
+  if (units.length < 2) return null;
+  const totalScore = units.reduce((sum, u) => sum + u.densityScore, 0);
+  const target = totalScore / 2;
+  let running = 0;
+  let bestSplit = 1;
+  let bestDiff = Infinity;
+  for (let i = 0; i < units.length - 1; i += 1) {
+    running += units[i].densityScore;
+    const diff = Math.abs(running - target);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestSplit = i + 1;
+    }
+  }
+  const left = units.slice(0, bestSplit).flatMap((u) => u.blocks);
+  const right = units.slice(bestSplit).flatMap((u) => u.blocks);
+  if (left.length === 0 || right.length === 0) return null;
+  return [left, right];
+}
+function formatPageRangeLabel(pageNumbers, clusterIdx, totalClusters) {
+  const sorted = Array.from(new Set(pageNumbers)).sort((a, b) => a - b);
+  const pageText = sorted.length === 0 ? "Trang 1" : sorted.length === 1 ? `Trang ${sorted[0]}` : `Trang ${sorted[0]}\u2013${sorted[sorted.length - 1]}`;
+  return totalClusters > 1 ? `${pageText} (C\u1EE5m ${clusterIdx + 1}/${totalClusters})` : pageText;
+}
+function buildAdaptiveGradingClusters(pages, options = {}) {
+  if (!Array.isArray(pages) || pages.length === 0) return [];
+  const maxPagesPerCluster = Math.max(1, options.maxPagesPerCluster ?? DEFAULT_MAX_PAGES_PER_CLUSTER);
+  const denseCharLimit = options.denseCharLimit ?? DEFAULT_DENSE_CLUSTER_CHAR_LIMIT;
+  const denseBlockLimit = options.denseBlockLimit ?? DEFAULT_DENSE_CLUSTER_BLOCK_LIMIT;
+  const denseFormulaLimit = options.denseFormulaLimit ?? DEFAULT_DENSE_CLUSTER_FORMULA_LIMIT;
+  const denseScoreLimit = options.denseScoreLimit ?? DEFAULT_DENSE_CLUSTER_SCORE_LIMIT;
+  const sortedPages = [...pages].sort((a, b) => (a.pageNumber || 1) - (b.pageNumber || 1));
+  const pageGroups = [];
+  for (const page of sortedPages) {
+    const pageNumber = Number(page.pageNumber) || pageGroups.length + 1;
+    const rawBlocks = Array.isArray(page.blocks) ? page.blocks : [];
+    const normalizedBlocks = rawBlocks.map((b, idx) => ({
+      pageNumber,
+      blockId: b.blockId || `p${pageNumber}_b${idx + 1}`,
+      text: String(b.extractedText ?? b.text ?? "").normalize("NFC").trim(),
+      textType: b.textType,
+      confidence: b.confidence
+    })).filter((b) => b.text.length > 0);
+    if (normalizedBlocks.length === 0 && (page.rawText || "").trim()) {
+      normalizedBlocks.push({
+        pageNumber,
+        blockId: `p${pageNumber}_b1`,
+        text: String(page.rawText || "").normalize("NFC").trim(),
+        textType: "paragraph"
+      });
+    }
+    if (normalizedBlocks.length > 0) {
+      const metrics = computeBlockMetrics(normalizedBlocks);
+      pageGroups.push({
+        pageNumber,
+        blocks: normalizedBlocks,
+        densityScore: metrics.densityScore
+      });
+    }
+  }
+  if (pageGroups.length === 0) return [];
+  const effectiveMaxClusters = Math.max(
+    options.maxClusters ?? DEFAULT_MAX_CLUSTERS,
+    Math.ceil(pageGroups.length / maxPagesPerCluster)
+  );
+  let rawClusters = [];
+  if (pageGroups.length === 1) {
+    rawClusters = [pageGroups[0].blocks];
+  } else if (pageGroups.length === 2) {
+    rawClusters = [pageGroups[0].blocks, pageGroups[1].blocks];
+  } else if (pageGroups.length === 3) {
+    const totalDensity = pageGroups.reduce((sum, p) => sum + p.densityScore, 0);
+    const p1Ratio = totalDensity > 0 ? pageGroups[0].densityScore / totalDensity : 0;
+    if (p1Ratio >= 0.55) {
+      rawClusters = [
+        pageGroups[0].blocks,
+        [...pageGroups[1].blocks, ...pageGroups[2].blocks]
+      ];
+    } else {
+      rawClusters = [
+        [...pageGroups[0].blocks, ...pageGroups[1].blocks],
+        pageGroups[2].blocks
+      ];
+    }
+  } else {
+    for (let i = 0; i < pageGroups.length; i += maxPagesPerCluster) {
+      const slice = pageGroups.slice(i, i + maxPagesPerCluster);
+      rawClusters.push(slice.flatMap((p) => p.blocks));
+    }
+  }
+  const isClusterTooDense = (blocks) => {
+    const m = computeBlockMetrics(blocks);
+    return m.charCount > denseCharLimit || blocks.length > denseBlockLimit || m.formulaCount > denseFormulaLimit || m.densityScore > denseScoreLimit;
+  };
+  let didSplit = true;
+  while (didSplit && rawClusters.length < effectiveMaxClusters) {
+    didSplit = false;
+    let heaviestIdx = -1;
+    let heaviestScore = -1;
+    for (let idx = 0; idx < rawClusters.length; idx += 1) {
+      const blocks = rawClusters[idx];
+      if (!isClusterTooDense(blocks)) continue;
+      const splitCandidate = splitBlocksByAtomicUnits(blocks);
+      if (!splitCandidate) continue;
+      const m = computeBlockMetrics(blocks);
+      if (m.densityScore > heaviestScore) {
+        heaviestScore = m.densityScore;
+        heaviestIdx = idx;
+      }
+    }
+    if (heaviestIdx >= 0) {
+      const splitPair = splitBlocksByAtomicUnits(rawClusters[heaviestIdx]);
+      if (splitPair) {
+        rawClusters.splice(heaviestIdx, 1, splitPair[0], splitPair[1]);
+        didSplit = true;
+      }
+    }
+  }
+  const totalClusters = rawClusters.length;
+  const slotLoads = { 1: 0, 2: 0 };
+  const preliminary = rawClusters.map((blocks, idx) => {
+    const metrics = computeBlockMetrics(blocks);
+    const pageNumbers = Array.from(new Set(blocks.map((b) => b.pageNumber))).sort((a, b) => a - b);
+    return {
+      idx,
+      blocks,
+      pageNumbers,
+      blockIds: blocks.map((b) => b.blockId),
+      metrics
+    };
+  });
+  const assignedSlots = new Array(totalClusters).fill(1);
+  if (totalClusters === 1) {
+    assignedSlots[0] = 1;
+  } else {
+    for (let waveStart = 0; waveStart < totalClusters; waveStart += 2) {
+      const first = preliminary[waveStart];
+      const second = preliminary[waveStart + 1];
+      if (!second) {
+        const lighterSlot = slotLoads[1] <= slotLoads[2] ? 1 : 2;
+        assignedSlots[waveStart] = lighterSlot;
+        slotLoads[lighterSlot] += first.metrics.densityScore;
+        continue;
+      }
+      if (waveStart === 0) {
+        assignedSlots[0] = 1;
+        assignedSlots[1] = 2;
+        slotLoads[1] += first.metrics.densityScore;
+        slotLoads[2] += second.metrics.densityScore;
+      } else {
+        const firstIsHeavier = first.metrics.densityScore >= second.metrics.densityScore;
+        const slot1IsLighter = slotLoads[1] <= slotLoads[2];
+        if (firstIsHeavier && slot1IsLighter || !firstIsHeavier && !slot1IsLighter) {
+          assignedSlots[waveStart] = 1;
+          assignedSlots[waveStart + 1] = 2;
+        } else {
+          assignedSlots[waveStart] = 2;
+          assignedSlots[waveStart + 1] = 1;
+        }
+        slotLoads[assignedSlots[waveStart]] += first.metrics.densityScore;
+        slotLoads[assignedSlots[waveStart + 1]] += second.metrics.densityScore;
+      }
+    }
+  }
+  return preliminary.map((item, idx) => ({
+    clusterId: `cluster_${idx + 1}`,
+    index: idx,
+    slot: assignedSlots[idx],
+    pageNumbers: item.pageNumbers,
+    blockIds: item.blockIds,
+    blocks: item.blocks,
+    charCount: item.metrics.charCount,
+    wordCount: item.metrics.wordCount,
+    formulaCount: item.metrics.formulaCount,
+    densityScore: item.metrics.densityScore,
+    label: formatPageRangeLabel(item.pageNumbers, idx, totalClusters)
+  }));
+}
+function formatClusterBlocksForPrompt(blocks, ocrConfirmed = false, lowConfidenceThreshold = 0.65) {
+  const byPage = /* @__PURE__ */ new Map();
+  for (const b of blocks) {
+    const arr = byPage.get(b.pageNumber) || [];
+    arr.push(b);
+    byPage.set(b.pageNumber, arr);
+  }
+  const pageNums = Array.from(byPage.keys()).sort((a, b) => a - b);
+  return pageNums.map((pageNumber) => {
+    const items = byPage.get(pageNumber) || [];
+    const lines = items.map((b) => {
+      const showLowConf = !ocrConfirmed && typeof b.confidence === "number" && b.confidence < lowConfidenceThreshold;
+      const confTag = showLowConf ? ` | ocrConf=${b.confidence.toFixed(2)}` : "";
+      return `[blockId=${b.blockId} | page=${pageNumber}${confTag}] ${b.text}`;
+    }).join("\n");
+    return `--- TRANG ${pageNumber} ---
+${lines}`;
+  }).join("\n\n");
+}
+function buildCompactReadOnlyContext(pages, excludedBlockIds, maxChars = 3e3) {
+  const excluded = new Set(excludedBlockIds);
+  const sortedPages = [...pages].sort((a, b) => (a.pageNumber || 1) - (b.pageNumber || 1));
+  const otherBlocks = [];
+  for (const page of sortedPages) {
+    const pageNumber = Number(page.pageNumber) || 1;
+    for (const b of page.blocks || []) {
+      const text = String(b.extractedText ?? b.text ?? "").normalize("NFC").trim();
+      if (!text || excluded.has(b.blockId)) continue;
+      otherBlocks.push({
+        pageNumber,
+        blockId: b.blockId,
+        text,
+        textType: b.textType
+      });
+    }
+  }
+  if (otherBlocks.length === 0) return "";
+  const formatWithCap = (perBlockCap2) => {
+    const byPage = /* @__PURE__ */ new Map();
+    for (const b of otherBlocks) {
+      const clipped = b.text.length > perBlockCap2 ? `${b.text.slice(0, perBlockCap2 - 1)}\u2026` : b.text;
+      const arr = byPage.get(b.pageNumber) || [];
+      arr.push(`[${b.blockId}] ${clipped}`);
+      byPage.set(b.pageNumber, arr);
+    }
+    return Array.from(byPage.keys()).sort((a, b) => a - b).map((p) => `--- TRANG ${p} (CH\u1EC8 \u0110\u1ECCC NG\u1EEE C\u1EA2NH) ---
+${(byPage.get(p) || []).join("\n")}`).join("\n\n");
+  };
+  let rendered = formatWithCap(420);
+  if (rendered.length <= maxChars) return rendered;
+  const overhead = otherBlocks.length * 18 + sortedPages.length * 40;
+  const available = Math.max(400, maxChars - overhead);
+  const perBlockCap = Math.max(80, Math.floor(available / otherBlocks.length));
+  rendered = formatWithCap(perBlockCap);
+  return rendered.length > maxChars ? `${rendered.slice(0, maxChars - 1)}\u2026` : rendered;
+}
+function filterClaimsToAssignedCluster(claims, assignedBlockIds, assignedPageNumbers) {
+  if (!Array.isArray(claims) || claims.length === 0) return [];
+  const allowedBlocks = new Set(assignedBlockIds);
+  const allowedPages = new Set(assignedPageNumbers);
+  const out = [];
+  for (const claim of claims) {
+    if (!claim) continue;
+    const rawBlockId = typeof claim.blockId === "string" ? claim.blockId.trim() : "";
+    const rawBlockIds = Array.isArray(claim.blockIds) ? claim.blockIds.filter((id) => typeof id === "string" && id.trim().length > 0) : [];
+    if (rawBlockId || rawBlockIds.length > 0) {
+      const validIds = rawBlockIds.filter((id) => allowedBlocks.has(id));
+      const primaryValid = rawBlockId && allowedBlocks.has(rawBlockId);
+      if (!primaryValid && validIds.length === 0) {
+        continue;
+      }
+      out.push({
+        ...claim,
+        blockId: primaryValid ? rawBlockId : validIds[0],
+        ...validIds.length > 0 ? { blockIds: validIds } : {}
+      });
+      continue;
+    }
+    if (typeof claim.sourcePage === "number" && allowedPages.has(claim.sourcePage)) {
+      out.push(claim);
+    }
+  }
+  return out;
+}
+function findUncoveredGradableBlocks(clusterBlocks, clusterClaims, isLeadInFn) {
+  const gradableBlocks = clusterBlocks.filter((b) => {
+    const clean = (b.text || "").replace(/\[KHÔNG NHÌN RÕ\]/gi, "").replace(/[\s\p{P}\p{S}]+/gu, "").trim();
+    if (clean.length < 15) return false;
+    if (b.textType === "heading") return false;
+    if (isLeadInFn && isLeadInFn(b.text)) return false;
+    if (isLeadInOrHeadingBlock(b) && b.text.length < 60) return false;
+    return true;
+  });
+  if (gradableBlocks.length === 0) {
+    return {
+      gradableBlockCount: 0,
+      coveredBlockCount: 0,
+      coverageRatio: 1,
+      uncoveredBlocks: [],
+      missingPageNumbers: [],
+      needsCompensation: false
+    };
+  }
+  const coveredBlockIds = /* @__PURE__ */ new Set();
+  const claimsByPage = /* @__PURE__ */ new Map();
+  for (const c of clusterClaims || []) {
+    if (c.blockId) coveredBlockIds.add(c.blockId);
+    if (Array.isArray(c.blockIds)) {
+      for (const bid of c.blockIds) coveredBlockIds.add(bid);
+    }
+    const page = Number(c.sourcePage) || 0;
+    if (page > 0) {
+      const normText = normalizeMergeKey(c.sourceText);
+      const tokens = new Set(normText.split(/\s+/).filter((t) => t.length >= 3));
+      const arr = claimsByPage.get(page) || [];
+      arr.push({ normText, tokens });
+      claimsByPage.set(page, arr);
+    }
+  }
+  const uncoveredBlocks = [];
+  const gradablePages = /* @__PURE__ */ new Set();
+  const coveredPages = /* @__PURE__ */ new Set();
+  let prevPageNumber = -1;
+  let prevBlockWasCovered = false;
+  for (const b of gradableBlocks) {
+    gradablePages.add(b.pageNumber);
+    let isCovered = coveredBlockIds.has(b.blockId);
+    if (!isCovered && prevBlockWasCovered && b.pageNumber === prevPageNumber && isExplanationOrContinuationBlock(b)) {
+      isCovered = true;
+    }
+    if (!isCovered) {
+      const pageClaims = claimsByPage.get(b.pageNumber) || [];
+      const normBlock = normalizeMergeKey(b.text);
+      const blockTokens = normBlock.split(/\s+/).filter((t) => t.length >= 3);
+      for (const pc of pageClaims) {
+        if (!pc.normText) continue;
+        if (pc.normText.length >= 16 && normBlock.includes(pc.normText.slice(0, 40)) || normBlock.length >= 16 && pc.normText.includes(normBlock.slice(0, 40))) {
+          isCovered = true;
+          break;
+        }
+        if (blockTokens.length > 0 && pc.tokens.size > 0) {
+          let overlap = 0;
+          for (const tok of blockTokens) {
+            if (pc.tokens.has(tok)) overlap += 1;
+          }
+          if (overlap / Math.min(blockTokens.length, pc.tokens.size) >= 0.4) {
+            isCovered = true;
+            break;
+          }
+        }
+      }
+    }
+    if (isCovered) {
+      coveredPages.add(b.pageNumber);
+    } else {
+      uncoveredBlocks.push(b);
+    }
+    prevPageNumber = b.pageNumber;
+    prevBlockWasCovered = isCovered;
+  }
+  const missingPageNumbers = Array.from(gradablePages).filter((p) => !coveredPages.has(p)).sort((a, b) => a - b);
+  const coveredBlockCount = gradableBlocks.length - uncoveredBlocks.length;
+  const coverageRatio = coveredBlockCount / gradableBlocks.length;
+  const needsCompensation = clusterClaims.length === 0 || missingPageNumbers.length > 0 || gradableBlocks.length >= 4 && coverageRatio < 0.35;
+  return {
+    gradableBlockCount: gradableBlocks.length,
+    coveredBlockCount,
+    coverageRatio,
+    uncoveredBlocks,
+    missingPageNumbers,
+    needsCompensation
+  };
+}
+var CLAIM_SEVERITY_RANK = {
+  INCORRECT: 4,
+  PARTIALLY_CORRECT: 3,
+  MISSING: 2,
+  OCR_UNCERTAIN: 2,
+  AMBIGUOUS: 2,
+  UNVERIFIED: 1,
+  CORRECT: 1,
+  OUT_OF_SCOPE: 0
+};
+function mergeClusterGradings(clusterPayloads) {
+  const claimMap = /* @__PURE__ */ new Map();
+  const claimOrder = [];
+  for (const payload of clusterPayloads || []) {
+    for (const c of payload?.claims || []) {
+      if (!c || !String(c.sourceText || "").trim()) continue;
+      const loc = (c.blockId || `p${c.sourcePage || 1}`).trim().replace(/_part2$/, "");
+      const key = `${loc}|${normalizeMergeKey(c.sourceText).slice(0, 140)}`;
+      const existing = claimMap.get(key);
+      if (!existing) {
+        claimMap.set(key, { ...c });
+        claimOrder.push(key);
+        continue;
+      }
+      const existingRank = CLAIM_SEVERITY_RANK[existing.evaluationStatus] ?? 0;
+      const incomingRank = CLAIM_SEVERITY_RANK[c.evaluationStatus] ?? 0;
+      if (incomingRank > existingRank) {
+        claimMap.set(key, { ...existing, ...c });
+      } else {
+        claimMap.set(key, {
+          ...existing,
+          blockId: existing.blockId || c.blockId,
+          errorSpan: existing.errorSpan || c.errorSpan,
+          shortFix: existing.shortFix || c.shortFix,
+          matchedChunkId: existing.matchedChunkId || c.matchedChunkId,
+          matchedExcerpt: existing.matchedExcerpt || c.matchedExcerpt,
+          matchedPage: existing.matchedPage ?? c.matchedPage
+        });
+      }
+    }
+  }
+  let mergedCoverage = [];
+  for (const payload of clusterPayloads || []) {
+    mergedCoverage = mergeGradedHalves(
+      {
+        claims: [],
+        coverageItems: mergedCoverage,
+        strengths: [],
+        weaknesses: [],
+        suggestions: []
+      },
+      {
+        claims: [],
+        coverageItems: payload?.coverageItems || [],
+        strengths: [],
+        weaknesses: [],
+        suggestions: []
+      }
+    ).coverageItems;
+  }
+  const dedupByTitle = (lists) => {
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const list of lists) {
+      for (const item of list || []) {
+        if (!item || !String(item.title || "").trim()) continue;
+        const k = normalizeMergeKey(item.title);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push(item);
+      }
+    }
+    return out;
+  };
+  return {
+    claims: claimOrder.map((k) => claimMap.get(k)),
+    coverageItems: mergedCoverage,
+    strengths: dedupByTitle(clusterPayloads.map((p) => p?.strengths)).slice(0, 6),
+    weaknesses: dedupByTitle(clusterPayloads.map((p) => p?.weaknesses)).slice(0, 10),
+    suggestions: dedupByTitle(clusterPayloads.map((p) => p?.suggestions)).slice(0, 6).map((s, idx) => ({ ...s, priority: idx + 1 }))
+  };
 }
 
 // src/server/groqProvider.ts
@@ -1719,13 +2232,17 @@ function extractJsonStringFromModelOutput(raw) {
   return trimmed;
 }
 async function executeGroqRequest(params) {
-  const sendOnce = async (useResponseFormatJson, includeSeed) => {
+  const isReasoningOssModel = params.groqModel.toLowerCase().includes("gpt-oss");
+  const sendOnce = async (useResponseFormatJson, includeSeed, includeReasoningEffort) => {
     const body = {
       model: params.groqModel,
       messages: params.messages,
       temperature: params.temperature,
       max_tokens: params.maxTokens
     };
+    if (includeReasoningEffort && isReasoningOssModel) {
+      body.reasoning_effort = "low";
+    }
     if (includeSeed && typeof params.seed === "number" && Number.isFinite(params.seed)) {
       body.seed = Math.floor(params.seed);
     }
@@ -1763,19 +2280,23 @@ async function executeGroqRequest(params) {
   };
   const useStrictJsonHeaderFirst = Boolean(params.jsonMode) && !params.hasImages;
   const hasSeed = typeof params.seed === "number" && Number.isFinite(params.seed);
-  let primary = await sendOnce(useStrictJsonHeaderFirst, hasSeed);
+  let primary = await sendOnce(useStrictJsonHeaderFirst, hasSeed, isReasoningOssModel);
   if (!primary.ok && primary.status === 400) {
     const lowerErr = primary.errText.toLowerCase();
     const isDeadModel = lowerErr.includes("model_not_found") || lowerErr.includes("model_decommissioned") || lowerErr.includes("does not exist") || lowerErr.includes("not found");
-    if (!isDeadModel && hasSeed && lowerErr.includes("seed")) {
-      const withoutSeed = await sendOnce(useStrictJsonHeaderFirst, false);
-      if (withoutSeed.ok) {
-        return withoutSeed;
-      }
-      primary = withoutSeed;
+    const isTokenLimitError = lowerErr.includes("tokens per minute") || lowerErr.includes("request too large") || lowerErr.includes("context_length_exceeded") || lowerErr.includes("reduce the length");
+    if (isTokenLimitError) {
+      return primary;
     }
-    if (!primary.ok && !isDeadModel && useStrictJsonHeaderFirst) {
-      const withoutJsonFormat = await sendOnce(false, false);
+    if (!isDeadModel && (isReasoningOssModel && lowerErr.includes("reasoning") || hasSeed && lowerErr.includes("seed"))) {
+      const withoutExtras = await sendOnce(useStrictJsonHeaderFirst, false, false);
+      if (withoutExtras.ok) {
+        return withoutExtras;
+      }
+      primary = withoutExtras;
+    }
+    if (!primary.ok && !isDeadModel && useStrictJsonHeaderFirst && !primary.errText.toLowerCase().includes("tokens")) {
+      const withoutJsonFormat = await sendOnce(false, false, false);
       if (withoutJsonFormat.ok) {
         return withoutJsonFormat;
       }
@@ -1850,8 +2371,10 @@ ${params.prompt}` : params.prompt;
   let lastErrText = firstAttempt.errText;
   const triedModels = [groqModel];
   const allowAutoFallback = !params.disableModelAutoFallback && !params.strictModelLock;
-  if ((firstAttempt.status === 404 || firstAttempt.status === 400 || firstAttempt.status === 503) && allowAutoFallback) {
-    const availableModels = await fetchAvailableGroqChatModels(apiKey, params.signal, true);
+  const firstErrLower = firstAttempt.errText.toLowerCase();
+  const isTokenOverflow = firstAttempt.status === 413 || firstErrLower.includes("tokens per minute") || firstErrLower.includes("request too large") || firstErrLower.includes("context_length_exceeded");
+  if (!isTokenOverflow && (firstAttempt.status === 404 || firstAttempt.status === 400 || firstAttempt.status === 503) && allowAutoFallback) {
+    const availableModels = await fetchAvailableGroqChatModels(apiKey, params.signal, false);
     const tried = /* @__PURE__ */ new Set([groqModel.toLowerCase()]);
     const candidatePool = [];
     if (hasImages) {
@@ -1866,9 +2389,6 @@ ${params.prompt}` : params.prompt;
         const match = availableModels.find((m) => m.toLowerCase() === pref.toLowerCase());
         if (match) candidatePool.push(match);
       }
-      for (const m of availableModels) {
-        candidatePool.push(m);
-      }
       for (const pref of GROQ_PREFERRED_TEXT_MODELS) {
         candidatePool.push(pref);
       }
@@ -1881,7 +2401,7 @@ ${params.prompt}` : params.prompt;
       tried.add(lower);
       triedModels.push(cleanCandidate);
       attempts += 1;
-      if (attempts > 5) break;
+      if (attempts > 1) break;
       const retryAttempt = await executeGroqRequest({
         apiKey,
         groqModel: cleanCandidate,
@@ -3163,24 +3683,34 @@ function resolveScopedApiKeyForStage(provider, stage, slot) {
 }
 function getColdStartEnvTemplate() {
   return [
-    "# Bi\u1EBFn m\xF4i tr\u01B0\u1EDDng c\u1ED1t l\xF5i cho ki\u1EBFn tr\xFAc 3 nh\xE0 cung c\u1EA5p mi\u1EC5n ph\xED 24/7 (Mistral + Cloudflare + Groq)",
-    "MISTRAL_API_KEY=",
-    "GROQ_API_KEY=",
-    "CLOUDFLARE_ACCOUNT_ID=",
-    "CLOUDFLARE_API_TOKEN=",
-    "# Kh\xF3a b\xED m\u1EADt ng\u1EABu nhi\xEAn (t\u1ED1i thi\u1EC3u 32 k\xFD t\u1EF1) \u0111\u1EC3 gi\u1EEF kh\xF3a nh\u1EADp tr\xEAn Admin UI kh\xF4ng b\u1ECB m\u1EA5t sau restart",
+    "# BearAPI (\u01AFu ti\xEAn #1 \u2014 1 API key duy nh\u1EA5t g\u1ECDi to\xE0n b\u1ED9 c\xE1c model)",
+    "BEARAPI_API_KEY=",
+    "# BEARAPI_BASE_URL=https://api.bearapiai.com/v1",
+    "# BEARAPI_GRADE_MODEL=bear:claude-sonnet-5",
+    "# BEARAPI_VERIFY_MODEL=bear:gpt-5.6-sol",
+    "# BEARAPI_VISION_MODEL=bear:gemini-3.8-flash",
+    "# BEARAPI_GRADE_EFFORT=minimal",
+    "# BEARAPI_VERIFY_EFFORT=minimal",
+    "# BEARAPI_ENABLE_VERIFY=true",
+    "",
+    "# Kh\xF3a b\xED m\u1EADt ng\u1EABu nhi\xEAn (t\u1ED1i thi\u1EC3u 32 k\xFD t\u1EF1) \u0111\u1EC3 b\u1EA3o v\u1EC7 c\u1EA5u h\xECnh khi server kh\u1EDFi \u0111\u1ED9ng l\u1EA1i",
     "KEY_ENCRYPTION_SECRET=",
     "# T\xEAn mi\u1EC1n web production c\u1EE7a b\u1EA1n (n\u1EBFu frontend v\xE0 backend kh\xE1c domain)",
     "ALLOWED_ORIGIN=",
-    "# T\xF9y ch\u1ECDn: Kh\xF3a chuy\xEAn bi\u1EC7t theo t\u1EEBng giai \u0111o\u1EA1n Qu\xE9t (QUET), Ch\u1EA5m (CHAM), \u0110\u1ED1i so\xE1t (DO) cho v\u0103n b\u1EA3n d\xE0i",
-    "# GROQ_KEY_QUET_1=",
-    "# MISTRAL_KEY_CHAM_1=",
-    "# GROQ_KEY_DO_1=",
-    "# GROQ_KEY_DO_2="
+    "",
+    "# Legacy Free Providers (\u0111ang t\u1EA1m t\u1EAFt m\u1EB7c \u0111\u1ECBnh; \u0111\u1EB7t ENABLE_LEGACY_FREE_PROVIDERS=true \u0111\u1EC3 b\u1EADt l\u1EA1i)",
+    "# ENABLE_LEGACY_FREE_PROVIDERS=false",
+    "MISTRAL_API_KEY=",
+    "GROQ_API_KEY=",
+    "CLOUDFLARE_ACCOUNT_ID=",
+    "CLOUDFLARE_API_TOKEN="
   ].join("\n");
 }
 function detectProviderFromModelId(modelId) {
   const lower = (modelId || "").trim().toLowerCase();
+  if (lower.startsWith("bear:") || lower.startsWith("bearapi:") || lower.startsWith("claude-") || lower.startsWith("gpt-5") || lower.startsWith("gpt-6") || lower.startsWith("gemini-3.8") || lower.startsWith("gemini-4")) {
+    return "bearapi";
+  }
   if (lower.startsWith("groq:")) return "groq";
   if (lower.startsWith("cf:") || lower.startsWith("cloudflare:") || lower.startsWith("@cf/")) {
     return "cloudflare";
@@ -3189,6 +3719,16 @@ function detectProviderFromModelId(modelId) {
 }
 function buildColdStartReadinessReport(input) {
   const activeProvider = detectProviderFromModelId(input.activeModel);
+  const bearapiEnv = Boolean(input.bearapiEnvConfigured);
+  const bearapi = {
+    provider: "bearapi",
+    label: "BearAPI (\u01AFu ti\xEAn #1)",
+    envVarNames: ["BEARAPI_API_KEY"],
+    envConfigured: bearapiEnv,
+    adminOverrideActive: false,
+    configuredNow: bearapiEnv,
+    survivesColdStartWhenAdminOffline: bearapiEnv
+  };
   const mistral = {
     provider: "mistral",
     label: "Mistral AI Free",
@@ -3216,14 +3756,14 @@ function buildColdStartReadinessReport(input) {
     configuredNow: input.cloudflareEnvConfigured || input.cloudflareAdminOverrideActive,
     survivesColdStartWhenAdminOffline: input.cloudflareEnvConfigured
   };
-  const providers = { mistral, groq, cloudflare };
+  const providers = { bearapi, mistral, groq, cloudflare };
   const activeProviderInfo = providers[activeProvider];
-  const activeModelCoveredByEnv = activeProviderInfo.envConfigured;
-  const anyProviderCoveredByEnv = mistral.envConfigured || groq.envConfigured || cloudflare.envConfigured;
+  const activeModelCoveredByEnv = activeProviderInfo.envConfigured || bearapi.envConfigured;
+  const anyProviderCoveredByEnv = bearapi.envConfigured || mistral.envConfigured || groq.envConfigured || cloudflare.envConfigured;
   const warnings = [];
   if (!anyProviderCoveredByEnv) {
     warnings.push(
-      "Ch\u01B0a c\xF3 API key n\xE0o trong bi\u1EBFn m\xF4i tr\u01B0\u1EDDng m\xE1y ch\u1EE7 (MISTRAL_API_KEY / GROQ_API_KEY / CLOUDFLARE_*). Khi Vercel ho\u1EB7c Render t\u1EF1 ng\u1EE7 v\xE0 kh\u1EDFi \u0111\u1ED9ng l\u1EA1i l\xFAc Admin ngo\u1EA1i tuy\u1EBFn, h\u1ECDc sinh s\u1EBD g\u1EB7p l\u1ED7i 503."
+      "Ch\u01B0a c\xF3 API key n\xE0o trong bi\u1EBFn m\xF4i tr\u01B0\u1EDDng m\xE1y ch\u1EE7 (BEARAPI_API_KEY / MISTRAL_API_KEY / GROQ_API_KEY / CLOUDFLARE_*). Khi Vercel ho\u1EB7c Render t\u1EF1 ng\u1EE7 v\xE0 kh\u1EDFi \u0111\u1ED9ng l\u1EA1i l\xFAc Admin ngo\u1EA1i tuy\u1EBFn, h\u1ECDc sinh s\u1EBD g\u1EB7p l\u1ED7i 503."
     );
   } else if (!activeModelCoveredByEnv) {
     warnings.push(
@@ -3267,6 +3807,7 @@ function evaluateColdStartReadiness(activeModel) {
     activeModel,
     runtimePlatform,
     encryptionSecretConfigured: isPersistentEncryptionSecretConfigured(),
+    bearapiEnvConfigured: Boolean(String(process.env.BEARAPI_API_KEY || "").trim()),
     mistralEnvConfigured: Boolean(getEnvFallbackMistralKey()),
     mistralAdminOverrideActive: Boolean(cachedMistralKey?.rawKey),
     groqEnvConfigured: Boolean(getEnvFallbackGroqKey()),
@@ -3631,7 +4172,302 @@ ${params.prompt}` : params.prompt;
   throw new Error(`Cloudflare Workers AI error (HTTP ${lastStatus}): ${lastErrText.slice(0, 200)}`);
 }
 
+// src/server/bearApiProvider.ts
+var DEFAULT_BEARAPI_BASE_URL = "https://api.bearapiai.com/v1";
+var BEARAPI_DEFAULT_GRADE_MODEL = "bear:claude-sonnet-5";
+var BEARAPI_DEFAULT_FALLBACK_GRADE_MODEL = "bear:gpt-6-sol";
+var BEARAPI_DEFAULT_VERIFY_MODEL = "bear:gpt-5.6-sol";
+var BEARAPI_DEFAULT_VISION_MODEL = "bear:gemini-3.8-flash";
+var BEARAPI_DEFAULT_FAST_MODEL = "bear:gemini-3.8-flash";
+var KNOWN_BEARAPI_MODEL_PREFIXES = [
+  "claude-",
+  "gpt-5",
+  "gpt-6",
+  "gemini-3.8",
+  "gemini-4"
+];
+function isLegacyFreeProvidersEnabled() {
+  return String(process.env.ENABLE_LEGACY_FREE_PROVIDERS || "").trim().toLowerCase() === "true";
+}
+function getBearApiBaseUrl() {
+  const raw = String(process.env.BEARAPI_BASE_URL || DEFAULT_BEARAPI_BASE_URL).trim();
+  return raw.replace(/\/+$/, "");
+}
+function getBearApiChatCompletionsUrl() {
+  const base = getBearApiBaseUrl();
+  if (base.endsWith("/chat/completions")) return base;
+  return `${base}/chat/completions`;
+}
+function getBearApiKey() {
+  return String(process.env.BEARAPI_API_KEY || "").trim();
+}
+function isBearApiConfigured() {
+  return getBearApiKey().length > 0;
+}
+function isBearApiModelId(modelId) {
+  const clean = String(modelId || "").trim().toLowerCase();
+  if (!clean) return false;
+  if (clean.startsWith("bear:") || clean.startsWith("bearapi:")) return true;
+  if (clean.startsWith("mistral:") || clean.startsWith("groq:") || clean.startsWith("cf:") || clean.startsWith("cloudflare:")) {
+    return false;
+  }
+  return KNOWN_BEARAPI_MODEL_PREFIXES.some((prefix) => clean.startsWith(prefix));
+}
+function stripBearApiPrefix(modelId) {
+  const trimmed = String(modelId || "").trim();
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith("bear:")) return trimmed.slice(5).trim();
+  if (lower.startsWith("bearapi:")) return trimmed.slice(8).trim();
+  return trimmed;
+}
+function normalizeBearApiModelId(modelId) {
+  const raw = stripBearApiPrefix(modelId);
+  if (!raw) return getBearApiGradeModel();
+  return `bear:${raw}`;
+}
+function getBearApiGradeModel() {
+  const envVal = String(process.env.BEARAPI_GRADE_MODEL || "").trim();
+  return envVal ? normalizeBearApiModelId(envVal) : BEARAPI_DEFAULT_GRADE_MODEL;
+}
+function getBearApiFallbackGradeModel() {
+  const envVal = String(process.env.BEARAPI_FALLBACK_GRADE_MODEL || "").trim();
+  return envVal ? normalizeBearApiModelId(envVal) : BEARAPI_DEFAULT_FALLBACK_GRADE_MODEL;
+}
+function getBearApiVerifyModel() {
+  const envVal = String(process.env.BEARAPI_VERIFY_MODEL || "").trim();
+  return envVal ? normalizeBearApiModelId(envVal) : BEARAPI_DEFAULT_VERIFY_MODEL;
+}
+function getBearApiVisionModel() {
+  const envVal = String(process.env.BEARAPI_VISION_MODEL || "").trim();
+  return envVal ? normalizeBearApiModelId(envVal) : BEARAPI_DEFAULT_VISION_MODEL;
+}
+function getBearApiFastModel() {
+  const envVal = String(process.env.BEARAPI_FAST_MODEL || "").trim();
+  return envVal ? normalizeBearApiModelId(envVal) : BEARAPI_DEFAULT_FAST_MODEL;
+}
+function parseReasoningEffort(raw, fallback) {
+  const v = String(raw || "").trim().toLowerCase();
+  if (v === "none" || v === "minimal" || v === "low" || v === "medium") {
+    return v;
+  }
+  return fallback;
+}
+function getBearApiGradeEffort() {
+  return parseReasoningEffort(process.env.BEARAPI_GRADE_EFFORT, "minimal");
+}
+function getBearApiVerifyEffort() {
+  return parseReasoningEffort(process.env.BEARAPI_VERIFY_EFFORT, "minimal");
+}
+function isBearApiVerifyEnabled() {
+  const raw = String(process.env.BEARAPI_ENABLE_VERIFY || "true").trim().toLowerCase();
+  return raw !== "false" && raw !== "0" && raw !== "off";
+}
+var modelCapabilityCache = /* @__PURE__ */ new Map();
+function buildUserContent2(prompt, images) {
+  if (!images || images.length === 0) return prompt;
+  const parts = [];
+  for (const img of images) {
+    const rawB64 = img.base64Data ?? img.base64 ?? "";
+    const cleanBase64 = rawB64.replace(/^data:[^;]+;base64,/, "");
+    if (!cleanBase64) continue;
+    const mime = img.mimeType || "image/jpeg";
+    parts.push({
+      type: "image_url",
+      image_url: {
+        url: `data:${mime};base64,${cleanBase64}`
+      }
+    });
+  }
+  parts.push({ type: "text", text: prompt });
+  return parts;
+}
+async function callBearApiChatCompletion(params) {
+  const apiKey = params.apiKeyOverride?.trim() || getBearApiKey();
+  if (!apiKey) {
+    throw new Error(
+      "BEARAPI_API_KEY_UNCONFIGURED: M\xE1y ch\u1EE7 ch\u01B0a c\u1EA5u h\xECnh bi\u1EBFn m\xF4i tr\u01B0\u1EDDng BEARAPI_API_KEY."
+    );
+  }
+  const rawModel = stripBearApiPrefix(params.modelId || getBearApiGradeModel());
+  const hints = modelCapabilityCache.get(rawModel) || {};
+  const messages = [];
+  if (params.systemInstruction && params.systemInstruction.trim()) {
+    messages.push({ role: "system", content: params.systemInstruction.trim() });
+  }
+  const effectivePrompt = params.jsonMode && params.jsonSchemaHint ? `${params.prompt}
+
+[\u0110\u1ECANH D\u1EA0NG JSON B\u1EAET BU\u1ED8C \u2014 ch\u1EC9 tr\u1EA3 v\u1EC1 JSON h\u1EE3p l\u1EC7, kh\xF4ng k\xE8m v\u0103n b\u1EA3n th\u1EEBa]:
+${params.jsonSchemaHint}` : params.prompt;
+  messages.push({
+    role: "user",
+    content: buildUserContent2(effectivePrompt, params.images)
+  });
+  const buildRequestBody = (opts) => {
+    const body = {
+      model: rawModel,
+      messages,
+      temperature: params.temperature ?? 0,
+      max_tokens: params.maxOutputTokens ?? 4096
+    };
+    if (opts.includeSeed && typeof params.seed === "number" && Number.isFinite(params.seed)) {
+      body.seed = Math.max(0, Math.floor(Math.abs(params.seed)));
+    }
+    if (opts.includeResponseFormat && params.jsonMode && (!params.images || params.images.length === 0)) {
+      body.response_format = { type: "json_object" };
+    }
+    if (opts.includeReasoningEffort && params.reasoningEffort && params.reasoningEffort !== "none") {
+      body.reasoning_effort = params.reasoningEffort;
+    } else if (opts.includeReasoningEffort && params.reasoningEffort === "none") {
+      body.reasoning_effort = "none";
+    }
+    return body;
+  };
+  const url = getBearApiChatCompletionsUrl();
+  const doFetch = async (body) => fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`
+    },
+    body: JSON.stringify(body),
+    signal: params.signal
+  });
+  let useReasoning = !hints.disableReasoningEffort && Boolean(params.reasoningEffort);
+  let useResponseFormat = !hints.disableResponseFormat && Boolean(params.jsonMode);
+  let useSeed = !hints.disableSeed && typeof params.seed === "number";
+  let res = await doFetch(
+    buildRequestBody({
+      includeReasoningEffort: useReasoning,
+      includeResponseFormat: useResponseFormat,
+      includeSeed: useSeed
+    })
+  );
+  if (res.status === 400 && (useReasoning || useResponseFormat || useSeed)) {
+    const firstErrText = await res.text();
+    const lowerErr = firstErrText.toLowerCase();
+    const nextHints = { ...hints };
+    let changed = false;
+    if (useReasoning && (lowerErr.includes("reasoning") || lowerErr.includes("effort") || lowerErr.includes("unsupported"))) {
+      useReasoning = false;
+      nextHints.disableReasoningEffort = true;
+      changed = true;
+    }
+    if (useResponseFormat && (lowerErr.includes("response_format") || lowerErr.includes("json_object") || lowerErr.includes("format"))) {
+      useResponseFormat = false;
+      nextHints.disableResponseFormat = true;
+      changed = true;
+    }
+    if (useSeed && lowerErr.includes("seed")) {
+      useSeed = false;
+      nextHints.disableSeed = true;
+      changed = true;
+    }
+    if (!changed) {
+      if (useReasoning) {
+        useReasoning = false;
+        nextHints.disableReasoningEffort = true;
+      }
+      if (useResponseFormat) {
+        useResponseFormat = false;
+        nextHints.disableResponseFormat = true;
+      }
+      if (useSeed) {
+        useSeed = false;
+        nextHints.disableSeed = true;
+      }
+    }
+    modelCapabilityCache.set(rawModel, nextHints);
+    res = await doFetch(
+      buildRequestBody({
+        includeReasoningEffort: useReasoning,
+        includeResponseFormat: useResponseFormat,
+        includeSeed: useSeed
+      })
+    );
+  }
+  const rawText = await res.text();
+  if (!res.ok) {
+    let errDetail = rawText.slice(0, 320);
+    try {
+      const parsed = JSON.parse(rawText);
+      errDetail = parsed?.error?.message || parsed?.message || parsed?.detail || errDetail;
+    } catch {
+    }
+    if (res.status === 402) {
+      throw new Error(`BearAPI 402 BEARAPI_BILLING_REQUIRED (${rawModel}): ${errDetail}`);
+    }
+    if (res.status === 429) {
+      throw new Error(`BearAPI 429 RESOURCE_EXHAUSTED (${rawModel}): ${errDetail}`);
+    }
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`BearAPI ${res.status} API_KEY_INVALID (${rawModel}): ${errDetail}`);
+    }
+    if (res.status === 404) {
+      throw new Error(`BearAPI 404 NOT_FOUND (${rawModel}): ${errDetail}`);
+    }
+    throw new Error(`BearAPI HTTP ${res.status} (${rawModel}): ${errDetail}`);
+  }
+  const data = JSON.parse(rawText);
+  const rawContent = data?.choices?.[0]?.message?.content;
+  let content = "";
+  if (typeof rawContent === "string") {
+    content = rawContent;
+  } else if (Array.isArray(rawContent)) {
+    content = rawContent.map((part) => typeof part?.text === "string" ? part.text : "").join("");
+  }
+  if (!content.trim()) {
+    throw new Error(`BearAPI (${rawModel}) tr\u1EA3 v\u1EC1 ph\u1EA3n h\u1ED3i r\u1ED7ng.`);
+  }
+  const cleanedContent = content.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const finalText = params.jsonMode ? extractJsonStringFromModelOutput(cleanedContent) : cleanedContent;
+  const promptTokens = data.usage?.prompt_tokens ?? 0;
+  const candidateTokens = data.usage?.completion_tokens ?? 0;
+  const totalTokens = data.usage?.total_tokens ?? promptTokens + candidateTokens;
+  const resolvedModel = normalizeBearApiModelId(data.model || rawModel);
+  return {
+    text: finalText,
+    modelUsed: resolvedModel,
+    resolvedModel,
+    ...data.system_fingerprint ? { systemFingerprint: data.system_fingerprint } : {},
+    promptTokens,
+    candidateTokens,
+    totalTokens,
+    usageMetadata: data.usage ? {
+      promptTokenCount: promptTokens,
+      candidatesTokenCount: candidateTokens,
+      totalTokenCount: totalTokens
+    } : void 0
+  };
+}
+
 // src/server/modelRouter.ts
+function defaultBearApiModelForTask(taskType) {
+  switch (taskType) {
+    case "claim_validation":
+      return getBearApiVerifyModel();
+    case "subject_classification":
+    case "curriculum_extraction":
+    case "quiz_validation":
+    case "flashcard_generation":
+    case "feedback_analysis":
+      return getBearApiFastModel();
+    default:
+      return getBearApiGradeModel();
+  }
+}
+function defaultBearApiFallbackForTask(taskType, excludeModel) {
+  const candidates = taskType === "claim_validation" ? [getBearApiFastModel(), getBearApiFallbackGradeModel(), getBearApiGradeModel()] : taskType === "subject_classification" || taskType === "curriculum_extraction" || taskType === "quiz_validation" || taskType === "flashcard_generation" || taskType === "feedback_analysis" ? [getBearApiVerifyModel(), getBearApiGradeModel(), getBearApiFastModel()] : [getBearApiFallbackGradeModel(), getBearApiVerifyModel(), getBearApiFastModel()];
+  return candidates.find((m) => m !== excludeModel) || getBearApiFastModel();
+}
+function isLegacyMistralActive() {
+  return isLegacyFreeProvidersEnabled() && isMistralConfigured();
+}
+function isLegacyGroqActive() {
+  return isLegacyFreeProvidersEnabled() && isGroqConfigured();
+}
+function isLegacyCloudflareActive() {
+  return isLegacyFreeProvidersEnabled() && isCloudflareConfigured();
+}
 function defaultMistralRescueModelForTask(taskType) {
   switch (taskType) {
     case "subject_classification":
@@ -3668,12 +4504,13 @@ function defaultCloudflareRescueModelForTask(taskType) {
 }
 function normalizeSupportedModelId(modelId) {
   const trimmed = String(modelId || "").trim();
-  if (!trimmed) return UNIFIED_PRIMARY_MODEL;
+  if (!trimmed) return getBearApiGradeModel();
+  if (isBearApiModelId(trimmed)) return normalizeBearApiModelId(trimmed);
   if (isGroqModelId(trimmed)) return normalizeGroqModelId(trimmed);
   if (isCloudflareModelId(trimmed)) return trimmed;
   if (trimmed.toLowerCase().startsWith("@cf/")) return `cf:${trimmed}`;
   if (isMistralModelId(trimmed)) return normalizeMistralModelId(trimmed);
-  return UNIFIED_PRIMARY_MODEL;
+  return getBearApiGradeModel();
 }
 var aiResponseCache = new BoundedTtlCache(320, 6 * 60 * 60 * 1e3);
 var inFlightTasks = /* @__PURE__ */ new Map();
@@ -3682,6 +4519,7 @@ var providerCooldowns = /* @__PURE__ */ new Map();
 var BILLING_COOLDOWN_MS = 10 * 60 * 1e3;
 var AUTH_COOLDOWN_MS = 5 * 60 * 1e3;
 function getProviderForModel(modelId) {
+  if (isBearApiModelId(modelId)) return "bearapi";
   if (isGroqModelId(modelId)) return "groq";
   if (isCloudflareModelId(modelId)) return "cloudflare";
   return "mistral";
@@ -3689,6 +4527,14 @@ function getProviderForModel(modelId) {
 function classifyProviderFailure(err) {
   const msg = err instanceof Error ? err.message : String(err);
   const lower = msg.toLowerCase();
+  if (msg.includes("BEARAPI_BILLING_REQUIRED")) {
+    return {
+      code: "BEARAPI_BILLING_REQUIRED",
+      shouldCooldown: true,
+      cooldownStatus: "billing_blocked",
+      cooldownMs: BILLING_COOLDOWN_MS
+    };
+  }
   if (msg.includes("MISTRAL_BILLING_REQUIRED") || msg.includes("HTTP 402") || msg.includes(" 402 ") || lower.includes("need a subscription") || lower.includes("payment required")) {
     return {
       code: "MISTRAL_BILLING_REQUIRED",
@@ -3782,9 +4628,10 @@ function getProviderHealthSnapshot() {
     };
   };
   return {
-    mistral: build("mistral", isMistralConfigured()),
-    groq: build("groq", isGroqConfigured()),
-    cloudflare: build("cloudflare", isCloudflareConfigured())
+    bearapi: build("bearapi", isBearApiConfigured()),
+    mistral: build("mistral", isLegacyMistralActive()),
+    groq: build("groq", isLegacyGroqActive()),
+    cloudflare: build("cloudflare", isLegacyCloudflareActive())
   };
 }
 function clearAiResponseCache() {
@@ -3845,10 +4692,11 @@ async function withExponentialBackoff(fn, maxRetries = 2) {
   }
 }
 function isModelProviderConfigured(modelId) {
-  if (isGroqModelId(modelId)) return isGroqConfigured();
-  if (isCloudflareModelId(modelId)) return isCloudflareConfigured();
-  if (isMistralModelId(modelId)) return isMistralConfigured();
-  return isMistralConfigured();
+  if (isBearApiModelId(modelId)) return isBearApiConfigured();
+  if (isGroqModelId(modelId)) return isLegacyGroqActive();
+  if (isCloudflareModelId(modelId)) return isLegacyCloudflareActive();
+  if (isMistralModelId(modelId)) return isLegacyMistralActive();
+  return isBearApiConfigured() || isLegacyMistralActive();
 }
 function isModelProviderHealthy(modelId) {
   return isModelProviderConfigured(modelId) && !isProviderCoolingDown(getProviderForModel(modelId));
@@ -3856,26 +4704,39 @@ function isModelProviderHealthy(modelId) {
 function pickConfiguredProviderModel(taskType, preferredModel, activeModel, excludeModel) {
   const normPreferred = normalizeSupportedModelId(preferredModel);
   const normActive = normalizeSupportedModelId(activeModel);
+  if (isBearApiConfigured() && !isProviderCoolingDown("bearapi")) {
+    if (isBearApiModelId(normPreferred) && normPreferred !== excludeModel) {
+      return normPreferred;
+    }
+    const bearTaskModel = defaultBearApiModelForTask(taskType);
+    if (bearTaskModel !== excludeModel) return bearTaskModel;
+    return defaultBearApiFallbackForTask(taskType, excludeModel);
+  }
   if (isModelProviderHealthy(normPreferred) && normPreferred !== excludeModel) {
     return normPreferred;
   }
   if (isModelProviderHealthy(normActive) && normActive !== excludeModel) {
     return normActive;
   }
-  if (isMistralConfigured() && !isProviderCoolingDown("mistral")) {
+  if (isLegacyMistralActive() && !isProviderCoolingDown("mistral")) {
     const mistralPrimary = defaultMistralRescueModelForTask(taskType);
     if (mistralPrimary !== excludeModel) return mistralPrimary;
     return mistralPrimary === MISTRAL_PRIMARY_MODEL ? MISTRAL_FAST_MODEL : MISTRAL_PRIMARY_MODEL;
   }
-  if (isGroqConfigured() && !isProviderCoolingDown("groq")) {
+  if (isLegacyGroqActive() && !isProviderCoolingDown("groq")) {
     const groqPrimary = defaultGroqRescueModelForTask(taskType);
     if (groqPrimary !== excludeModel) return groqPrimary;
     return groqPrimary === GROQ_RESCUE_MODEL_STRONG ? GROQ_RESCUE_MODEL_FAST : GROQ_VISION_MODEL;
   }
-  if (isCloudflareConfigured() && !isProviderCoolingDown("cloudflare")) {
+  if (isLegacyCloudflareActive() && !isProviderCoolingDown("cloudflare")) {
     const cfPrimary = defaultCloudflareRescueModelForTask(taskType);
     if (cfPrimary !== excludeModel) return cfPrimary;
     return cfPrimary === CF_RESCUE_MODEL_STRONG ? CF_RESCUE_MODEL_FAST : CF_RESCUE_MODEL_STRONG;
+  }
+  if (isBearApiConfigured()) {
+    const bearTaskModel = defaultBearApiModelForTask(taskType);
+    if (bearTaskModel !== excludeModel) return bearTaskModel;
+    return defaultBearApiFallbackForTask(taskType, excludeModel);
   }
   if (isModelProviderConfigured(normPreferred) && normPreferred !== excludeModel) {
     return normPreferred;
@@ -3883,22 +4744,22 @@ function pickConfiguredProviderModel(taskType, preferredModel, activeModel, excl
   if (isModelProviderConfigured(normActive) && normActive !== excludeModel) {
     return normActive;
   }
-  if (isMistralConfigured()) {
+  if (isLegacyMistralActive()) {
     const mistralPrimary = defaultMistralRescueModelForTask(taskType);
     if (mistralPrimary !== excludeModel) return mistralPrimary;
     return mistralPrimary === MISTRAL_PRIMARY_MODEL ? MISTRAL_FAST_MODEL : MISTRAL_PRIMARY_MODEL;
   }
-  if (isGroqConfigured()) {
+  if (isLegacyGroqActive()) {
     const groqPrimary = defaultGroqRescueModelForTask(taskType);
     if (groqPrimary !== excludeModel) return groqPrimary;
     return groqPrimary === GROQ_RESCUE_MODEL_STRONG ? GROQ_RESCUE_MODEL_FAST : GROQ_VISION_MODEL;
   }
-  if (isCloudflareConfigured()) {
+  if (isLegacyCloudflareActive()) {
     const cfPrimary = defaultCloudflareRescueModelForTask(taskType);
     if (cfPrimary !== excludeModel) return cfPrimary;
     return cfPrimary === CF_RESCUE_MODEL_STRONG ? CF_RESCUE_MODEL_FAST : CF_RESCUE_MODEL_STRONG;
   }
-  return normPreferred;
+  return isLegacyFreeProvidersEnabled() ? normPreferred : defaultBearApiModelForTask(taskType);
 }
 function resolveModelForTask(taskType, config, consumeOverride) {
   const taskCfg = config.taskModels?.[taskType] || DEFAULT_TASK_MODELS[taskType];
@@ -3915,6 +4776,14 @@ function resolveModelForTask(taskType, config, consumeOverride) {
   let fallbackModelId = normalizeSupportedModelId(
     taskCfg.fallbackModel || UNIFIED_FALLBACK_MODEL
   );
+  if (isBearApiConfigured() && !isLegacyFreeProvidersEnabled()) {
+    if (!isBearApiModelId(modelId)) {
+      modelId = defaultBearApiModelForTask(taskType);
+    }
+    if (!isBearApiModelId(fallbackModelId) || fallbackModelId === modelId) {
+      fallbackModelId = defaultBearApiFallbackForTask(taskType, modelId);
+    }
+  }
   if (!isModelProviderHealthy(modelId)) {
     modelId = pickConfiguredProviderModel(taskType, modelId, activeFallbackDefault);
   }
@@ -4103,7 +4972,7 @@ async function executeRoutedAiTask(params) {
     try {
       if (primaryUnconfigured) {
         throw new Error(
-          isGroqModelId(requestedModel) ? "GROQ_API_KEY_UNCONFIGURED" : isCloudflareModelId(requestedModel) ? "CLOUDFLARE_CREDENTIALS_UNCONFIGURED" : "MISTRAL_API_KEY_UNCONFIGURED"
+          isBearApiModelId(requestedModel) ? "BEARAPI_API_KEY_UNCONFIGURED" : isGroqModelId(requestedModel) ? "GROQ_API_KEY_UNCONFIGURED" : isCloudflareModelId(requestedModel) ? "CLOUDFLARE_CREDENTIALS_UNCONFIGURED" : "MISTRAL_API_KEY_UNCONFIGURED"
         );
       }
       const primaryRetries = canFallback || overallDeadline !== null ? 0 : 1;
@@ -4132,7 +5001,7 @@ async function executeRoutedAiTask(params) {
           durationMs: Date.now() - start,
           timestamp: (/* @__PURE__ */ new Date()).toISOString()
         });
-        if (reason.includes("GRADING_JSON_INVALID") || reason.includes("GROQ_API_KEY_UNCONFIGURED") || reason.includes("MISTRAL_API_KEY_UNCONFIGURED") || reason.includes("CLOUDFLARE_CREDENTIALS_UNCONFIGURED") || reason.includes("MISTRAL_BILLING_REQUIRED")) {
+        if (reason.includes("GRADING_JSON_INVALID") || reason.includes("BEARAPI_API_KEY_UNCONFIGURED") || reason.includes("BEARAPI_BILLING_REQUIRED") || reason.includes("GROQ_API_KEY_UNCONFIGURED") || reason.includes("MISTRAL_API_KEY_UNCONFIGURED") || reason.includes("CLOUDFLARE_CREDENTIALS_UNCONFIGURED") || reason.includes("MISTRAL_BILLING_REQUIRED")) {
           if (primaryErr instanceof Error) {
             primaryErr.attemptTrace = attemptTrace;
           }
@@ -4169,18 +5038,23 @@ async function executeRoutedAiTask(params) {
       if (allowCrossProviderRescue && !isBudgetExhausted()) {
         const rescueHops = [
           {
+            provider: "bearapi",
+            configured: isBearApiConfigured(),
+            modelId: defaultBearApiModelForTask(taskType)
+          },
+          {
             provider: "groq",
-            configured: isGroqConfigured(),
+            configured: isLegacyGroqActive(),
             modelId: groqRescueModelId || defaultGroqRescueModelForTask(taskType)
           },
           {
             provider: "cloudflare",
-            configured: isCloudflareConfigured(),
+            configured: isLegacyCloudflareActive(),
             modelId: defaultCloudflareRescueModelForTask(taskType)
           },
           {
             provider: "mistral",
-            configured: isMistralConfigured(),
+            configured: isLegacyMistralActive(),
             modelId: defaultMistralRescueModelForTask(taskType)
           }
         ];
@@ -4237,6 +5111,34 @@ async function testModelConnectivity(modelId) {
   const start = Date.now();
   const targetModel = normalizeSupportedModelId(modelId);
   try {
+    if (isBearApiModelId(targetModel)) {
+      if (!isBearApiConfigured()) {
+        return {
+          ok: false,
+          modelId: targetModel,
+          latencyMs: Date.now() - start,
+          message: "Ch\u01B0a c\u1EA5u h\xECnh BEARAPI_API_KEY trong bi\u1EBFn m\xF4i tr\u01B0\u1EDDng m\xE1y ch\u1EE7 (Vercel Environment Variables)."
+        };
+      }
+      const resp2 = await callWithTimeout(
+        (signal) => callBearApiChatCompletion({
+          modelId: targetModel,
+          prompt: "Tr\u1EA3 l\u1EDDi duy nh\u1EA5t 1 t\u1EEB: OK",
+          maxOutputTokens: 64,
+          reasoningEffort: "none",
+          signal
+        }),
+        15e3
+      );
+      const text2 = (resp2.text || "").trim();
+      const effectiveModel = resp2.resolvedModel || targetModel;
+      return {
+        ok: Boolean(text2),
+        modelId: effectiveModel,
+        latencyMs: Date.now() - start,
+        message: text2 ? `Model ${effectiveModel} (BearAPI \xB7 \u01AFu ti\xEAn #1) ho\u1EA1t \u0111\u1ED9ng b\xECnh th\u01B0\u1EDDng (${Date.now() - start}ms).` : `Model ${targetModel} tr\u1EA3 v\u1EC1 n\u1ED9i dung r\u1ED7ng.`
+      };
+    }
     if (isGroqModelId(targetModel)) {
       if (!isGroqConfigured()) {
         return {
@@ -4324,6 +5226,142 @@ async function testModelConnectivity(modelId) {
       message: `L\u1ED7i k\u1EBFt n\u1ED1i model ${targetModel}: ${msg.slice(0, 220)}`
     };
   }
+}
+
+// src/core/rateLimitConfig.ts
+var EDITABLE_RATE_LIMIT_FIELDS = [
+  "requestsPerMinute",
+  "requestsPerHour",
+  "analysesPerDay",
+  "cooldownSeconds",
+  "maximumConcurrentJobs",
+  "maximumPagesPerAnalysis",
+  "maximumFileSizeMb"
+];
+var RATE_LIMIT_BOUNDS = {
+  requestsPerMinute: { min: 5, max: 1e3, label: "Y\xEAu c\u1EA7u / ph\xFAt (m\u1ED7i h\u1ECDc sinh)" },
+  requestsPerHour: { min: 20, max: 1e4, label: "Y\xEAu c\u1EA7u / gi\u1EDD (m\u1ED7i h\u1ECDc sinh)" },
+  analysesPerDay: { min: 5, max: 5e3, label: "S\u1ED1 l\u1EA7n ph\xE2n t\xEDch / ng\xE0y" },
+  cooldownSeconds: { min: 0, max: 120, label: "Th\u1EDDi gian ch\u1EDD gi\u1EEFa 2 l\u1EA7n (gi\xE2y)" },
+  maximumConcurrentJobs: { min: 1, max: 20, label: "S\u1ED1 t\xE1c v\u1EE5 ch\u1EA1y song song t\u1ED1i \u0111a" },
+  maximumPagesPerAnalysis: { min: 1, max: 50, label: "S\u1ED1 trang t\u1ED1i \u0111a m\u1ED7i l\u1EA7n ph\xE2n t\xEDch" },
+  maximumFileSizeMb: { min: 1, max: 50, label: "Dung l\u01B0\u1EE3ng t\u1EC7p t\u1ED1i \u0111a (MB)" }
+};
+var CORRUPTED_ONE_GUARD_FIELDS = /* @__PURE__ */ new Set([
+  "requestsPerMinute",
+  "requestsPerHour",
+  "analysesPerDay"
+]);
+var DEFAULT_RATE_LIMITS = {
+  requestsPerMinute: 30,
+  requestsPerHour: 200,
+  analysesPerDay: 100,
+  cooldownSeconds: 2,
+  maximumConcurrentJobs: 3,
+  maximumPagesPerAnalysis: 25,
+  maximumFileSizeMb: 20,
+  adaptiveLongTextThresholdChars: ADAPTIVE_LONG_TEXT_CHAR_THRESHOLD
+};
+function parseFiniteInt(raw) {
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) ? Math.round(raw) : null;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? Math.round(parsed) : null;
+  }
+  return null;
+}
+function sanitizeRateLimitConfig(incoming, base = DEFAULT_RATE_LIMITS, options) {
+  const healCorruptedOnes = Boolean(options?.healCorruptedOnes);
+  const safeBase = {
+    requestsPerMinute: Math.max(
+      RATE_LIMIT_BOUNDS.requestsPerMinute.min,
+      Math.min(RATE_LIMIT_BOUNDS.requestsPerMinute.max, parseFiniteInt(base?.requestsPerMinute) ?? DEFAULT_RATE_LIMITS.requestsPerMinute)
+    ),
+    requestsPerHour: Math.max(
+      RATE_LIMIT_BOUNDS.requestsPerHour.min,
+      Math.min(RATE_LIMIT_BOUNDS.requestsPerHour.max, parseFiniteInt(base?.requestsPerHour) ?? DEFAULT_RATE_LIMITS.requestsPerHour)
+    ),
+    analysesPerDay: Math.max(
+      RATE_LIMIT_BOUNDS.analysesPerDay.min,
+      Math.min(RATE_LIMIT_BOUNDS.analysesPerDay.max, parseFiniteInt(base?.analysesPerDay) ?? DEFAULT_RATE_LIMITS.analysesPerDay)
+    ),
+    cooldownSeconds: Math.max(
+      RATE_LIMIT_BOUNDS.cooldownSeconds.min,
+      Math.min(RATE_LIMIT_BOUNDS.cooldownSeconds.max, parseFiniteInt(base?.cooldownSeconds) ?? DEFAULT_RATE_LIMITS.cooldownSeconds)
+    ),
+    maximumConcurrentJobs: Math.max(
+      RATE_LIMIT_BOUNDS.maximumConcurrentJobs.min,
+      Math.min(RATE_LIMIT_BOUNDS.maximumConcurrentJobs.max, parseFiniteInt(base?.maximumConcurrentJobs) ?? DEFAULT_RATE_LIMITS.maximumConcurrentJobs)
+    ),
+    maximumPagesPerAnalysis: Math.max(
+      RATE_LIMIT_BOUNDS.maximumPagesPerAnalysis.min,
+      Math.min(RATE_LIMIT_BOUNDS.maximumPagesPerAnalysis.max, parseFiniteInt(base?.maximumPagesPerAnalysis) ?? DEFAULT_RATE_LIMITS.maximumPagesPerAnalysis)
+    ),
+    maximumFileSizeMb: Math.max(
+      RATE_LIMIT_BOUNDS.maximumFileSizeMb.min,
+      Math.min(RATE_LIMIT_BOUNDS.maximumFileSizeMb.max, parseFiniteInt(base?.maximumFileSizeMb) ?? DEFAULT_RATE_LIMITS.maximumFileSizeMb)
+    ),
+    adaptiveLongTextThresholdChars: clampAdaptiveThresholdChars(
+      base?.adaptiveLongTextThresholdChars ?? DEFAULT_RATE_LIMITS.adaptiveLongTextThresholdChars
+    )
+  };
+  if (!incoming || typeof incoming !== "object") {
+    return {
+      ...safeBase,
+      requestsPerHour: Math.max(safeBase.requestsPerHour, safeBase.requestsPerMinute)
+    };
+  }
+  const out = { ...safeBase };
+  for (const field of EDITABLE_RATE_LIMIT_FIELDS) {
+    const rawVal = incoming[field];
+    if (rawVal === void 0) continue;
+    const parsed = parseFiniteInt(rawVal);
+    if (parsed === null) continue;
+    if (healCorruptedOnes && CORRUPTED_ONE_GUARD_FIELDS.has(field) && parsed <= 1) {
+      out[field] = safeBase[field];
+      continue;
+    }
+    const { min, max } = RATE_LIMIT_BOUNDS[field];
+    out[field] = Math.max(min, Math.min(max, parsed));
+  }
+  if (incoming.adaptiveLongTextThresholdChars !== void 0) {
+    out.adaptiveLongTextThresholdChars = clampAdaptiveThresholdChars(
+      incoming.adaptiveLongTextThresholdChars
+    );
+  }
+  if (out.requestsPerHour < out.requestsPerMinute) {
+    out.requestsPerHour = Math.min(RATE_LIMIT_BOUNDS.requestsPerHour.max, out.requestsPerMinute);
+  }
+  return out;
+}
+function validateAdminRateLimitPatch(incoming, base = DEFAULT_RATE_LIMITS) {
+  if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
+    return { ok: false, error: "D\u1EEF li\u1EC7u c\u1EA5u h\xECnh gi\u1EDBi h\u1EA1n l\u01B0u l\u01B0\u1EE3ng kh\xF4ng h\u1EE3p l\u1EC7." };
+  }
+  const obj = incoming;
+  for (const field of EDITABLE_RATE_LIMIT_FIELDS) {
+    if (obj[field] === void 0) continue;
+    const parsed = parseFiniteInt(obj[field]);
+    const { min, max, label } = RATE_LIMIT_BOUNDS[field];
+    if (parsed === null) {
+      return {
+        ok: false,
+        error: `"${label}" ph\u1EA3i l\xE0 s\u1ED1 nguy\xEAn h\u1EE3p l\u1EC7 (t\u1EEB ${min} \u0111\u1EBFn ${max}).`
+      };
+    }
+    if (parsed < min || parsed > max) {
+      return {
+        ok: false,
+        error: `"${label}" ph\u1EA3i n\u1EB1m trong kho\u1EA3ng ${min}\u2013${max} (gi\xE1 tr\u1ECB v\u1EEBa g\u1EEDi: ${parsed}).`
+      };
+    }
+  }
+  const merged = sanitizeRateLimitConfig(obj, base, { healCorruptedOnes: false });
+  return { ok: true, value: merged };
 }
 
 // src/server/experienceRatingStore.ts
@@ -4730,16 +5768,6 @@ function saveStoredExperienceRating(params) {
 }
 
 // src/server/aiGuardService.ts
-var DEFAULT_RATE_LIMITS = {
-  requestsPerMinute: 15,
-  requestsPerHour: 120,
-  analysesPerDay: 35,
-  cooldownSeconds: 2,
-  maximumConcurrentJobs: 3,
-  maximumPagesPerAnalysis: 25,
-  maximumFileSizeMb: 20,
-  adaptiveLongTextThresholdChars: ADAPTIVE_LONG_TEXT_CHAR_THRESHOLD
-};
 var DEFAULT_MAINTENANCE_MESSAGE = "StudyCheck AI \u0111ang t\u1EA1m ng\u1EEBng x\u1EED l\xFD AI. Nh\u1EEFng t\xE0i li\u1EC7u v\xE0 k\u1EBFt qu\u1EA3 \u0111\xE3 l\u01B0u v\u1EABn c\xF3 th\u1EC3 \u0111\u01B0\u1EE3c truy c\u1EADp b\xECnh th\u01B0\u1EDDng.";
 function cloneDefaultTaskModels() {
   const out = {};
@@ -4772,11 +5800,14 @@ function serializeSystemConfigForFirestore(cfg) {
     maintenanceMessage: String(cfg.maintenanceMessage || DEFAULT_MAINTENANCE_MESSAGE).slice(0, 400),
     updatedAt: cfg.updatedAt || (/* @__PURE__ */ new Date()).toISOString(),
     updatedBy: String(cfg.updatedBy || SUPER_ADMIN_EMAIL).slice(0, 128),
-    rateLimitConfig: {
-      ...DEFAULT_RATE_LIMITS,
-      ...cfg.rateLimitConfig || {},
-      adaptiveLongTextThresholdChars: threshold
-    },
+    rateLimitConfig: sanitizeRateLimitConfig(
+      {
+        ...cfg.rateLimitConfig || {},
+        adaptiveLongTextThresholdChars: threshold
+      },
+      DEFAULT_RATE_LIMITS,
+      { healCorruptedOnes: true }
+    ),
     activeModel: normalizeSupportedModelId(cfg.activeModel),
     configVersion: typeof cfg.configVersion === "number" && cfg.configVersion >= 1 ? cfg.configVersion : 1,
     allowedOrigins: Array.isArray(cfg.allowedOrigins) ? cfg.allowedOrigins.slice(0, 50) : [],
@@ -4791,6 +5822,7 @@ var minuteWindows = /* @__PURE__ */ new Map();
 var hourWindows = /* @__PURE__ */ new Map();
 var dailyAnalyses = /* @__PURE__ */ new Map();
 var lastAnalysisTime = /* @__PURE__ */ new Map();
+var CONCURRENT_JOB_TTL_MS = 9e4;
 var concurrentJobs = /* @__PURE__ */ new Map();
 var idempotencyCache = /* @__PURE__ */ new Map();
 var usageDailyStore = /* @__PURE__ */ new Map();
@@ -4865,7 +5897,7 @@ function mergeTaskModels(base, patch, upgradeLegacyPreV42 = false) {
   return merged;
 }
 var lastRemoteConfigSyncAt = 0;
-var CONFIG_SYNC_TTL_MS = 6e4;
+var CONFIG_SYNC_TTL_MS = 15e3;
 var pendingConsumedOverrides = /* @__PURE__ */ new Set();
 function getAuthoritativeAiConfigSnapshot() {
   return authoritativeAiConfig;
@@ -4911,11 +5943,14 @@ async function loadAuthoritativeAiConfig(idToken, forceRefresh = false) {
           configVersion: typeof remote.configVersion === "number" ? remote.configVersion : authoritativeAiConfig.configVersion,
           allowedOrigins: Array.isArray(remote.allowedOrigins) ? remote.allowedOrigins : authoritativeAiConfig.allowedOrigins,
           taskModels: migratedTaskModels,
-          rateLimitConfig: {
-            ...DEFAULT_RATE_LIMITS,
-            ...remote.rateLimitConfig || {},
-            adaptiveLongTextThresholdChars: resolvedThreshold
-          }
+          rateLimitConfig: sanitizeRateLimitConfig(
+            {
+              ...remote.rateLimitConfig || {},
+              adaptiveLongTextThresholdChars: resolvedThreshold
+            },
+            DEFAULT_RATE_LIMITS,
+            { healCorruptedOnes: true }
+          )
         };
         if (typeof remote.experienceRatingEnabled === "boolean") {
           if (remote.experienceRatingEnabled !== getExperienceRatingConfig().enabled) {
@@ -4943,12 +5978,16 @@ async function consumeOneTimeModelOverride(taskType, idToken) {
   const cur = authoritativeAiConfig.taskModels[taskType];
   if (!cur?.oneTimeOverrideModel) return;
   pendingConsumedOverrides.add(taskType);
+  if (idToken) {
+    await loadAuthoritativeAiConfig(idToken, true);
+  }
+  const latestTask = authoritativeAiConfig.taskModels[taskType] || cur;
   authoritativeAiConfig = {
     ...authoritativeAiConfig,
     taskModels: {
       ...authoritativeAiConfig.taskModels,
       [taskType]: {
-        ...cur,
+        ...latestTask,
         oneTimeOverrideModel: null
       }
     },
@@ -4969,6 +6008,9 @@ async function consumeOneTimeModelOverride(taskType, idToken) {
 }
 async function setOneTimeTaskOverride(params) {
   const { taskType, modelId, actorUid, actorEmail, idToken } = params;
+  if (idToken) {
+    await loadAuthoritativeAiConfig(idToken, true);
+  }
   if (modelId && modelId.trim()) {
     pendingConsumedOverrides.delete(taskType);
   } else {
@@ -4987,14 +6029,12 @@ async function setOneTimeTaskOverride(params) {
     updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
     updatedBy: actorUid
   };
-  authoritativeAiConfig = next;
-  lastRemoteConfigSyncAt = Date.now();
-  try {
+  if (idToken) {
     await firestoreRestSet("systemConfig/aiService", serializeSystemConfigForFirestore(next), idToken);
     pendingConsumedOverrides.delete(taskType);
-  } catch (err) {
-    console.warn("Warning: unable to persist 1-run model override via REST:", err);
   }
+  authoritativeAiConfig = next;
+  lastRemoteConfigSyncAt = Date.now();
   await recordAuditLog(
     {
       actorUid,
@@ -5013,9 +6053,12 @@ async function setOneTimeTaskOverride(params) {
   return next;
 }
 async function updateAuthoritativeAiConfig(patch, actorUid, actorEmail, idToken) {
+  if (idToken) {
+    await loadAuthoritativeAiConfig(idToken, true);
+  }
   const hasThresholdPatch = patch.adaptiveLongTextThresholdChars !== void 0 || patch.rateLimitConfig?.adaptiveLongTextThresholdChars !== void 0;
   const shouldBumpVersion = Boolean(
-    patch.taskModels || patch.activeModel || patch.allowedOrigins || hasThresholdPatch
+    patch.taskModels || patch.activeModel || patch.allowedOrigins || patch.rateLimitConfig || hasThresholdPatch
   );
   if (patch.taskModels || patch.activeModel || hasThresholdPatch || patch.enabled === false) {
     clearAiResponseCache();
@@ -5037,6 +6080,14 @@ async function updateAuthoritativeAiConfig(patch, actorUid, actorEmail, idToken)
   const nextThreshold = clampAdaptiveThresholdChars(
     patch.adaptiveLongTextThresholdChars ?? patch.rateLimitConfig?.adaptiveLongTextThresholdChars ?? authoritativeAiConfig.adaptiveLongTextThresholdChars
   );
+  const sanitizedLimits = sanitizeRateLimitConfig(
+    {
+      ...patch.rateLimitConfig || {},
+      adaptiveLongTextThresholdChars: nextThreshold
+    },
+    authoritativeAiConfig.rateLimitConfig,
+    { healCorruptedOnes: false }
+  );
   const next = {
     ...authoritativeAiConfig,
     ...patch,
@@ -5045,26 +6096,39 @@ async function updateAuthoritativeAiConfig(patch, actorUid, actorEmail, idToken)
     configVersion: shouldBumpVersion ? (authoritativeAiConfig.configVersion || 1) + 1 : authoritativeAiConfig.configVersion || 1,
     allowedOrigins: Array.isArray(patch.allowedOrigins) ? patch.allowedOrigins.map((o) => o.trim()).filter(Boolean) : authoritativeAiConfig.allowedOrigins,
     taskModels: updatedTaskModels,
-    rateLimitConfig: {
-      ...authoritativeAiConfig.rateLimitConfig,
-      ...patch.rateLimitConfig || {},
-      adaptiveLongTextThresholdChars: nextThreshold
-    },
+    rateLimitConfig: sanitizedLimits,
     experienceRatingEnabled: typeof patch.experienceRatingEnabled === "boolean" ? patch.experienceRatingEnabled : authoritativeAiConfig.experienceRatingEnabled ?? getExperienceRatingConfig().enabled,
     updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
     updatedBy: actorUid
   };
+  if (idToken) {
+    const serialized = serializeSystemConfigForFirestore(next);
+    let lastPersistErr = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await firestoreRestSet("systemConfig/aiService", serialized, idToken);
+        lastPersistErr = null;
+        break;
+      } catch (err) {
+        lastPersistErr = err;
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+    }
+    if (lastPersistErr) {
+      const detail = lastPersistErr instanceof Error ? lastPersistErr.message : String(lastPersistErr);
+      throw new Error(
+        `Kh\xF4ng th\u1EC3 l\u01B0u c\u1EA5u h\xECnh l\xEAn Firestore (ch\u01B0a \u0111\u01B0\u1EE3c \xE1p d\u1EE5ng \u0111\u1EC3 tr\xE1nh l\u1EC7ch d\u1EEF li\u1EC7u). Chi ti\u1EBFt: ${detail.slice(0, 180)}`
+      );
+    }
+  }
   authoritativeAiConfig = next;
   if (typeof patch.experienceRatingEnabled === "boolean") {
     setExperienceRatingEnabled(patch.experienceRatingEnabled, actorEmail);
   }
   lastRemoteConfigSyncAt = Date.now();
   pendingConsumedOverrides.clear();
-  try {
-    await firestoreRestSet("systemConfig/aiService", serializeSystemConfigForFirestore(next), idToken);
-  } catch (err) {
-    console.warn("Warning: unable to persist systemConfig/aiService via REST:", err);
-  }
   await recordAuditLog(
     {
       actorUid,
@@ -5154,7 +6218,15 @@ async function checkAiRequestGuard(params) {
         config
       };
     }
-    const activeJobs = concurrentJobs.get(uid) || 0;
+    const activeJobTimestamps = (concurrentJobs.get(uid) || []).filter(
+      (ts) => now - ts < CONCURRENT_JOB_TTL_MS
+    );
+    if (activeJobTimestamps.length === 0) {
+      concurrentJobs.delete(uid);
+    } else {
+      concurrentJobs.set(uid, activeJobTimestamps);
+    }
+    const activeJobs = activeJobTimestamps.length;
     if (activeJobs >= limits.maximumConcurrentJobs) {
       recordUsageEvent({ uid, email, requestType, outcome: "blocked", quotaBlocked: true });
       return {
@@ -5179,11 +6251,23 @@ async function checkAiRequestGuard(params) {
   return { allowed: true, config };
 }
 function incrementConcurrentJob(uid) {
-  concurrentJobs.set(uid, (concurrentJobs.get(uid) || 0) + 1);
+  const now = Date.now();
+  const active = (concurrentJobs.get(uid) || []).filter((ts) => now - ts < CONCURRENT_JOB_TTL_MS);
+  active.push(now);
+  concurrentJobs.set(uid, active);
+  trimMapToLimit(concurrentJobs, MAX_TRACKED_USERS);
 }
 function decrementConcurrentJob(uid) {
-  const cur = concurrentJobs.get(uid) || 0;
-  concurrentJobs.set(uid, Math.max(0, cur - 1));
+  const now = Date.now();
+  const active = (concurrentJobs.get(uid) || []).filter((ts) => now - ts < CONCURRENT_JOB_TTL_MS);
+  if (active.length > 0) {
+    active.pop();
+  }
+  if (active.length === 0) {
+    concurrentJobs.delete(uid);
+  } else {
+    concurrentJobs.set(uid, active);
+  }
 }
 function rollbackAiRequestGuard(uid, requestType) {
   if (requestType === "analysis") {
@@ -6978,21 +8062,18 @@ function extractAcademicContextTokens(text) {
   });
 }
 function isOmissionOnlyExplanation(claim) {
+  if (claim.evaluationStatus !== "PARTIALLY_CORRECT" && claim.evaluationStatus !== "MISSING") {
+    return false;
+  }
   const text = `${claim.explanation || ""} ${claim.shortFix || ""}`.normalize("NFC").toLowerCase();
   if (!text.trim()) return false;
-  const hasOmissionCue = /(thiếu|chưa\s+nêu|chưa\s+ghi|không\s+nêu|không\s+nhắc\s+lại|chưa\s+giải\s+thích|bỏ\s+sót|cần\s+bổ\s+sung|bổ\s+sung\s+đơn\s+vị|bổ\s+sung\s+điều\s+kiện|chưa\s+có\s+đơn\s+vị|chưa\s+nêu\s+điều\s+kiện)/i.test(
+  const hasContextOmissionCue = /(thiếu\s+(đơn\s+vị|điều\s+kiện|ký\s+hiệu|kí\s+hiệu|giải\s+thích|nêu|chú\s+thích)|chưa\s+(nêu|ghi|giải\s+thích|có\s+đơn\s+vị|có\s+điều\s+kiện)|không\s+(nêu|nhắc\s+lại|ghi\s+đơn\s+vị)|bổ\s+sung\s+(đơn\s+vị|điều\s+kiện|ký\s+hiệu|kí\s+hiệu)|đơn\s+vị\s+đo|điều\s+kiện\s+áp\s+dụng)/i.test(
     text
   );
-  const hasFactualContradiction = /(sai\s+công\s+thức|sai\s+phép\s+toán|sai\s+bản\s+chất|sai\s+dấu|ngược\s+lại|mâu\s+thuẫn|tỉ\s+lệ\s+nghịch|tốc\s+độ\s+thay\s+đổi|không\s+thể\s+cộng)/i.test(
+  const hasFactualContradiction = /(sai\s+công\s+thức|sai\s+phép\s+toán|sai\s+bản\s+chất|sai\s+dấu|sai\s+định\s+luật|sai\s+kết\s+quả|sai\s+đơn\s+vị|ngược\s+lại|mâu\s+thuẫn|nhầm\s+lẫn|tỉ\s+lệ\s+nghịch|tốc\s+độ\s+thay\s+đổi|không\s+thể\s+cộng)/i.test(
     text
   );
-  if (claim.evaluationStatus === "PARTIALLY_CORRECT" || claim.evaluationStatus === "MISSING") {
-    return hasOmissionCue && !hasFactualContradiction;
-  }
-  if (claim.evaluationStatus === "INCORRECT") {
-    return hasOmissionCue && !hasFactualContradiction;
-  }
-  return false;
+  return hasContextOmissionCue && !hasFactualContradiction;
 }
 function reconcileClaimsWithWholeDocumentContext(claims, pages) {
   if (!Array.isArray(claims) || claims.length === 0 || !Array.isArray(pages) || pages.length === 0) {
@@ -7002,10 +8083,12 @@ function reconcileClaimsWithWholeDocumentContext(claims, pages) {
   const sortedPages = [...pages].sort((a, b) => a.pageNumber - b.pageNumber);
   for (const page of sortedPages) {
     for (const block of page.blocks || []) {
+      const normalizedText = (block.extractedText || "").normalize("NFC");
       orderedBlocks.push({
         blockId: block.blockId,
         pageNumber: page.pageNumber,
-        text: (block.extractedText || "").normalize("NFC"),
+        text: normalizedText,
+        tokens: new Set(extractAcademicContextTokens(normalizedText)),
         globalIdx: orderedBlocks.length
       });
     }
@@ -7025,16 +8108,55 @@ function reconcileClaimsWithWholeDocumentContext(claims, pages) {
       outClaims.push(claim);
       continue;
     }
-    const claimBlockIdx = claim.blockId && blockIndexById.has(claim.blockId) ? blockIndexById.get(claim.blockId) : orderedBlocks.findIndex((b) => b.pageNumber === (claim.sourcePage || 1));
-    const otherBlocksText = orderedBlocks.filter((b) => {
+    const claimPage = claim.sourcePage || 1;
+    const claimBlockIdx = claim.blockId && blockIndexById.has(claim.blockId) ? blockIndexById.get(claim.blockId) : orderedBlocks.findIndex((b) => b.pageNumber === claimPage);
+    const claimTopicTokens = new Set(
+      extractAcademicContextTokens(`${claim.sourceText || ""} ${claim.concept || ""}`)
+    );
+    const sharesTopicWithBlock = (blockTokens) => {
+      if (claimTopicTokens.size === 0) return false;
+      let shared = 0;
+      for (const tok of claimTopicTokens) {
+        if (blockTokens.has(tok)) {
+          shared += 1;
+          if (shared >= 2 || shared >= 1 && tok.length >= 5) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+    const relevantContextBlocks = orderedBlocks.filter((b) => {
       if (claim.blockId && b.blockId === claim.blockId) return false;
-      if (claimBlockIdx >= 0) return b.globalIdx < claimBlockIdx || b.pageNumber <= (claim.sourcePage || 1);
-      return true;
-    }).map((b) => b.text).join("\n").normalize("NFC").toLowerCase();
-    const correctClaimsText = claims.filter((c, idx) => idx !== i && c.evaluationStatus === "CORRECT").map((c) => `${c.sourceText || ""} ${c.concept || ""}`).join("\n").normalize("NFC").toLowerCase();
-    const globalContextCorpus = `${otherBlocksText}
-${correctClaimsText}`.trim();
-    if (!globalContextCorpus) {
+      if (b.pageNumber === claimPage) {
+        if (claimBlockIdx < 0) return true;
+        return b.globalIdx < claimBlockIdx || b.globalIdx === claimBlockIdx + 1;
+      }
+      if (b.pageNumber === claimPage - 1) {
+        return sharesTopicWithBlock(b.tokens);
+      }
+      return false;
+    });
+    const relevantCorrectClaims = claims.filter((c, idx) => {
+      if (idx === i || c.evaluationStatus !== "CORRECT") return false;
+      const otherPage = c.sourcePage || 1;
+      if (otherPage === claimPage) return true;
+      if (otherPage === claimPage - 1) {
+        const otherTokens = new Set(extractAcademicContextTokens(`${c.sourceText || ""} ${c.concept || ""}`));
+        return sharesTopicWithBlock(otherTokens);
+      }
+      return false;
+    });
+    const corpusTokenSet = /* @__PURE__ */ new Set();
+    for (const b of relevantContextBlocks) {
+      for (const tok of b.tokens) corpusTokenSet.add(tok);
+    }
+    for (const c of relevantCorrectClaims) {
+      for (const tok of extractAcademicContextTokens(`${c.sourceText || ""} ${c.concept || ""}`)) {
+        corpusTokenSet.add(tok);
+      }
+    }
+    if (corpusTokenSet.size === 0) {
       outClaims.push(claim);
       continue;
     }
@@ -7049,13 +8171,10 @@ ${correctClaimsText}`.trim();
       outClaims.push(claim);
       continue;
     }
-    const corpusTokenSet = new Set(extractAcademicContextTokens(globalContextCorpus));
-    const matchedInContext = candidateMissingTokens.filter(
-      (tok) => corpusTokenSet.has(tok) || globalContextCorpus.includes(tok)
-    );
+    const matchedInContext = candidateMissingTokens.filter((tok) => corpusTokenSet.has(tok));
     const coverageRatio = matchedInContext.length / candidateMissingTokens.length;
-    const isCoveredByWholeContext = candidateMissingTokens.length >= 2 && coverageRatio >= 0.75 || candidateMissingTokens.length === 1 && matchedInContext.length === 1 && (candidateMissingTokens[0].includes("/") || candidateMissingTokens[0].length >= 4);
-    if (!isCoveredByWholeContext) {
+    const isCoveredByProximateContext = candidateMissingTokens.length >= 2 && coverageRatio >= 0.8 || candidateMissingTokens.length === 1 && matchedInContext.length === 1 && (candidateMissingTokens[0].includes("/") || /[²³°]/.test(candidateMissingTokens[0]) || candidateMissingTokens[0].length >= 5);
+    if (!isCoveredByProximateContext) {
       outClaims.push(claim);
       continue;
     }
@@ -7563,7 +8682,7 @@ function normalizeJsonEscapeAndControlChars(jsonCandidate) {
   return out.replace(/,\s*([}\]])/g, "$1");
 }
 var DETERMINISTIC_GRADING_SEED = 20261123;
-var GRADING_PROMPT_VERSION = "v4.4_strict_audit_anchored";
+var GRADING_PROMPT_VERSION = "v4.9_bearapi_singlepass_low_effort";
 var MAX_STUDENT_GRADING_CHARS = 48e3;
 var MAX_TEXTBOOK_GRADING_CHARS = 24e3;
 function parseAndValidateKnowledgeEvalJson(rawText) {
@@ -7648,6 +8767,30 @@ function parseOcrResponsePayload(rawText) {
 }
 async function generateJsonWithProviderDetailed(params) {
   const parseOutput = (rawText) => params.strictJsonParser ? params.strictJsonParser(rawText) : safeParseModelJson(rawText, params.fallbackJson);
+  if (isBearApiModelId(params.modelId)) {
+    const reasoningEffort = params.stage === "CHAM" ? getBearApiGradeEffort() : params.stage === "DO" ? getBearApiVerifyEffort() : "none";
+    const resp2 = await callWithTimeout(
+      (signal) => callBearApiChatCompletion({
+        modelId: params.modelId,
+        prompt: params.prompt,
+        jsonMode: true,
+        jsonSchemaHint: params.groqSchemaHint,
+        maxOutputTokens: params.maxOutputTokens,
+        temperature: params.temperature ?? 0,
+        seed: params.seed,
+        reasoningEffort,
+        strictModelLock: params.strictModelLock,
+        signal
+      }),
+      params.timeoutMs
+    );
+    accumulateRawTokens(params.tokensOut, resp2);
+    return {
+      data: parseOutput(resp2.text),
+      resolvedModel: resp2.resolvedModel || params.modelId,
+      ...resp2.systemFingerprint ? { systemFingerprint: resp2.systemFingerprint } : {}
+    };
+  }
   if (isGroqModelId(params.modelId)) {
     const apiKeyOverride2 = params.stage && params.slot ? resolveScopedApiKeyForStage("groq", params.stage, params.slot) || void 0 : void 0;
     const resp2 = await callWithTimeout(
@@ -7723,6 +8866,21 @@ async function generateJsonWithProvider(params) {
   return res.data;
 }
 async function generatePlainTextWithProvider(params) {
+  if (isBearApiModelId(params.modelId)) {
+    const resp2 = await callWithTimeout(
+      (signal) => callBearApiChatCompletion({
+        modelId: params.modelId,
+        prompt: params.prompt,
+        jsonMode: false,
+        maxOutputTokens: params.maxOutputTokens,
+        reasoningEffort: "none",
+        signal
+      }),
+      params.timeoutMs
+    );
+    accumulateRawTokens(params.tokensOut, resp2);
+    return resp2.text.trim();
+  }
   if (isGroqModelId(params.modelId)) {
     const apiKeyOverride2 = params.stage && params.slot ? resolveScopedApiKeyForStage("groq", params.stage, params.slot) || void 0 : void 0;
     const resp2 = await callWithTimeout(
@@ -7810,11 +8968,36 @@ var DocumentExtractionService = class {
     const pageOffset = Math.max(0, Number(opts?.pageOffset) || 0);
     const cfg = opts?.config || getAuthoritativeAiConfigSnapshot();
     const jsonHint = '{"rawText":"...","ocrConfidence":0.95,"suggestedGrade":"10|11|12","suggestedSubject":"toan|vat_ly|hoa_hoc|sinh_hoc|ngu_van|lich_su|dia_ly|tieng_anh|tin_hoc|gdkt_pl|khac","suggestedChapters":["..."],"suggestedTitle":"..."}';
+    const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
+    const bearApiActive = isBearApiConfigured();
     const runVisionWithFallback = async (params) => {
       const runners = {
+        bearapi: {
+          name: "BearAPI",
+          enabled: isBearApiConfigured(),
+          run: async () => {
+            const resp = await callWithTimeout(
+              (signal) => callBearApiChatCompletion({
+                modelId: getBearApiVisionModel(),
+                prompt: params.prompt,
+                images: [{ mimeType: params.mimeType, base64: params.base64 }],
+                jsonMode: true,
+                jsonSchemaHint: jsonHint,
+                maxOutputTokens: 3500,
+                temperature: 0,
+                seed: DETERMINISTIC_GRADING_SEED,
+                reasoningEffort: "none",
+                signal
+              }),
+              OCR_FAST_TIMEOUT_MS
+            );
+            accumulateRawTokens(tokensOut, resp);
+            return parseOcrResponsePayload(resp.text || "");
+          }
+        },
         groq: {
           name: "Groq",
-          enabled: isGroqConfigured(),
+          enabled: legacyFreeEnabled && isGroqConfigured(),
           run: async () => {
             const apiKeyOverride = resolveScopedApiKeyForStage("groq", "QUET", params.slot) || void 0;
             const resp = await callWithTimeout(
@@ -7838,7 +9021,7 @@ var DocumentExtractionService = class {
         },
         cloudflare: {
           name: "Cloudflare",
-          enabled: isCloudflareConfigured(),
+          enabled: legacyFreeEnabled && isCloudflareConfigured(),
           run: async () => {
             const resp = await callWithTimeout(
               (signal) => callCloudflareChatCompletion({
@@ -7860,7 +9043,7 @@ var DocumentExtractionService = class {
         },
         mistral: {
           name: "Mistral",
-          enabled: isMistralConfigured(),
+          enabled: legacyFreeEnabled && isMistralConfigured(),
           run: async () => {
             const apiKeyOverride = resolveScopedApiKeyForStage("mistral", "QUET", params.slot) || void 0;
             const resp = await callWithTimeout(
@@ -7914,58 +9097,65 @@ var DocumentExtractionService = class {
       }
       return await runners[params.order[0]].run();
     };
-    const pass1Results = await Promise.all(
-      files.map(async (file, idx) => {
-        const pageNum = pageOffset + idx + 1;
-        const contentHash = crypto6.createHash("sha256").update(file.buffer).digest("hex");
-        const base64 = file.buffer.toString("base64");
-        const { data: parsed } = await runTaskWithRouter({
-          taskType: "curriculum_extraction",
-          config: cfg,
-          idToken: opts?.idToken,
-          preferredPrimaryModelId: GROQ_SCAN_VISION_MODEL,
-          preferredFallbackModelId: CF_VISION_MODEL,
-          allowGroqRescue: true,
-          groqRescueModelId: GROQ_SCAN_VISION_MODEL,
-          cacheInput: { ocrKind: "image_fast_v5_verbatim_1api", mimeType: file.mimeType, sha256: contentHash },
-          runWithModel: async (modelId) => {
-            const ocrPrompt = [
-              "SAO CH\xC9P NGUY\xCAN V\u0102N 100% to\xE0n b\u1ED9 v\u0103n b\u1EA3n, c\xF4ng th\u1EE9c, k\xFD hi\u1EC7u, d\u1EA5u c\xE2u v\xE0 ch\u1EEF vi\u1EBFt tay trong trang \u1EA3nh n\xE0y t\u1EEB tr\xEAn xu\u1ED1ng d\u01B0\u1EDBi.",
-              "- C\u1EA4M TUY\u1EC6T \u0110\u1ED0I b\u1ECF s\xF3t b\u1EA5t k\u1EF3 d\xF2ng, \u0111o\u1EA1n, k\xFD hi\u1EC7u hay c\xF4ng th\u1EE9c n\xE0o.",
-              "- C\u1EA4M TUY\u1EC6T \u0110\u1ED0I t\u1EF1 \xFD s\u1EEDa l\u1ED7i ch\xEDnh t\u1EA3, s\u1EEDa l\u1ED7i ki\u1EBFn th\u1EE9c, s\u1EEDa c\xF4ng th\u1EE9c sai hay vi\u1EBFt l\u1EA1i c\xE2u c\u1EE7a h\u1ECDc sinh \u2014 h\u1ECDc sinh vi\u1EBFt sai th\u1EBF n\xE0o PH\u1EA2I ch\xE9p y h\u1EC7t nh\u01B0 v\u1EADy, gi\u1EEF nguy\xEAn xu\u1ED1ng d\xF2ng (\\n).",
-              '- N\u1EBEU \u1EA3nh b\u1ECB m\u1EDD, t\u1ED1i, l\xF3a, b\u1ECB che khu\u1EA5t ho\u1EB7c kh\xF4ng th\u1EC3 nh\xECn r\xF5 ch\u1EEF: KH\xD4NG \u0110\u01AF\u1EE2C t\u1EF1 \u0111o\xE1n hay b\u1ECBa n\u1ED9i dung; \u0111\u1EB7t "ocrConfidence" <= 0.35, \u0111\u1EC3 "rawText": "" (n\u1EBFu to\xE0n trang kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c) ho\u1EB7c ghi \u0111\xFAng nh\xE3n "[KH\xD4NG NH\xCCN R\xD5]" t\u1EA1i v\u1ECB tr\xED kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c.',
-              '- Nh\u1EADn di\u1EC7n lu\xF4n l\u1EDBp ("10"|"11"|"12"), m\xF4n h\u1ECDc THPT, t\xEAn ch\u01B0\u01A1ng v\xE0 ti\xEAu \u0111\u1EC1 b\xE0i ghi.'
-            ].join("\n");
-            const order = isCloudflareModelId(modelId) ? ["cloudflare", "groq", "mistral"] : isMistralModelId(modelId) ? ["mistral", "groq", "cloudflare"] : ["groq", "cloudflare", "mistral"];
-            return runVisionWithFallback({
-              base64,
-              mimeType: file.mimeType,
-              prompt: ocrPrompt,
-              order,
-              slot: 1
-            });
+    const OCR_IMAGE_CONCURRENCY = bearApiActive ? 4 : 2;
+    const pass1Results = [];
+    for (let waveStart = 0; waveStart < files.length; waveStart += OCR_IMAGE_CONCURRENCY) {
+      const waveFiles = files.slice(waveStart, waveStart + OCR_IMAGE_CONCURRENCY);
+      const waveResults = await Promise.all(
+        waveFiles.map(async (file, localIdx) => {
+          const idx = waveStart + localIdx;
+          const pageNum = pageOffset + idx + 1;
+          const contentHash = crypto6.createHash("sha256").update(file.buffer).digest("hex");
+          const base64 = file.buffer.toString("base64");
+          const { data: parsed } = await runTaskWithRouter({
+            taskType: "curriculum_extraction",
+            config: cfg,
+            idToken: opts?.idToken,
+            preferredPrimaryModelId: bearApiActive || !legacyFreeEnabled ? getBearApiVisionModel() : GROQ_SCAN_VISION_MODEL,
+            preferredFallbackModelId: bearApiActive || !legacyFreeEnabled ? getBearApiGradeModel() : CF_VISION_MODEL,
+            allowGroqRescue: legacyFreeEnabled,
+            groqRescueModelId: GROQ_SCAN_VISION_MODEL,
+            cacheInput: { ocrKind: "image_fast_v6_bearapi_verbatim", mimeType: file.mimeType, sha256: contentHash },
+            runWithModel: async (modelId) => {
+              const ocrPrompt = [
+                "SAO CH\xC9P NGUY\xCAN V\u0102N 100% to\xE0n b\u1ED9 v\u0103n b\u1EA3n, c\xF4ng th\u1EE9c, k\xFD hi\u1EC7u, d\u1EA5u c\xE2u v\xE0 ch\u1EEF vi\u1EBFt tay trong trang \u1EA3nh n\xE0y t\u1EEB tr\xEAn xu\u1ED1ng d\u01B0\u1EDBi.",
+                "- C\u1EA4M TUY\u1EC6T \u0110\u1ED0I b\u1ECF s\xF3t b\u1EA5t k\u1EF3 d\xF2ng, \u0111o\u1EA1n, k\xFD hi\u1EC7u hay c\xF4ng th\u1EE9c n\xE0o.",
+                "- C\u1EA4M TUY\u1EC6T \u0110\u1ED0I t\u1EF1 \xFD s\u1EEDa l\u1ED7i ch\xEDnh t\u1EA3, s\u1EEDa l\u1ED7i ki\u1EBFn th\u1EE9c, s\u1EEDa c\xF4ng th\u1EE9c sai hay vi\u1EBFt l\u1EA1i c\xE2u c\u1EE7a h\u1ECDc sinh \u2014 h\u1ECDc sinh vi\u1EBFt sai th\u1EBF n\xE0o PH\u1EA2I ch\xE9p y h\u1EC7t nh\u01B0 v\u1EADy, gi\u1EEF nguy\xEAn xu\u1ED1ng d\xF2ng (\\n).",
+                '- N\u1EBEU \u1EA3nh b\u1ECB m\u1EDD, t\u1ED1i, l\xF3a, b\u1ECB che khu\u1EA5t ho\u1EB7c kh\xF4ng th\u1EC3 nh\xECn r\xF5 ch\u1EEF: KH\xD4NG \u0110\u01AF\u1EE2C t\u1EF1 \u0111o\xE1n hay b\u1ECBa n\u1ED9i dung; \u0111\u1EB7t "ocrConfidence" <= 0.35, \u0111\u1EC3 "rawText": "" (n\u1EBFu to\xE0n trang kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c) ho\u1EB7c ghi \u0111\xFAng nh\xE3n "[KH\xD4NG NH\xCCN R\xD5]" t\u1EA1i v\u1ECB tr\xED kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c.',
+                '- Nh\u1EADn di\u1EC7n lu\xF4n l\u1EDBp ("10"|"11"|"12"), m\xF4n h\u1ECDc THPT, t\xEAn ch\u01B0\u01A1ng v\xE0 ti\xEAu \u0111\u1EC1 b\xE0i ghi.'
+              ].join("\n");
+              const order = bearApiActive || !legacyFreeEnabled || isBearApiModelId(modelId) ? ["bearapi", "groq", "cloudflare", "mistral"] : isCloudflareModelId(modelId) ? ["cloudflare", "groq", "mistral", "bearapi"] : isMistralModelId(modelId) ? ["mistral", "groq", "cloudflare", "bearapi"] : ["groq", "cloudflare", "mistral", "bearapi"];
+              return runVisionWithFallback({
+                base64,
+                mimeType: file.mimeType,
+                prompt: ocrPrompt,
+                order,
+                slot: 1
+              });
+            }
+          });
+          let rawText = (parsed.rawText || "").trim();
+          let avgConf = Math.max(0.1, Math.min(1, Number(parsed.ocrConfidence) || 0.9));
+          if (!rawText && Array.isArray(parsed.blocks) && parsed.blocks.length > 0) {
+            rawText = parsed.blocks.map((b) => (b.extractedText || "").trim()).filter(Boolean).join("\n");
           }
-        });
-        let rawText = (parsed.rawText || "").trim();
-        let avgConf = Math.max(0.1, Math.min(1, Number(parsed.ocrConfidence) || 0.9));
-        if (!rawText && Array.isArray(parsed.blocks) && parsed.blocks.length > 0) {
-          rawText = parsed.blocks.map((b) => (b.extractedText || "").trim()).filter(Boolean).join("\n");
-        }
-        const readableWithoutMarker = rawText.replace(/\[KHÔNG NHÌN RÕ\]/gi, "").trim();
-        if (!readableWithoutMarker) {
-          avgConf = Math.min(avgConf, 0.25);
-        }
-        return {
-          file,
-          base64,
-          contentHash,
-          pageNum,
-          parsed,
-          rawText,
-          avgConf
-        };
-      })
-    );
+          const readableWithoutMarker = rawText.replace(/\[KHÔNG NHÌN RÕ\]/gi, "").trim();
+          if (!readableWithoutMarker) {
+            avgConf = Math.min(avgConf, 0.25);
+          }
+          return {
+            file,
+            base64,
+            contentHash,
+            pageNum,
+            parsed,
+            rawText,
+            avgConf
+          };
+        })
+      );
+      pass1Results.push(...waveResults);
+    }
     const pages = pass1Results.map((item) => {
       const blocks = buildExtractedBlocksFromRawText(item.rawText, item.pageNum, item.avgConf);
       const finalConf = blocks.length > 0 ? item.avgConf : 0;
@@ -8164,6 +9354,9 @@ var KnowledgeAnalysisService = class {
       config,
       idToken
     } = params;
+    const analysisStartMs = Date.now();
+    const ANALYSIS_HARD_BUDGET_MS = 44e3;
+    const remainingBudgetMs = (reserveMs = 0) => Math.max(0, ANALYSIS_HARD_BUDGET_MS - (Date.now() - analysisStartMs) - reserveMs);
     const pages = normalizePagesForCanonicalGrading(rawPages);
     const textbookReferenceId = (rawTextbookReferenceId || "").trim();
     const textbookTitle = (rawTextbookTitle || "").trim().normalize("NFC");
@@ -8232,70 +9425,65 @@ ${h.chunk.content}`
       formatFixedRubricForPrompt(fixedRubric),
       ""
     ].join("\n") : "";
-    const coverageInstruction = rubricMode === "fixed_textbook_rubric" ? `- \u0110\xC1NH GI\xC1 \u0110\u1ED8 \u0110\u1EA6Y \u0110\u1EE6 (coverageItems): B\u1EAET BU\u1ED8C ch\u1EA5m \u0111\u1EE7 T\u1EA4T C\u1EA2 ${fixedRubric.criteria.length} ti\xEAu ch\xED KT01..KT${String(fixedRubric.criteria.length).padStart(2, "0")} t\u1EEB b\u1EA3ng Rubric c\u1ED1 \u0111\u1ECBnh b\xEAn d\u01B0\u1EDBi. Ghi \u0111\xFAng tr\u01B0\u1EDDng "criterionId", gi\u1EEF nguy\xEAn "importanceWeight" c\u1EE7a rubric, tr\xEDch d\u1EABn \u0111\xFAng "matchedChunkId" & "referenceExcerpt". KH\xD4NG gi\u1EDBi h\u1EA1n 10 \xFD v\xE0 KH\xD4NG b\u1ECF s\xF3t ti\xEAu ch\xED n\xE0o.` : rubricMode === "scope_guided" ? "- \u0110\xC1NH GI\xC1 \u0110\u1ED8 \u0110\u1EA6Y \u0110\u1EE6 (coverageItems): \u0110\xE1nh gi\xE1 \u0111\u1EA7y \u0111\u1EE7 c\xE1c \xFD tr\u1ECDng t\xE2m theo ph\u1EA1m vi ch\u01B0\u01A1ng \u0111\xE3 ch\u1ECDn (kh\xF4ng t\u1EF1 c\u1EAFt ng\u1EAFn khi t\xE0i li\u1EC7u d\xE0i), ph\xE2n lo\u1EA1i r\xF5 COVERED / PARTIALLY_COVERED / MISSING." : "- Kh\xF4ng c\xF3 SGK hay ph\u1EA1m vi ch\u01B0\u01A1ng c\u1ED1 \u0111\u1ECBnh: ch\u1EC9 ghi nh\u1EADn c\xE1c thi\u1EBFu s\xF3t tr\u1EF1c ti\u1EBFp trong b\xE0i vi\u1EBFt (nh\u01B0 thi\u1EBFu ch\xFA th\xEDch k\xFD hi\u1EC7u/\u0111\u01A1n v\u1ECB c\u1EE7a c\xF4ng th\u1EE9c) n\u1EBFu th\u1EF1c s\u1EF1 t\u1ED3n t\u1EA1i.";
-    const buildGradingPrompt = (studentBodyText, partNote) => [
-      "B\u1EA1n l\xE0 chuy\xEAn gia ki\u1EC3m \u0111\u1ECBnh ki\u1EBFn th\u1EE9c gi\xE1o d\u1EE5c THPT Vi\u1EC7t Nam c\u1EE7a StudyCheck AI. H\xE3y ch\u1EA5m c\u1EF1c k\u1EF3 ch\xEDnh x\xE1c, ch\u1EB7t ch\u1EBD, kh\xE1ch quan theo s\u1EF1 th\u1EADt khoa h\u1ECDc \u2014 TUY\u1EC6T \u0110\u1ED0I CH\u1ED0NG CH\u1EA4M D\u1EC4 D\xC3I nh\u01B0ng B\u1EAET BU\u1ED8C CH\u1EA4M THEO TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH T\xC0I LI\u1EC6U.",
-      `M\xF4n h\u1ECDc: ${subjectName} | L\u1EDBp: ${grade} | S\xE1ch tham chi\u1EBFu: ${textbookTitle || "Chu\u1EA9n ch\u01B0\u01A1ng tr\xECnh GDPT 2018 & ki\u1EBFn th\u1EE9c khoa h\u1ECDc ph\u1ED5 th\xF4ng"} | Ph\u1EA1m vi: ${scope || selectedChapters.join(", ") || "Theo \u0111\xFAng ch\u1EE7 \u0111\u1EC1 ch\xEDnh trong t\xE0i li\u1EC7u"}`,
-      partNote ? `PH\u1EA0M VI PH\u1EA6N \u0110ANG CH\u1EA4M: ${partNote}` : "",
-      "",
-      "NGUY\xCAN T\u1EAEC S\u1ED0 1 \u2014 CH\u1EA4M THEO NG\u1EEE C\u1EA2NH TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U (WHOLE-DOCUMENT CONTEXT INHERITANCE):",
-      "- B\u1EAET BU\u1ED8C \u0111\u1ECDc v\xE0 ghi nh\u1EDB TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U t\u1EEB trang \u0111\u1EA7u \u0111\u1EBFn trang cu\u1ED1i nh\u01B0 m\u1ED9t m\u1EA1ch ki\u1EBFn th\u1EE9c th\u1ED1ng nh\u1EA5t tr\u01B0\u1EDBc khi ch\u1EA5m t\u1EEBng ph\u1EA7n.",
-      "- K\u1EBE TH\u1EEAA NG\u1EEE C\u1EA2NH XUY\xCAN SU\u1ED0T T\u1EEA TR\xCAN XU\u1ED0NG D\u01AF\u1EDAI: M\u1ECDi \u0111\u1ECBnh ngh\u0129a, gi\u1EA3 thi\u1EBFt, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng, quy \u01B0\u1EDBc k\xFD hi\u1EC7u, mi\u1EC1n x\xE1c \u0111\u1ECBnh ho\u1EB7c \u0111\u01A1n v\u1ECB \u0111o \u0111\xE3 \u0111\u01B0\u1EE3c n\xEAu \u0111\xFAng \u1EDF B\u1EA4T K\u1EF2 \u0110O\u1EA0N N\xC0O PH\xCDA TR\xCAN (ho\u1EB7c trong ph\u1EA7n gi\u1EA3i th\xEDch chung c\u1EE7a b\xE0i) \u0111\u1EC1u t\u1EF1 \u0111\u1ED9ng c\xF3 hi\u1EC7u l\u1EF1c cho to\xE0n b\u1ED9 c\xE1c \u0111o\u1EA1n, c\xF4ng th\u1EE9c, v\xED d\u1EE5 v\xE0 h\u1EC7 qu\u1EA3 li\xEAn quan \u1EDF ph\xEDa d\u01B0\u1EDBi.",
-      "- C\u1EA4M CHIA C\u1EAET QU\xC1 NH\u1ECE G\xC2Y B\u1EAET L\u1ED6I OAN: N\u1EBFu ph\u1EA7n tr\xEAn \u0111\xE3 n\xEAu \u0111\xFAng \u0111\u1ECBnh ngh\u0129a/\u0111i\u1EC1u ki\u1EC7n/\u0111\u01A1n v\u1ECB, c\xF2n ph\u1EA7n d\u01B0\u1EDBi \xE1p d\u1EE5ng ho\u1EB7c ti\u1EBFp n\u1ED1i m\u1EA1ch \u0111\xF3 m\xE0 kh\xF4ng nh\u1EAFc l\u1EA1i c\xE2u ch\u1EEF \u0111\xE3 n\xF3i \u1EDF tr\xEAn \u2192 TUY\u1EC6T \u0110\u1ED0I KH\xD4NG \u0111\u01B0\u1EE3c b\xE1o sai (INCORRECT) ho\u1EB7c thi\u1EBFu (PARTIALLY_CORRECT / MISSING). H\xE3y ch\u1EA5m CORRECT cho ph\u1EA7n d\u01B0\u1EDBi n\u1EBFu b\u1EA3n ch\u1EA5t khoa h\u1ECDc \u0111\xFAng trong ng\u1EEF c\u1EA3nh chung.",
-      "- Gom c\xE1c c\xE2u li\xEAn k\u1EBFt ch\u1EB7t ch\u1EBD trong c\xF9ng m\u1ED9t \xFD/lu\u1EADn \u0111i\u1EC3m (v\xED d\u1EE5: c\xE2u d\u1EABn + c\xF4ng th\u1EE9c + \u0111i\u1EC1u ki\u1EC7n/ch\xFA th\xEDch \u0111i k\xE8m) theo c\u1EE5m ng\u1EEF c\u1EA3nh h\u1EE3p l\xFD, kh\xF4ng x\xE9 l\u1EBB t\u1EEBng d\xF2ng r\u1EDDi r\u1EA1c l\xE0m m\u1EA5t m\u1ED1i li\xEAn h\u1EC7 ng\u1EEF ngh\u0129a.",
-      "",
-      "NGUY\xCAN T\u1EAEC S\u1ED0 2 \u2014 CH\u1ED0NG CH\u1EA4M D\u1EC4 D\xC3I (ANTI-LENIENCY) V\u1EDAI L\u1ED6I SAI TH\u1EF0C S\u1EF0:",
-      "- KH\xD4NG BAO GI\u1EDC m\u1EB7c \u0111\u1ECBnh n\u1ED9i dung h\u1ECDc sinh l\xE0 CORRECT. Ph\u1EA3i t\u1EF1 ki\u1EC3m ch\u1EE9ng l\u1EA1i t\u1EEBng \u0111\u1ECBnh ngh\u0129a, t\xEDnh ch\u1EA5t, quan h\u1EC7, c\xF4ng th\u1EE9c, ph\xE9p to\xE1n, \u0111\u01A1n v\u1ECB, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng v\xE0 suy lu\u1EADn d\u1EF1a tr\xEAn ki\u1EBFn th\u1EE9c khoa h\u1ECDc chu\u1EA9n x\xE1c.",
-      "- N\u1EBFu x\xE9t tr\xEAn TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U m\xE0 h\u1ECDc sinh ho\xE0n to\xE0n KH\xD4NG n\xEAu \u0111\u01A1n v\u1ECB b\u1EAFt bu\u1ED9c, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng ho\u1EB7c gi\u1EA3i th\xEDch k\xFD hi\u1EC7u \u1EDF b\u1EA5t k\u1EF3 \u0111\xE2u \u2192 \u0111\xE1nh PARTIALLY_CORRECT.",
-      '- C\u1EA4M h\u1EA1 nh\u1EB9 l\u1ED7i sai ki\u1EBFn th\u1EE9c/sai c\xF4ng th\u1EE9c th\u1EF1c s\u1EF1 (v\xED d\u1EE5 "s = v + t", "t\u1ED1c \u0111\u1ED9 thay \u0111\u1ED5i" trong chuy\u1EC3n \u0111\u1ED9ng th\u1EB3ng \u0111\u1EC1u, "t\u1EC9 l\u1EC7 ngh\u1ECBch", sai nguy\xEAn t\u1EAFc b\u1ED5 sung A-U trong DNA) xu\u1ED1ng PARTIALLY_CORRECT hay CORRECT.',
-      '- KH\xD4NG suy \u0111o\xE1n c\xE1c v\xF9ng c\xF3 k\xFD hi\u1EC7u "[KH\xD4NG NH\xCCN R\xD5]" ho\u1EB7c ch\u1EEF OCR qu\xE1 m\u1EDD \u0111\u1EC3 \xE9p ch\u1EA5m CORRECT/INCORRECT \u2014 h\xE3y g\u1EAFn OCR_UNCERTAIN cho \u0111o\u1EA1n m\u1EDD \u0111\xF3, \u0111\u1ED3ng th\u1EDDi V\u1EAAN ch\u1EA5m nghi\xEAm t\xFAc c\xE1c \u0111o\u1EA1n \u0111\u1ECDc r\xF5 kh\xE1c trong c\xF9ng b\xE0i.',
-      "",
-      "NGU\u1ED2N C\u0102N C\u1EE8 \u0110\u1ED0I CHI\u1EBEU:",
-      hasIndexedTextbookChunks ? "- \u01AFu ti\xEAn \u0111\u1ED1i chi\u1EBFu tr\u1EF1c ti\u1EBFp c\xE1c \u0111o\u1EA1n tr\xEDch SGK b\xEAn d\u01B0\u1EDBi v\xE0 ch\u1EC9 g\u1EAFn matchedChunkId, matchedPage khi tr\xEDch \u0111\xFAng t\u1EEB \u0111o\u1EA1n tr\xEDch SGK c\xF3 th\u1EADt b\xEAn d\u01B0\u1EDBi. V\u1EDBi ki\u1EBFn th\u1EE9c khoa h\u1ECDc ph\u1ED5 th\xF4ng chu\u1EA9n GDPT 2018 ngo\xE0i \u0111o\u1EA1n tr\xEDch, v\u1EABn ki\u1EC3m \u0111\u1ECBnh d\u1EE9t kho\xE1t theo khoa h\u1ECDc ph\u1ED5 th\xF4ng nh\u01B0ng KH\xD4NG b\u1ECBa matchedPage." : '- Hi\u1EC7n ch\u01B0a c\xF3 \u0111o\u1EA1n tr\xEDch SGK trong kho cho b\xE0i n\xE0y. B\u1EAET BU\u1ED8C d\xF9ng chu\u1EA9n ki\u1EBFn th\u1EE9c khoa h\u1ECDc ch\xEDnh th\u1ED1ng v\xE0 ch\u01B0\u01A1ng tr\xECnh GDPT 2018 c\u1EE7a B\u1ED9 GD&\u0110T \u0111\u1EC3 ki\u1EC3m \u0111\u1ECBnh d\u1EE9t kho\xE1t m\u1ECDi \u0111\u1ECBnh ngh\u0129a, \u0111\u1ECBnh lu\u1EADt, c\xF4ng th\u1EE9c, t\xEDnh ch\u1EA5t v\xE0 \u0111\u01A1n v\u1ECB \u0111o. TUY\u1EC6T \u0110\u1ED0I KH\xD4NG \u0111\xE1nh UNVERIFIED cho l\u1ED7i sai ki\u1EBFn th\u1EE9c/c\xF4ng th\u1EE9c ph\u1ED5 th\xF4ng r\xF5 r\xE0ng (v\xED d\u1EE5: "t\u1ED1c \u0111\u1ED9 thay \u0111\u1ED5i" trong chuy\u1EC3n \u0111\u1ED9ng th\u1EB3ng \u0111\u1EC1u, "t\u1EC9 l\u1EC7 ngh\u1ECBch", "s = v + t"), v\xE0 KH\xD4NG b\u1ECBa matchedPage/matchedChunkId.',
-      "",
-      "QUY TR\xCCNH KI\u1EC2M \u0110\u1ECANH 4 L\u1EDAP B\u1EAET BU\u1ED8C:",
-      "L\u1EDAP 1 \u2014 T\xC1CH M\u1EC6NH \u0110\u1EC0 THEO C\u1EE4M NG\u1EEE C\u1EA2NH H\u1EE2P L\xDD & C\u1EA4M CH\u1EA4M TI\xCAU \u0110\u1EC0 D\u1EAAN NH\u1EACP:",
-      "- T\xE1ch t\xE0i li\u1EC7u h\u1ECDc sinh th\xE0nh c\xE1c \u0111\u01A1n v\u1ECB ki\u1EBFn th\u1EE9c ho\xE0n ch\u1EC9nh theo ng\u1EEF c\u1EA3nh (kh\xF4ng x\xE9 l\u1EBB v\u1EE5n v\u1EB7t t\u1EEBng m\u1EA3nh c\xE2u khi ch\xFAng thu\u1ED9c c\xF9ng m\u1ED9t \u0111\u1ECBnh ngh\u0129a/l\u1EADp lu\u1EADn, v\xE0 c\u0169ng kh\xF4ng g\u1ED9p nhi\u1EC1u l\u1ED7i sai kh\xE1c nhau v\xE0o chung 1 claim). G\u1EAFn \u0111\xFAng blockId t\u1EEB [blockId=...].",
-      '- TUY\u1EC6T \u0110\u1ED0I KH\xD4NG t\u1EA1o claim \u0111\u1ED9c l\u1EADp cho d\xF2ng nh\xE3n d\u1EABn nh\u1EADp / ti\xEAu \u0111\u1EC1 ng\u1EAFn k\u1EBFt th\xFAc b\u1EB1ng d\u1EA5u hai ch\u1EA5m (v\xED d\u1EE5: "C\xF4ng th\u1EE9c t\xEDnh qu\xE3ng \u0111\u01B0\u1EDDng:", "Ph\u01B0\u01A1ng tr\xECnh chuy\u1EC3n \u0111\u1ED9ng th\u1EB3ng \u0111\u1EC1u:", "Trong \u0111\xF3:", "\u0110\u1ECBnh ngh\u0129a:"). H\xE3y gi\u1EEF nh\xE3n d\u1EABn nh\u1EADp g\u1EAFn li\u1EC1n v\u1EDBi c\xF4ng th\u1EE9c ho\u1EB7c n\u1ED9i dung ph\xEDa sau th\xE0nh 1 claim duy nh\u1EA5t \u0111\u1EC3 kh\xF4ng b\u01A1m \u0111i\u1EC3m \u1EA3o.',
-      '- Soi k\u1EF9 m\u1ECDi t\u1EEB kh\xF3a b\u1EA3n ch\u1EA5t: "kh\xF4ng \u0111\u1ED5i" vs "thay \u0111\u1ED5i", "t\u1EC9 l\u1EC7 thu\u1EADn" vs "t\u1EC9 l\u1EC7 ngh\u1ECBch", "t\u0103ng" vs "gi\u1EA3m", "c\xF9ng chi\u1EC1u" vs "ng\u01B0\u1EE3c chi\u1EC1u", "b\u1EA3o to\xE0n" vs "kh\xF4ng b\u1EA3o to\xE0n", mi\u1EC1n x\xE1c \u0111\u1ECBnh, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng, nguy\xEAn nh\xE2n \u2013 h\u1EC7 qu\u1EA3.',
-      "- Ch\u1EA5p nh\u1EADn c\xE1ch di\u1EC5n \u0111\u1EA1t t\u01B0\u01A1ng \u0111\u01B0\u01A1ng n\u1EBFu \u0111\xFAng b\u1EA3n ch\u1EA5t khoa h\u1ECDc; kh\xF4ng b\u1EAFt b\u1EBB l\u1ED7i ch\xEDnh t\u1EA3 v\u1EB7t n\u1EBFu kh\xF4ng l\xE0m sai ngh\u0129a h\u1ECDc thu\u1EADt.",
-      "",
-      "L\u1EDAP 2 \u2014 SOI T\u1EEANG C\xD4NG TH\u1EE8C, PH\xC9P TO\xC1N & TR\xCDCH NGUY\xCAN V\u0102N errorSpan (C\u1EA4M S\u1EECA B\u1EA2N G\u1ED0C):",
-      '- NGUY\xCAN T\u1EAEC B\u1EA4T DI B\u1EA4T D\u1ECACH: "sourceText" v\xE0 "errorSpan" B\u1EAET BU\u1ED8C ph\u1EA3i l\xE0 b\u1EA3n SAO CH\xC9P NGUY\xCAN V\u0102N 100% t\u1EEB b\xE0i l\xE0m h\u1ECDc sinh \u2014 C\u1EA4M t\u1EF1 s\u1EEDa ch\u1EEF, s\u1EEDa c\xF4ng th\u1EE9c, \u0111\u1ED5i d\u1EA5u hay \u0111i\u1EC1n \u0111\xE1p \xE1n \u0111\xFAng v\xE0o errorSpan! V\xED d\u1EE5: n\u1EBFu h\u1ECDc sinh vi\u1EBFt "s = v + t", th\xEC errorSpan PH\u1EA2I l\xE0 "s = v + t" (TUY\u1EC6T \u0110\u1ED0I KH\xD4NG vi\u1EBFt "s = v.t" trong errorSpan). Ph\u1EA7n s\u1EEDa \u0111\xFAng ch\u1EC9 ghi \u1EDF "shortFix" v\xE0 "suggestedFix".',
-      "- Ki\u1EC3m tra t\u1EEBng d\u1EA5u ph\xE9p to\xE1n (+, -, \xD7, ., /, ^), d\u1EA5u \xE2m/d\u01B0\u01A1ng, h\u1EC7 s\u1ED1, ch\u1EC9 s\u1ED1 d\u01B0\u1EDBi/tr\xEAn, c\xE2n b\u1EB1ng ph\u01B0\u01A1ng tr\xECnh h\xF3a h\u1ECDc, th\u1EE9 nguy\xEAn v\u1EADt l\xFD/to\xE1n h\u1ECDc (v\xED d\u1EE5: v [m/s] kh\xF4ng th\u1EC3 c\u1ED9ng v\u1EDBi t [s] trong s = v + t; c\xF4ng th\u1EE9c \u0111\xFAng ph\u1EA3i l\xE0 s = v.t).",
-      "- V\u1EDBi M\u1ECCI claim INCORRECT ho\u1EB7c PARTIALLY_CORRECT:",
-      '  + B\u1EAET BU\u1ED8C \u0111i\u1EC1n "errorSpan" l\xE0 chu\u1ED7i con NGUY\xCAN V\u0102N ng\u1EAFn g\u1ECDn, ch\xEDnh x\xE1c c\u1EE7a ph\u1EA7n b\u1ECB sai/thi\u1EBFu trong block t\u01B0\u01A1ng \u1EE9ng.',
-      '  + N\u1EBFu c\u1EE5m t\u1EEB l\u1ED7i c\xF3 th\u1EC3 l\u1EB7p l\u1EA1i nhi\u1EC1u l\u1EA7n trong c\xF9ng \u0111o\u1EA1n, B\u1EAET BU\u1ED8C \u0111i\u1EC1n th\xEAm "contextBefore" v\xE0 "contextAfter" (5\u201320 k\xFD t\u1EF1 nguy\xEAn v\u0103n ngay tr\u01B0\u1EDBc/sau errorSpan) \u0111\u1EC3 \u0111\u1ECBnh v\u1ECB ch\xEDnh x\xE1c 100%.',
-      '  + B\u1EAET BU\u1ED8C \u0111i\u1EC1n "shortFix" (1 c\xE2u ng\u1EAFn g\u1ECDn, tr\u1EF1c di\u1EC7n c\xE1ch s\u1EEDa chu\u1EA9n, t\u1ED1i \u0111a 15\u201320 t\u1EEB).',
-      "",
-      "L\u1EDAP 3 \u2014 KI\u1EC2M TRA CH\xDA TH\xCDCH K\xDD HI\u1EC6U, \u0110\u01A0N V\u1ECA & \u0110I\u1EC0U KI\u1EC6N TRONG TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U:",
-      "- V\u1EDBi M\u1ECCI c\xF4ng th\u1EE9c xu\u1EA5t hi\u1EC7n trong b\xE0i (s = v.t, x = x0 + v.t, F = m.a, ...), \u0111\u1ED1i chi\u1EBFu bi\u1EBFn s\u1ED1/k\xFD hi\u1EC7u v\u1EDBi ph\u1EA7n gi\u1EA3i th\xEDch v\xE0 \u0111\u01A1n v\u1ECB trong TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U (k\u1EC3 c\u1EA3 c\xE1c \u0111o\u1EA1n tr\u01B0\u1EDBc ho\u1EB7c sau).",
-      "- Ch\u1EC9 \u0111\xE1nh PARTIALLY_CORRECT khi bi\u1EBFn s\u1ED1/\u0111\u01A1n v\u1ECB/\u0111i\u1EC1u ki\u1EC7n th\u1EF1c s\u1EF1 b\u1ECB thi\u1EBFu tr\xEAn to\xE0n b\xE0i; n\u1EBFu \u0111\xE3 \u0111\u01B0\u1EE3c gi\u1EA3i th\xEDch \u1EDF \u0111o\u1EA1n kh\xE1c trong c\xF9ng b\xE0i l\xE0m th\xEC c\xF4ng th\u1EE9c \u0111\u01B0\u1EE3c k\u1EBF th\u1EEBa \u0111\u1EA7y \u0111\u1EE7 ng\u1EEF c\u1EA3nh \u0111\xF3.",
-      "",
-      "L\u1EDAP 4 \u2014 RANH GI\u1EDAI TR\u1EA0NG TH\xC1I CH\u1EB6T CH\u1EBC & T\u1EF0 KI\u1EC2M CH\xC9O NH\u1EA4T QU\xC1N:",
-      "- CORRECT: \u0110\xFAng b\u1EA3n ch\u1EA5t ki\u1EBFn th\u1EE9c, \u0111\xFAng c\xF4ng th\u1EE9c/ph\xE9p to\xE1n/l\u1EADp lu\u1EADn, \u0111\u1EA7y \u0111\u1EE7 \u0111\u01A1n v\u1ECB & \u0111i\u1EC1u ki\u1EC7n b\u1EAFt bu\u1ED9c khi x\xE9t trong ng\u1EEF c\u1EA3nh to\xE0n b\xE0i.",
-      "- INCORRECT: Sai b\u1EA3n ch\u1EA5t ki\u1EBFn th\u1EE9c, sai quan h\u1EC7, sai c\xF4ng th\u1EE9c/ph\xE9p to\xE1n/d\u1EA5u/\u0111\u1ECBnh lu\u1EADt, sai ph\u01B0\u01A1ng tr\xECnh ho\u1EB7c sai b\u01B0\u1EDBc suy lu\u1EADn.",
-      "- PARTIALLY_CORRECT: \xDD c\u1ED1t l\xF5i \u0111\xFAng nh\u01B0ng thi\u1EBFu \u0111\u01A1n v\u1ECB, thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng, thi\u1EBFu mi\u1EC1n x\xE1c \u0111\u1ECBnh, thi\u1EBFu gi\u1EA3i th\xEDch bi\u1EBFn s\u1ED1 m\xE0 to\xE0n b\u1ED9 t\xE0i li\u1EC7u ch\u01B0a n\xEAu \u1EDF \u0111\xE2u.",
-      rubricMode === "unscoped" ? "- MISSING: KH\xD4NG t\u1EF1 b\u1ECBa claim MISSING khi kh\xF4ng c\xF3 \u0111\u1EC1 b\xE0i hay ph\u1EA1m vi rubric c\u1ED1 \u0111\u1ECBnh y\xEAu c\u1EA7u." : "- MISSING: CH\u1EC8 d\xF9ng khi thi\u1EBFu h\u1EB3n m\u1ED9t \xFD/y\xEAu c\u1EA7u b\u1EAFt bu\u1ED9c theo ph\u1EA1m vi ho\u1EB7c rubric \u0111\xE3 cho m\xE0 to\xE0n b\xE0i ch\u01B0a tr\xECnh b\xE0y \u1EDF \u0111\xE2u; KH\xD4NG t\u1EA1o errorSpan gi\u1EA3 cho MISSING.",
-      "- UNVERIFIED / AMBIGUOUS: CH\u1EC8 d\xF9ng khi m\u1EC7nh \u0111\u1EC1 th\u1EF1c s\u1EF1 m\u01A1 h\u1ED3 ho\u1EB7c kh\xF4ng \u0111\u1EE7 ng\u1EEF c\u1EA3nh x\xE1c minh. C\u1EA4M d\xF9ng cho ki\u1EBFn th\u1EE9c/c\xF4ng th\u1EE9c ph\u1ED5 th\xF4ng c\u01A1 b\u1EA3n.",
-      hasLowConfidenceOcrBlock ? '- OCR_UNCERTAIN: D\xF9ng khi \u0111o\u1EA1n ch\u1EE9a "[KH\xD4NG NH\xCCN R\xD5]" ho\u1EB7c ch\u1EEF OCR qu\xE1 m\u1EDD/\u0111\u1ED9 tin c\u1EADy < 0.65 \u2014 kh\xF4ng \u0111o\xE1n b\u1EEBa.' : '- OCR_UNCERTAIN: CH\u1EC8 d\xF9ng khi c\xF2n d\u1EA5u "[KH\xD4NG NH\xCCN R\xD5]" ho\u1EB7c m\u1EA5t k\xFD t\u1EF1 kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c ngh\u0129a.',
-      "- OUT_OF_SCOPE: N\u1ED9i dung ho\xE0n to\xE0n l\u1EA1c \u0111\u1EC1 ngo\xE0i m\xF4n h\u1ECDc.",
-      "- KI\u1EC2M TRA CH\xC9O NH\u1EA4T QU\xC1N: N\u1EBFu explanation n\xEAu l\u1ED7i sai \u2192 evaluationStatus B\u1EAET BU\u1ED8C l\xE0 INCORRECT. N\u1EBFu explanation n\xEAu thi\u1EBFu \u0111\u01A1n v\u1ECB/k\xFD hi\u1EC7u/\u0111i\u1EC1u ki\u1EC7n (ch\u01B0a c\xF3 \u1EDF to\xE0n b\xE0i) \u2192 evaluationStatus B\u1EAET BU\u1ED8C l\xE0 PARTIALLY_CORRECT. C\u1EA4M gi\u1EA3i th\xEDch ch\u1EC9 l\u1ED7i m\xE0 l\u1EA1i g\u1EAFn CORRECT.",
-      "- G\xE1n importanceWeight: 3 (\u0111\u1ECBnh ngh\u0129a/\u0111\u1ECBnh lu\u1EADt/c\xF4ng th\u1EE9c c\u1ED1t l\xF5i), 2 (ch\xFA th\xEDch k\xFD hi\u1EC7u/\u0111\u01A1n v\u1ECB/\u0111i\u1EC1u ki\u1EC7n), 1 (v\xED d\u1EE5/chi ti\u1EBFt ph\u1EE5).",
-      coverageInstruction,
-      "- Tuy\u1EC7t \u0111\u1ED1i KH\xD4NG b\u1ECBa URL, t\xEAn s\xE1ch, hay s\u1ED1 trang SGK n\u1EBFu kh\xF4ng c\xF3 trong \u0111o\u1EA1n tr\xEDch SGK th\u1EADt b\xEAn d\u01B0\u1EDBi.",
-      "- Vi\u1EBFt s\xFAc t\xEDch, \u0111i th\u1EB3ng v\xE0o b\u1EA3n ch\u1EA5t (shortFix 1 d\xF2ng ng\u1EAFn; explanation/correctKnowledge/suggestedFix t\u1ED1i \u0111a 2-3 c\xE2u; weaknesses t\u1ED1i \u0111a 10 \xFD; strengths t\u1ED1i \u0111a 5 \xFD; suggestions t\u1ED1i \u0111a 5 \xFD).",
-      "",
-      rubricSection,
-      "=== T\xC0I LI\u1EC6U C\u1EE6A H\u1ECCC SINH (\u0110\u1ECCC TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH T\u1EEA TR\xCAN XU\u1ED0NG D\u01AF\u1EDAI) ===",
-      studentBodyText,
-      "",
-      "=== \u0110O\u1EA0N TR\xCDCH S\xC1CH GI\xC1O KHOA THAM CHI\u1EBEU ===",
-      textbookSlice
-    ].filter((line) => line !== void 0).join("\n");
+    const coverageInstruction = rubricMode === "fixed_textbook_rubric" ? `- \u0110\xC1NH GI\xC1 \u0110\u1ED8 \u0110\u1EA6Y \u0110\u1EE6 (coverageItems): B\u1EAET BU\u1ED8C ch\u1EA5m \u0111\u1EE7 T\u1EA4T C\u1EA2 ${fixedRubric.criteria.length} ti\xEAu ch\xED KT01..KT${String(fixedRubric.criteria.length).padStart(2, "0")} t\u1EEB b\u1EA3ng Rubric c\u1ED1 \u0111\u1ECBnh b\xEAn d\u01B0\u1EDBi. Ghi \u0111\xFAng tr\u01B0\u1EDDng "criterionId", gi\u1EEF nguy\xEAn "importanceWeight" c\u1EE7a rubric, tr\xEDch d\u1EABn \u0111\xFAng "matchedChunkId" & "referenceExcerpt". KH\xD4NG gi\u1EDBi h\u1EA1n 10 \xFD v\xE0 KH\xD4NG b\u1ECF s\xF3t ti\xEAu ch\xED n\xE0o.` : rubricMode === "scope_guided" ? "- \u0110\xC1NH GI\xC1 \u0110\u1ED8 \u0110\u1EA6Y \u0110\u1EE6 (coverageItems): \u0110\xE1nh gi\xE1 c\xE1c \xFD tr\u1ECDng t\xE2m theo ph\u1EA1m vi ch\u01B0\u01A1ng/m\u1EE5c trong b\xE0i, ph\xE2n lo\u1EA1i r\xF5 COVERED / PARTIALLY_COVERED / MISSING." : '- Kh\xF4ng c\xF3 rubric SGK c\u1ED1 \u0111\u1ECBnh: v\u1EABn B\u1EAET BU\u1ED8C ghi nh\u1EADn trong "claims" (tr\u1EA1ng th\xE1i PARTIALLY_CORRECT) v\xE0 "coverageItems" (PARTIALLY_COVERED/MISSING) m\u1ECDi \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng c\u1ED1t l\xF5i, tr\u01B0\u1EDDng h\u1EE3p bi\xEAn ho\u1EB7c quy t\u1EAFc tr\u1ECDng t\xE2m b\u1ECB b\u1ECF s\xF3t xuy\xEAn su\u1ED1t to\xE0n b\xE0i.';
+    const buildGradingPrompt = (studentBodyText, promptOpts) => {
+      const partNote = promptOpts?.partNote;
+      const readOnlyContext = (promptOpts?.readOnlyContext || "").trim();
+      const assignedBlockIds = promptOpts?.assignedBlockIds || [];
+      const effectiveTextbook = promptOpts?.clusterTextbookSlice ?? textbookSlice;
+      const isScopedCluster = assignedBlockIds.length > 0;
+      return [
+        "VAI TR\xD2: Chuy\xEAn gia ph\u1EA3n bi\u1EC7n & ki\u1EC3m \u0111\u1ECBnh ki\u1EBFn th\u1EE9c THPT Vi\u1EC7t Nam (StudyCheck AI).",
+        "NGUY\xCAN T\u1EAEC T\u1ED0I TH\u01AF\u1EE2NG \u2014 CH\u1ED0NG C\u1EA2 N\u1EC2: B\xE0i vi\u1EBFt c\xF3 th\u1EC3 tr\xECnh b\xE0y r\u1EA5t m\u01B0\u1EE3t m\xE0 nh\u01B0ng v\u1EABn ch\u1EE9a l\u1ED7i sai ng\u1EA7m ho\u1EB7c b\u1ECF s\xF3t \u0111i\u1EC1u ki\u1EC7n quan tr\u1ECDng. TUY\u1EC6T \u0110\u1ED0I KH\xD4NG \u0111\u1ECDc l\u01B0\u1EDBt r\u1ED3i g\u1EAFn CORRECT h\xE0ng lo\u1EA1t. Tr\u01B0\u1EDBc khi ch\u1EA5m CORRECT cho B\u1EA4T K\u1EF2 m\u1EC7nh \u0111\u1EC1 n\xE0o, B\u1EAET BU\u1ED8C t\u1EF1 ki\u1EC3m ng\u01B0\u1EE3c \u0111\u1ED9c l\u1EADp 5 tr\u1EE5c:",
+        "  (a) C\xF4ng th\u1EE9c, bi\u1EC3u th\u1EE9c & ph\xE9p to\xE1n: ki\u1EC3m tra t\u1EEBng d\u1EA5u (+/-), h\u1EC7 s\u1ED1, s\u1ED1 m\u0169, h\xE0m l\u01B0\u1EE3ng gi\xE1c (sin/cos/tan), l\u01B0\u1EE3ng t\u1EEB (\u2200/\u2203), chi\u1EC1u b\u1EA5t \u0111\u1EB3ng th\u1EE9c, th\u1EE9 t\u1EF1 ph\xE9p to\xE1n, c\xE2n b\u1EB1ng ph\u01B0\u01A1ng tr\xECnh h\xF3a h\u1ECDc/v\u1EADt l\xED v\xE0 quy t\u1EAFc x\xE9t d\u1EA5u.",
+        "  (b) \u0110\u01A1n v\u1ECB \u0111o, quy \u0111\u1ED5i & v\xED d\u1EE5 t\xEDnh to\xE1n: ki\u1EC3m tra chu\u1EA9n \u0111\u01A1n v\u1ECB SI/th\u1EE9 nguy\xEAn, h\u1EC7 s\u1ED1 quy \u0111\u1ED5i \u0111\u01A1n v\u1ECB & h\u1EC7 \u0111\u1EBFm, t\u1EF1 t\xEDnh l\u1EA1i t\u1EEBng ph\xE9p \u0111\u1ED5i v\xE0 t\u1EEBng b\u01B0\u1EDBc gi\u1EA3i trong v\xED d\u1EE5 minh h\u1ECDa.",
+        "  (c) \u0110\u1ECBnh ngh\u0129a, \u0111\u1ECBnh lu\u1EADt, c\u01A1 ch\u1EBF & c\xFA ph\xE1p: ki\u1EC3m tra t\xEDnh \u0111\xFAng b\u1EA3n ch\u1EA5t c\u1EE7a kh\xE1i ni\u1EC7m, \u0111\u1ED1i t\u01B0\u1EE3ng ch\u1ECBu t\xE1c d\u1EE5ng l\u1EF1c/t\u01B0\u01A1ng t\xE1c, quan h\u1EC7 nh\xE2n qu\u1EA3/t\u1EC9 l\u1EC7 (thu\u1EADn/ngh\u1ECBch, c\xF9ng/ng\u01B0\u1EE3c chi\u1EC1u), giao th\u1EE9c/chu\u1EA9n k\u1EF9 thu\u1EADt v\xE0 quy t\u1EAFc c\xFA ph\xE1p/ch\u1EC9 s\u1ED1/bi\xEAn trong l\u1EADp tr\xECnh.",
+        "  (d) \u0110i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng & tr\u01B0\u1EDDng h\u1EE3p bi\xEAn (X\xC9T TR\xCAN TO\xC0N B\xC0I): n\u1EBFu m\u1ED9t \u0111\u1ECBnh ngh\u0129a, \u0111\u1ECBnh lu\u1EADt, c\xF4ng th\u1EE9c, ph\u01B0\u01A1ng ph\xE1p ho\u1EB7c c\u1EA5u tr\xFAc thu\u1EADt to\xE1n b\u1ECF s\xF3t \u0111i\u1EC1u ki\u1EC7n t\u1ED3n t\u1EA1i/\xE1p d\u1EE5ng b\u1EAFt bu\u1ED9c (vd: m\u1EABu/h\u1EC7 s\u1ED1 kh\xE1c 0, \u0111i\u1EC1u ki\u1EC7n l\xED t\u01B0\u1EDFng/b\u1ECF qua ma s\xE1t, chi\u1EC1u vect\u01A1, tr\u01B0\u1EDDng h\u1EE3p bi\xEAn, \u0111i\u1EC1u ki\u1EC7n d\u1EEBng, quy t\u1EAFc nh\u1EDB ho\u1EB7c y\u1EBFu t\u1ED1 c\u1ED1t l\xF5i c\u1EE7a ch\u1EE7 \u0111\u1EC1) m\xE0 TO\xC0N B\u1ED8 B\xC0I KH\xD4NG N\xCAU \u2192 B\u1EAET BU\u1ED8C \u0111\xE1nh PARTIALLY_CORRECT.",
+        '  (e) Ng\u1EEF c\u1EA3nh xuy\xEAn trang: CH\u1EC8 mi\u1EC5n l\u1ED7i thi\u1EBFu n\u1EBFu \u0111i\u1EC1u ki\u1EC7n/\u0111\u01A1n v\u1ECB \u0111\xF3 TH\u1EF0C S\u1EF0 \u0110\xC3 C\xD3 \u1EDF \u0111o\u1EA1n kh\xE1c trong b\xE0i ho\u1EB7c trong "NG\u1EEE C\u1EA2NH TO\xC0N B\xC0I (CH\u1EC8 \u0110\u1ECCC)". Kh\xF4ng t\u1EA1o claim ri\xEAng cho ti\xEAu \u0111\u1EC1/nh\xE3n ng\u1EAFn k\u1EBFt th\xFAc b\u1EB1ng ":".',
+        "",
+        "QUY T\u1EAEC TR\u1EA0NG TH\xC1I & NGUY\xCAN V\u0102N:",
+        "- INCORRECT: Sai ki\u1EBFn th\u1EE9c, sai c\xF4ng th\u1EE9c, sai d\u1EA5u/h\u1EC7 s\u1ED1/\u0111\u01A1n v\u1ECB, ng\u01B0\u1EE3c \u0111\u1ECBnh ngh\u0129a/quy t\u1EAFc, t\xEDnh sai v\xED d\u1EE5. B\u1EAET BU\u1ED8C g\u1EAFn INCORRECT (c\u1EA5m h\u1EA1 nh\u1EB9).",
+        "- PARTIALLY_CORRECT: \xDD ch\xEDnh \u0111\xFAng nh\u01B0ng thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng c\u1ED1t l\xF5i, thi\u1EBFu tr\u01B0\u1EDDng h\u1EE3p quan tr\u1ECDng, thi\u1EBFu ph\u01B0\u01A1ng/chi\u1EC1u ho\u1EB7c thi\u1EBFu quy t\u1EAFc tr\u1ECDng t\xE2m tr\xEAn to\xE0n b\u1ED9 b\xE0i.",
+        "- CORRECT: \u0110\xE3 t\u1EF1 ki\u1EC3m ng\u01B0\u1EE3c \u0111\u1EE7 5 tr\u1EE5c (a\u2013e), \u0111\xFAng b\u1EA3n ch\u1EA5t v\xE0 \u0111\u1EE7 \u0111i\u1EC1u ki\u1EC7n x\xE9t tr\xEAn to\xE0n b\xE0i.",
+        rubricMode === "unscoped" ? "- MISSING: Ch\u1EC9 d\xF9ng khi m\u1ED9t m\u1EE5c l\xFD thuy\u1EBFt trong b\xE0i b\u1ECF s\xF3t ho\xE0n to\xE0n quy t\u1EAFc/c\xF4ng th\u1EE9c n\u1EC1n t\u1EA3ng \u0111i k\xE8m; kh\xF4ng b\u1ECBa y\xEAu c\u1EA7u ngo\xE0i ph\u1EA1m vi b\xE0i." : "- MISSING: D\xF9ng khi thi\u1EBFu h\u1EB3n y\xEAu c\u1EA7u b\u1EAFt bu\u1ED9c c\u1EE7a rubric/ph\u1EA1m vi tr\xEAn to\xE0n b\xE0i; kh\xF4ng t\u1EA1o errorSpan gi\u1EA3.",
+        hasLowConfidenceOcrBlock ? '- OCR_UNCERTAIN: D\xF9ng cho \u0111o\u1EA1n ch\u1EE9a "[KH\xD4NG NH\xCCN R\xD5]" ho\u1EB7c ocrConf < 0.65 (kh\xF4ng \u0111o\xE1n b\u1EEBa); v\u1EABn ch\u1EA5m nghi\xEAm t\xFAc c\xE1c \u0111o\u1EA1n r\xF5.' : '- OCR_UNCERTAIN: Ch\u1EC9 d\xF9ng khi c\xF3 "[KH\xD4NG NH\xCCN R\xD5]" ho\u1EB7c m\u1EA5t k\xFD t\u1EF1 kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c.',
+        "- UNVERIFIED/AMBIGUOUS: C\u1EA4M d\xF9ng cho ki\u1EBFn th\u1EE9c ph\u1ED5 th\xF4ng r\xF5 r\xE0ng. OUT_OF_SCOPE: L\u1EA1c \u0111\u1EC1 ngo\xE0i m\xF4n.",
+        '- NGUY\xCAN V\u0102N 100%: "sourceText" v\xE0 "errorSpan" PH\u1EA2I sao ch\xE9p nguy\xEAn v\u0103n t\u1EEB b\xE0i h\u1ECDc sinh \u2014 C\u1EA4M s\u1EEDa ch\u1EEF hay \u0111i\u1EC1n \u0111\xE1p \xE1n \u0111\xFAng v\xE0o errorSpan. M\u1ECDi claim INCORRECT/PARTIALLY_CORRECT b\u1EAFt bu\u1ED9c c\xF3 errorSpan nguy\xEAn v\u0103n + shortFix (\u226418 t\u1EEB), th\xEAm contextBefore/contextAfter (5\u201315 k\xFD t\u1EF1) n\u1EBFu c\u1EE5m l\u1EB7p l\u1EA1i.',
+        "- NH\u1EA4T QU\xC1N: N\u1EBFu explanation n\xEAu l\u1ED7i sai \u2192 B\u1EAET BU\u1ED8C INCORRECT; n\xEAu thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n/\xFD tr\xEAn to\xE0n b\xE0i \u2192 PARTIALLY_CORRECT. C\u1EA5m explanation ch\xEA l\u1ED7i/thi\u1EBFu m\xE0 g\u1EAFn CORRECT.",
+        "- importanceWeight: 3 (\u0111\u1ECBnh ngh\u0129a/\u0111\u1ECBnh lu\u1EADt/c\xF4ng th\u1EE9c/quy t\u1EAFc c\u1ED1t l\xF5i), 2 (\u0111i\u1EC1u ki\u1EC7n/\u0111\u01A1n v\u1ECB/tr\u01B0\u1EDDng h\u1EE3p), 1 (v\xED d\u1EE5/\xFD ph\u1EE5).",
+        hasIndexedTextbookChunks ? "- Ch\u1EC9 g\u1EAFn matchedChunkId/matchedPage khi c\xF3 th\u1EADt trong \u0111o\u1EA1n tr\xEDch SGK b\xEAn d\u01B0\u1EDBi; ki\u1EBFn th\u1EE9c GDPT 2018 ngo\xE0i \u0111o\u1EA1n tr\xEDch v\u1EABn ch\u1EA5m d\u1EE9t kho\xE1t nh\u01B0ng kh\xF4ng b\u1ECBa s\u1ED1 trang." : "- Ch\u01B0a c\xF3 \u0111o\u1EA1n tr\xEDch SGK: d\xF9ng chu\u1EA9n GDPT 2018 & khoa h\u1ECDc ph\u1ED5 th\xF4ng \u0111\u1EC3 ch\u1EA5m d\u1EE9t kho\xE1t, kh\xF4ng b\u1ECBa matchedChunkId/matchedPage.",
+        coverageInstruction,
+        "",
+        "T\u1ED0I \u01AFU TOKEN \u0110\u1EA6U RA (B\u1EAET BU\u1ED8C):",
+        "- Tr\u1EA3 JSON n\xE9n h\u1EE3p l\u1EC7, b\u1ECF qua tr\u01B0\u1EDDng r\u1ED7ng/null.",
+        '- V\u1EDBi claim CORRECT: CH\u1EC8 xu\u1EA5t blockId, sourcePage, sourceText (ng\u1EAFn g\u1ECDn \u2264120 k\xFD t\u1EF1), chapter, concept, importanceWeight, evaluationStatus="CORRECT", explanation="\u0110\xFAng chu\u1EA9n.", correctKnowledge="" \u2014 KH\xD4NG xu\u1EA5t errorSpan, shortFix, suggestedFix, contextBefore, contextAfter.',
+        "- V\u1EDBi claim INCORRECT / PARTIALLY_CORRECT / MISSING: \u0111i\u1EC1n \u0110\u1EA6Y \u0110\u1EE6 errorSpan nguy\xEAn v\u0103n, shortFix (\u226418 t\u1EEB), explanation (\u226425 t\u1EEB, ch\u1EC9 th\u1EB3ng ch\u1ED7 sai/thi\u1EBFu), correctKnowledge (\u226430 t\u1EEB).",
+        "- strengths \u22643 \xFD, weaknesses \u22646 \xFD, suggestions \u22644 \xFD (m\u1ED7i \xFD 1 c\xE2u s\xFAc t\xEDch).",
+        "",
+        `TH\xD4NG TIN B\xC0I: M\xF4n: ${subjectName} | L\u1EDBp: ${grade} | S\xE1ch: ${textbookTitle || "Chu\u1EA9n GDPT 2018"} | Ph\u1EA1m vi: ${scope || selectedChapters.join(", ") || "Theo ch\u1EE7 \u0111\u1EC1 b\xE0i l\xE0m"}.`,
+        partNote ? `PH\u1EA0M VI GIAO CH\u1EA4M: ${partNote}` : "",
+        isScopedCluster ? `KH\xD3A PH\u1EA0M VI: CH\u1EC8 t\u1EA1o claims cho \u0111\xFAng c\xE1c blockId [${assignedBlockIds.join(", ")}]. Ph\u1EA7n "NG\u1EEE C\u1EA2NH TO\xC0N B\xC0I (CH\u1EC8 \u0110\u1ECCC)" ch\u1EC9 \u0111\u1EC3 tra c\u1EE9u \u0111i\u1EC1u ki\u1EC7n xuy\xEAn trang \u2014 C\u1EA4M t\u1EA1o claim ngo\xE0i danh s\xE1ch n\xE0y, v\xE0 KH\xD4NG b\u1ECF s\xF3t m\u1EC7nh \u0111\u1EC1/c\xF4ng th\u1EE9c n\xE0o trong ph\u1EA7n \u0111\u01B0\u1EE3c giao.` : "",
+        rubricSection,
+        readOnlyContext ? `=== NG\u1EEE C\u1EA2NH TO\xC0N B\xC0I (CH\u1EC8 \u0110\u1ECCC \u2014 KH\xD4NG CH\u1EA4M) ===
+${readOnlyContext}
+` : "",
+        isScopedCluster ? `=== PH\u1EA6N \u0110\u01AF\u1EE2C GIAO CH\u1EA4M (${partNote || "C\u1EE5m"}) ===` : "=== T\xC0I LI\u1EC6U H\u1ECCC SINH ===",
+        studentBodyText,
+        "",
+        "=== SGK THAM CHI\u1EBEU ===",
+        effectiveTextbook
+      ].filter((line) => line !== void 0 && line !== "").join("\n");
+    };
+    const gradingClusters = buildAdaptiveGradingClusters(pages);
+    const effectiveAdaptivePlan = {
+      ...adaptivePlan,
+      gradeApiCount: gradingClusters.length >= 2 ? 2 : 1,
+      verifyApiCount: 1,
+      scanApiCount: 1
+    };
     const analysisPrompt = buildGradingPrompt(studentSlice);
-    const gradeSchemaHint = '{"claims":[{"blockId":"...","blockIds":["..."],"sourcePage":1,"sourceText":"nguy\xEAn v\u0103n t\u1EEB b\xE0i h\u1ECDc sinh","errorSpan":"c\u1EE5m sai/thi\u1EBFu tr\xEDch nguy\xEAn v\u0103n t\u1EEB b\xE0i","contextBefore":"5-15 k\xFD t\u1EF1 ngay tr\u01B0\u1EDBc errorSpan","contextAfter":"5-15 k\xFD t\u1EF1 ngay sau errorSpan","shortFix":"c\xE2u s\u1EEDa ng\u1EAFn g\u1ECDn 1 d\xF2ng","chapter":"...","concept":"...","importanceWeight":1|2|3,"knowledgeType":"textbook_core|advanced_extension|insufficient_evidence","evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|UNVERIFIED|AMBIGUOUS|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"...","correctKnowledge":"...","suggestedFix":"...","matchedChunkId":"...","matchedExcerpt":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","referenceExcerpt":"...","referencePage":1,"matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","sourceExcerpt":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
-    const adaptiveModeKey = adaptivePlan.gradeApiCount === 2 ? "adaptive_1_2_1_1500w" : "adaptive_1_1_1_1500w";
+    const gradeSchemaHint = '{"claims":[{"blockId":"...","sourcePage":1,"sourceText":"nguy\xEAn v\u0103n t\u1EEB b\xE0i h\u1ECDc sinh","chapter":"...","concept":"...","importanceWeight":1|2|3,"evaluationStatus":"CORRECT|PARTIALLY_CORRECT|INCORRECT|MISSING|OCR_UNCERTAIN|OUT_OF_SCOPE","explanation":"\u0110\xFAng chu\u1EA9n. (n\u1EBFu CORRECT) ho\u1EB7c gi\u1EA3i th\xEDch l\u1ED7i \u226425 t\u1EEB","correctKnowledge":"(b\u1ECF tr\u1ED1ng n\u1EBFu CORRECT; n\xEAu ki\u1EBFn th\u1EE9c \u0111\xFAng \u226430 t\u1EEB n\u1EBFu sai/thi\u1EBFu)","errorSpan":"(ch\u1EC9 khi INCORRECT/PARTIALLY_CORRECT: tr\xEDch nguy\xEAn v\u0103n c\u1EE5m sai/thi\u1EBFu)","contextBefore":"(tu\u1EF3 ch\u1ECDn 5-15 k\xFD t\u1EF1)","contextAfter":"(tu\u1EF3 ch\u1ECDn 5-15 k\xFD t\u1EF1)","shortFix":"(ch\u1EC9 khi sai/thi\u1EBFu: c\xE2u s\u1EEDa \u226418 t\u1EEB)","suggestedFix":"(ch\u1EC9 khi sai/thi\u1EBFu)","matchedChunkId":"...","matchedExcerpt":"...","matchedPage":1}],"coverageItems":[{"criterionId":"KT01","concept":"...","chapter":"...","importanceWeight":1|2|3,"status":"COVERED|PARTIALLY_COVERED|MISSING|OUT_OF_SCOPE","suggestedAddition":"...","referenceExcerpt":"...","referencePage":1,"matchedChunkId":"..."}],"strengths":[{"title":"...","detail":"...","pageNumber":1}],"weaknesses":[{"title":"...","detail":"...","pageNumber":1}],"suggestions":[{"priority":1,"title":"...","description":"..."}]}';
+    const adaptiveModeKey = gradingClusters.length >= 2 ? `split_3tier_${gradingClusters.length}clusters` : "single_3tier_1cluster";
     const fullStudentTextHash = crypto6.createHash("sha256").update(formattedStudentBlocks, "utf8").digest("hex");
     const fullPromptHash = crypto6.createHash("sha256").update(analysisPrompt, "utf8").digest("hex");
     const inputHash = crypto6.createHash("sha256").update(
@@ -8315,129 +9503,278 @@ ${h.chunk.content}`
         enableWebGrounding: Boolean(enableWebGrounding),
         strictModelLock,
         adaptiveMode: adaptiveModeKey,
-        adaptiveThresholdWords: adaptivePlan.thresholdChars,
+        clusterTopology: gradingClusters.map((c) => `${c.clusterId}:${c.slot}:${c.blockIds.join(",")}`),
         seed: DETERMINISTIC_GRADING_SEED
       }),
       "utf8"
     ).digest("hex");
+    const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
     const rawConfiguredProviders = {
-      mistral: isMistralConfigured(),
-      cloudflare: isCloudflareConfigured(),
-      groq: isGroqConfigured()
+      bearapi: isBearApiConfigured(),
+      mistral: legacyFreeEnabled && isMistralConfigured(),
+      cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
+      groq: legacyFreeEnabled && isGroqConfigured()
     };
     const healthyConfiguredProviders = {
+      bearapi: rawConfiguredProviders.bearapi && !isProviderCoolingDown("bearapi"),
       mistral: rawConfiguredProviders.mistral && !isProviderCoolingDown("mistral"),
       cloudflare: rawConfiguredProviders.cloudflare && !isProviderCoolingDown("cloudflare"),
       groq: rawConfiguredProviders.groq && !isProviderCoolingDown("groq")
     };
-    const configuredProviders = healthyConfiguredProviders.mistral || healthyConfiguredProviders.cloudflare || healthyConfiguredProviders.groq ? healthyConfiguredProviders : rawConfiguredProviders;
-    const runGradeSlot = async (slotParams) => runTaskWithRouter({
-      taskType: "knowledge_analysis",
-      config: effectiveConfig,
-      idToken,
-      strictModelLock,
-      allowGroqRescue: !strictModelLock,
-      preferredPrimaryModelId: slotParams.preferredPrimaryModelId,
-      preferredFallbackModelId: slotParams.preferredFallbackModelId,
-      extractExecutionMeta: (res) => ({
-        actualModel: res.resolvedModel,
-        systemFingerprint: res.systemFingerprint
-      }),
-      cacheInput: {
-        promptVersion: GRADING_PROMPT_VERSION,
-        partKey: slotParams.partKey,
-        inputHash,
-        fullStudentTextHash,
-        fullPromptHash,
-        rubricHash: fixedRubric.rubricHash,
-        chunkIds: sortedChunkIds,
-        textbookRef: textbookReferenceId,
-        grade,
-        subject,
-        scope,
-        hasLowConfidenceOcrBlock
-      },
-      runWithModel: async (modelId) => generateJsonWithProviderDetailed({
-        modelId,
-        prompt: slotParams.promptText,
-        thinkingTier: slotParams.thinkingTier,
-        maxOutputTokens: slotParams.maxOutputTokens,
-        timeoutMs: 28e3,
-        temperature: 0,
-        seed: DETERMINISTIC_GRADING_SEED,
+    const configuredProviders = healthyConfiguredProviders.bearapi || healthyConfiguredProviders.mistral || healthyConfiguredProviders.cloudflare || healthyConfiguredProviders.groq ? healthyConfiguredProviders : rawConfiguredProviders;
+    const runGradeSlot = async (slotParams) => {
+      const slotDeadlineMs = typeof slotParams.overallTimeoutMs === "number" && slotParams.overallTimeoutMs > 0 ? Date.now() + slotParams.overallTimeoutMs : null;
+      return runTaskWithRouter({
+        taskType: "knowledge_analysis",
+        config: effectiveConfig,
+        idToken,
         strictModelLock,
-        strictJsonParser: parseAndValidateKnowledgeEvalJson,
-        stage: "CHAM",
-        slot: slotParams.slot,
-        tokensOut,
-        fallbackJson: '{"claims":[],"coverageItems":[],"strengths":[],"weaknesses":[],"suggestions":[]}',
-        groqSchemaHint: gradeSchemaHint
-      })
-    });
-    const maxGradeOutputTokens = formattedStudentBlocks.length <= 2800 && fixedRubric.criteria.length <= 10 ? 4096 : 6144;
+        allowGroqRescue: !strictModelLock,
+        preferredPrimaryModelId: slotParams.preferredPrimaryModelId,
+        preferredFallbackModelId: slotParams.preferredFallbackModelId,
+        overallTimeoutMs: slotParams.overallTimeoutMs,
+        maxFallbackRetries: 0,
+        extractExecutionMeta: (res) => ({
+          actualModel: res.resolvedModel,
+          systemFingerprint: res.systemFingerprint
+        }),
+        cacheInput: {
+          promptVersion: GRADING_PROMPT_VERSION,
+          partKey: slotParams.partKey,
+          inputHash,
+          fullStudentTextHash,
+          rubricHash: fixedRubric.rubricHash,
+          chunkIds: sortedChunkIds,
+          textbookRef: textbookReferenceId,
+          grade,
+          subject,
+          scope,
+          hasLowConfidenceOcrBlock
+        },
+        runWithModel: async (modelId) => {
+          const remainingForSlot = slotDeadlineMs !== null ? slotDeadlineMs - Date.now() : null;
+          if (remainingForSlot !== null && remainingForSlot < 2500) {
+            throw new Error("AI_TIMEOUT: H\u1EBFt ng\xE2n s\xE1ch th\u1EDDi gian cho c\u1EE5m ki\u1EC3m \u0111\u1ECBnh n\xE0y.");
+          }
+          const hopTimeoutMs = remainingForSlot !== null ? Math.max(3500, Math.min(slotParams.timeoutMs ?? 16e3, remainingForSlot - 250)) : slotParams.timeoutMs ?? 18e3;
+          return generateJsonWithProviderDetailed({
+            modelId,
+            prompt: slotParams.promptText,
+            thinkingTier: slotParams.thinkingTier,
+            maxOutputTokens: slotParams.maxOutputTokens,
+            timeoutMs: hopTimeoutMs,
+            temperature: 0,
+            seed: DETERMINISTIC_GRADING_SEED,
+            strictModelLock,
+            strictJsonParser: parseAndValidateKnowledgeEvalJson,
+            stage: "CHAM",
+            slot: slotParams.slot,
+            tokensOut,
+            fallbackJson: '{"claims":[],"coverageItems":[],"strengths":[],"weaknesses":[],"suggestions":[]}',
+            groqSchemaHint: gradeSchemaHint
+          });
+        }
+      });
+    };
+    const maxGradeOutputTokens = formattedStudentBlocks.length <= 2800 && fixedRubric.criteria.length <= 10 ? 3584 : 4608;
     let primaryRoutedResult;
     let rawEval;
     const gradeModelsUsed = [];
     const gradeProvidersUsed = [];
-    if (adaptivePlan.gradeApiCount === 2) {
+    const configuredKnowledgeTask = effectiveConfig.taskModels?.knowledge_analysis;
+    const useBearApiPrimary = rawConfiguredProviders.bearapi || !legacyFreeEnabled;
+    const rawSlot1Primary = configuredKnowledgeTask?.defaultModel?.trim() || "";
+    const rawSlot1Fallback = configuredKnowledgeTask?.fallbackModel?.trim() || "";
+    const configuredSlot1Primary = useBearApiPrimary ? isBearApiModelId(rawSlot1Primary) ? rawSlot1Primary : getBearApiGradeModel() : rawSlot1Primary || MISTRAL_GRADE_MODEL;
+    const configuredSlot1Fallback = useBearApiPrimary ? isBearApiModelId(rawSlot1Fallback) && rawSlot1Fallback !== configuredSlot1Primary ? rawSlot1Fallback : getBearApiFallbackGradeModel() : rawSlot1Fallback || GROQ_GRADE_FALLBACK_MODEL;
+    const forceBearApiSinglePass = useBearApiPrimary && pages.length <= 4 && formattedStudentBlocks.length <= 18e3;
+    if (gradingClusters.length >= 2 && !forceBearApiSinglePass) {
+      const slot1Primary = configuredSlot1Primary;
+      const slot1Fallback = configuredSlot1Fallback;
       const slot2Choice = selectSecondGraderModel({
-        slot1Provider: detectProviderIdFromModel(MISTRAL_GRADE_MODEL),
+        slot1Provider: detectProviderIdFromModel(slot1Primary),
         configuredProviders
       });
-      const [slot1Outcome, slot2Outcome] = await Promise.allSettled([
-        runGradeSlot({
-          promptText: analysisPrompt,
-          preferredPrimaryModelId: MISTRAL_GRADE_MODEL,
-          preferredFallbackModelId: GROQ_GRADE_FALLBACK_MODEL,
-          slot: 1,
-          partKey: "dual_full_slot1",
-          maxOutputTokens: maxGradeOutputTokens,
-          thinkingTier: "low"
-        }),
-        runGradeSlot({
-          promptText: analysisPrompt,
-          preferredPrimaryModelId: slot2Choice.primaryModel || CF_GRADE_MODEL,
-          preferredFallbackModelId: slot2Choice.fallbackModel || GROQ_GRADE_FALLBACK_MODEL,
-          slot: 2,
-          partKey: "dual_full_slot2",
-          maxOutputTokens: maxGradeOutputTokens,
-          thinkingTier: "low"
-        })
-      ]);
-      if (slot1Outcome.status === "fulfilled" && slot2Outcome.status === "fulfilled") {
-        const res1 = slot1Outcome.value;
-        const res2 = slot2Outcome.value;
-        primaryRoutedResult = res1;
-        rawEval = reconcileDualFullContextGradings(res1.data.data, res2.data.data);
-        gradeModelsUsed.push(res1.actualModel, res2.actualModel);
-        gradeProvidersUsed.push(
-          detectProviderIdFromModel(res1.actualModel),
-          detectProviderIdFromModel(res2.actualModel)
+      const slot2Primary = slot2Choice.primaryModel || GROQ_GRADE_FALLBACK_MODEL;
+      const slot2Fallback = slot2Choice.fallbackModel || CF_GRADE_MODEL;
+      const buildClusterPrompt = (targetBlocks, label) => {
+        const assignedBlockIds = targetBlocks.map((b) => b.blockId);
+        const clusterText = targetBlocks.map((b) => b.text).join("\n");
+        const clusterHits = referenceChunks.length > 0 ? retrieveRelevantChunks(clusterText, referenceChunks, {
+          referenceId: textbookReferenceId || void 0,
+          selectedChapters: selectedChapters.length > 0 ? selectedChapters : void 0,
+          topK: 5
+        }) : [];
+        const effectiveHits = clusterHits.length > 0 ? clusterHits : retrievedHits.slice(0, 5);
+        const clusterTextbookSlice = effectiveHits.length > 0 ? effectiveHits.map(
+          (h) => `[chunkId=${h.chunk.chunkId} | Trang ${h.chunk.pageNumber} | ${h.chunk.chapter} - ${h.chunk.lesson} | ${h.chunk.sectionTitle}]
+${h.chunk.content}`
+        ).join("\n\n").slice(0, 3800) : textbookSlice.slice(0, 2400);
+        const readOnlyContext = buildCompactReadOnlyContext(pages, assignedBlockIds, 1600);
+        const formattedTarget = formatClusterBlocksForPrompt(
+          targetBlocks,
+          ocrConfirmed,
+          OCR_BLOCK_LOW_CONFIDENCE_THRESHOLD
         );
-      } else if (slot1Outcome.status === "fulfilled") {
-        const res1 = slot1Outcome.value;
-        primaryRoutedResult = res1;
-        rawEval = res1.data.data;
-        gradeModelsUsed.push(res1.actualModel);
-        gradeProvidersUsed.push(detectProviderIdFromModel(res1.actualModel));
-      } else if (slot2Outcome.status === "fulfilled") {
-        const res2 = slot2Outcome.value;
-        primaryRoutedResult = res2;
-        rawEval = res2.data.data;
-        gradeModelsUsed.push(res2.actualModel);
-        gradeProvidersUsed.push(detectProviderIdFromModel(res2.actualModel));
-      } else {
-        throw slot1Outcome.reason;
+        return buildGradingPrompt(formattedTarget, {
+          partNote: label,
+          readOnlyContext,
+          assignedBlockIds,
+          clusterTextbookSlice
+        });
+      };
+      const slotModelsFor = (slot) => slot === 1 ? { primary: slot1Primary, fallback: slot1Fallback } : { primary: slot2Primary, fallback: slot2Fallback };
+      const clusterPayloadsByIndex = new Array(
+        gradingClusters.length
+      ).fill(null);
+      const clusterErrors = [];
+      const clusterOutputTokens = 3072;
+      for (let waveStart = 0; waveStart < gradingClusters.length; waveStart += 2) {
+        const waveClusters = gradingClusters.slice(waveStart, waveStart + 2);
+        const wavePerHopTimeout = waveStart === 0 ? 15e3 : 12500;
+        const waveOverallTimeout = Math.min(
+          waveStart === 0 ? 2e4 : 15500,
+          Math.max(7500, remainingBudgetMs(1e4))
+        );
+        const waveOutcomes = await Promise.allSettled(
+          waveClusters.map(async (cluster) => {
+            const models = slotModelsFor(cluster.slot);
+            const promptText = buildClusterPrompt(cluster.blocks, cluster.label);
+            const res = await runGradeSlot({
+              promptText,
+              preferredPrimaryModelId: models.primary,
+              preferredFallbackModelId: models.fallback,
+              slot: cluster.slot,
+              partKey: `split_${cluster.clusterId}_s${cluster.slot}`,
+              maxOutputTokens: clusterOutputTokens,
+              thinkingTier: "low",
+              timeoutMs: wavePerHopTimeout,
+              overallTimeoutMs: waveOverallTimeout
+            });
+            return { cluster, res };
+          })
+        );
+        const followUpJobs = [];
+        for (let i = 0; i < waveClusters.length; i += 1) {
+          const cluster = waveClusters[i];
+          const outcome = waveOutcomes[i];
+          const alternateSlot = cluster.slot === 1 ? 2 : 1;
+          const alternateModels = slotModelsFor(alternateSlot);
+          if (outcome.status === "fulfilled") {
+            const { res } = outcome.value;
+            if (!primaryRoutedResult) primaryRoutedResult = res;
+            gradeModelsUsed.push(res.actualModel);
+            gradeProvidersUsed.push(detectProviderIdFromModel(res.actualModel));
+            const fencedClaims = filterClaimsToAssignedCluster(
+              res.data.data.claims || [],
+              cluster.blockIds,
+              cluster.pageNumbers
+            );
+            const coverage = findUncoveredGradableBlocks(
+              cluster.blocks,
+              fencedClaims,
+              isNonGradableLeadInClaim
+            );
+            clusterPayloadsByIndex[cluster.index] = {
+              ...res.data.data,
+              claims: fencedClaims
+            };
+            if (coverage.needsCompensation && coverage.uncoveredBlocks.length > 0) {
+              const missingPages = Array.from(
+                new Set(coverage.uncoveredBlocks.map((b) => b.pageNumber))
+              ).sort((a, b) => a - b);
+              followUpJobs.push({
+                kind: "compensation",
+                clusterIndex: cluster.index,
+                clusterId: cluster.clusterId,
+                label: `Ch\u1EA5m b\xF9 ph\u1EA7n b\u1ECB b\u1ECF s\xF3t (${cluster.label})`,
+                targetBlocks: coverage.uncoveredBlocks,
+                targetPages: missingPages,
+                alternateSlot,
+                alternateModels
+              });
+            }
+          } else {
+            clusterErrors.push(outcome.reason);
+            followUpJobs.push({
+              kind: "retry",
+              clusterIndex: cluster.index,
+              clusterId: cluster.clusterId,
+              label: `${cluster.label} (ch\u1EA5m b\xF9 t\u1EF1 \u0111\u1ED9ng)`,
+              targetBlocks: cluster.blocks,
+              targetPages: cluster.pageNumbers,
+              alternateSlot,
+              alternateModels
+            });
+          }
+        }
+        if (followUpJobs.length > 0 && remainingBudgetMs(8500) >= 5500) {
+          const followUpHopTimeout = Math.min(11500, Math.max(5e3, remainingBudgetMs(7500)));
+          const followUpOverallTimeout = Math.min(13500, Math.max(5500, remainingBudgetMs(6500)));
+          await Promise.allSettled(
+            followUpJobs.map(async (job) => {
+              try {
+                const jobPrompt = buildClusterPrompt(job.targetBlocks, job.label);
+                const jobRes = await runGradeSlot({
+                  promptText: jobPrompt,
+                  preferredPrimaryModelId: job.alternateModels.primary,
+                  preferredFallbackModelId: job.alternateModels.fallback,
+                  slot: job.alternateSlot,
+                  partKey: `${job.kind === "compensation" ? "comp" : "retry"}_${job.clusterId}_s${job.alternateSlot}`,
+                  maxOutputTokens: job.kind === "compensation" ? 2304 : clusterOutputTokens,
+                  thinkingTier: "low",
+                  timeoutMs: followUpHopTimeout,
+                  overallTimeoutMs: followUpOverallTimeout
+                });
+                if (!primaryRoutedResult) primaryRoutedResult = jobRes;
+                gradeModelsUsed.push(jobRes.actualModel);
+                gradeProvidersUsed.push(detectProviderIdFromModel(jobRes.actualModel));
+                const jobFencedClaims = filterClaimsToAssignedCluster(
+                  jobRes.data.data.claims || [],
+                  job.targetBlocks.map((b) => b.blockId),
+                  job.targetPages
+                );
+                const existingPayload = clusterPayloadsByIndex[job.clusterIndex];
+                if (existingPayload && job.kind === "compensation") {
+                  clusterPayloadsByIndex[job.clusterIndex] = mergeClusterGradings([
+                    existingPayload,
+                    { ...jobRes.data.data, claims: jobFencedClaims }
+                  ]);
+                } else {
+                  clusterPayloadsByIndex[job.clusterIndex] = {
+                    ...jobRes.data.data,
+                    claims: jobFencedClaims
+                  };
+                }
+              } catch (jobErr) {
+                if (job.kind === "retry") {
+                  clusterErrors.push(jobErr);
+                } else {
+                  console.warn(`Targeted coverage compensation skipped for ${job.clusterId}:`, jobErr);
+                }
+              }
+            })
+          );
+        }
       }
+      const validClusterPayloads = clusterPayloadsByIndex.filter(
+        (p) => p !== null
+      );
+      if (validClusterPayloads.length === 0) {
+        throw clusterErrors[0] || new Error("GRADING_JSON_INVALID: T\u1EA5t c\u1EA3 c\xE1c c\u1EE5m ch\u1EA5m \u0111\u1EC1u th\u1EA5t b\u1EA1i.");
+      }
+      rawEval = mergeClusterGradings(validClusterPayloads);
     } else {
       const singleGradeRes = await runGradeSlot({
         promptText: analysisPrompt,
-        preferredPrimaryModelId: MISTRAL_GRADE_MODEL,
-        preferredFallbackModelId: GROQ_GRADE_FALLBACK_MODEL,
+        preferredPrimaryModelId: configuredSlot1Primary,
+        preferredFallbackModelId: configuredSlot1Fallback,
         slot: 1,
-        partKey: "single_grade",
-        maxOutputTokens: maxGradeOutputTokens,
-        thinkingTier: "low"
+        partKey: useBearApiPrimary ? "single_grade_bearapi" : "single_grade",
+        maxOutputTokens: useBearApiPrimary ? Math.max(maxGradeOutputTokens, 4096) : maxGradeOutputTokens,
+        thinkingTier: "low",
+        timeoutMs: useBearApiPrimary ? 28e3 : 18e3,
+        overallTimeoutMs: useBearApiPrimary ? Math.min(34e3, Math.max(12e3, remainingBudgetMs(8e3))) : Math.min(25e3, Math.max(1e4, remainingBudgetMs(1e4)))
       });
       primaryRoutedResult = singleGradeRes;
       rawEval = singleGradeRes.data.data;
@@ -8544,7 +9881,7 @@ ${h.chunk.content}`
     const verifyModelsUsed = [];
     let verifyExecutedApiCount = 0;
     let verifyAdjustmentsCount = 0;
-    const VERIFIER_MAX_JSON_CHARS = 48e3;
+    const VERIFIER_MAX_JSON_CHARS = 9e3;
     const rawVerifierBlocks = pages.flatMap(
       (page) => (page.blocks || []).map((block) => ({
         blockId: block.blockId,
@@ -8557,21 +9894,32 @@ ${h.chunk.content}`
     if (verifierStudentBlocksJson.length > VERIFIER_MAX_JSON_CHARS && rawVerifierBlocks.length > 0) {
       const overheadPerBlock = 64;
       const availableTextChars = Math.max(
-        4e3,
+        2800,
         VERIFIER_MAX_JSON_CHARS - rawVerifierBlocks.length * overheadPerBlock
       );
-      const perBlockCap = Math.max(120, Math.floor(availableTextChars / rawVerifierBlocks.length));
+      const perBlockCap = Math.max(90, Math.floor(availableTextChars / rawVerifierBlocks.length));
       const compactBlocks = rawVerifierBlocks.map(
         (b) => b.text.length > perBlockCap ? { ...b, text: `${b.text.slice(0, perBlockCap - 1)}\u2026` } : b
       );
       verifierStudentBlocksJson = JSON.stringify(compactBlocks);
     }
-    const verifierRubricSummary = fixedRubric.criteria.length > 0 ? fixedRubric.criteria.slice(0, 20).map((cr) => `${cr.criterionId}: ${cr.concept} (${cr.chapter})`).join("\n") : "";
+    const verifierRubricSummary = fixedRubric.criteria.length > 0 ? fixedRubric.criteria.slice(0, 12).map((cr) => `${cr.criterionId}: ${cr.concept}`).join("\n") : "";
     const runVerifySlice = async (verifyParams) => {
       if (verifyParams.indexedClaims.length === 0) {
         return { adjustments: [], executed: false };
       }
-      const verifierChoice = selectCrossProviderVerifierModel({
+      const verifyRemainingMs = remainingBudgetMs(2e3);
+      if (verifyRemainingMs < 4500) {
+        console.warn(
+          `Holistic Verifier skipped cleanly due to tight wall-clock budget (${verifyRemainingMs}ms remaining).`
+        );
+        return { adjustments: [], executed: false };
+      }
+      const verifierChoice = useBearApiPrimary ? {
+        primaryModel: getBearApiVerifyModel(),
+        fallbackModel: getBearApiFastModel(),
+        primaryProvider: "bearapi"
+      } : selectCrossProviderVerifierModel({
         gradedByProvider: verifyParams.gradedByProvider,
         gradedByProviders: verifyParams.gradedByProviders,
         slot: verifyParams.slot,
@@ -8583,81 +9931,78 @@ ${h.chunk.content}`
         claimId: claim.claimId,
         blockId: claim.blockId || "",
         sourcePage: claim.sourcePage,
-        sourceText: claim.sourceText,
-        concept: claim.concept,
+        sourceText: (claim.sourceText || "").slice(0, 220),
         evaluationStatus: claim.evaluationStatus,
-        errorSpan: claim.errorSpan || "",
-        shortFix: claim.shortFix || "",
-        explanation: claim.explanation,
-        correctKnowledge: claim.correctKnowledge
+        ...claim.errorSpan ? { errorSpan: claim.errorSpan } : {},
+        ...claim.shortFix ? { shortFix: claim.shortFix.slice(0, 120) } : {},
+        explanation: (claim.explanation || "").slice(0, 140)
       }));
       const verifyPrompt = [
-        `B\u1EA1n l\xE0 H\u1ED9i \u0111\u1ED3ng D\xF2 Ch\xE9o \u0110\u1ED9c L\u1EADp (Cross-Provider Verifier) c\u1EE7a StudyCheck AI cho m\xF4n ${subjectName} l\u1EDBp ${grade}.`,
-        "B\u1EAET BU\u1ED8C ki\u1EC3m tra \u0110\u1ED8C L\u1EACP d\u1EF1a tr\xEAn TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH B\xC0I L\xC0M NGUY\xCAN B\u1EA2N C\u1EE6A H\u1ECCC SINH t\u1EEB \u0111\u1EA7u \u0111\u1EBFn cu\u1ED1i theo \u0110\u1EE6 2 CHI\u1EC0U:",
+        `T\u1EA7ng 3 \u2014 CHUY\xCAN GIA PH\u1EA2N BI\u1EC6N & S\u0102N L\u1ED6I B\u1ECE S\xD3T \u0110\u1ED8C L\u1EACP (${subjectName} l\u1EDBp ${grade}).`,
+        'C\u1EA2NH B\xC1O: T\u1EA7ng Ch\u1EA5m tr\u01B0\u1EDBc r\u1EA5t hay m\u1EAFc l\u1ED7i "c\u1EA3 n\u1EC3" (\u0111\xF3ng d\u1EA5u CORRECT h\xE0ng lo\u1EA1t cho c\xE1c \u0111o\u1EA1n vi\u1EBFt tr\xF4i ch\u1EA3y nh\u01B0ng th\u1EF1c ch\u1EA5t sai c\xF4ng th\u1EE9c/d\u1EA5u/\u0111\u01A1n v\u1ECB/\u0111\u1ECBnh ngh\u0129a ho\u1EB7c thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng c\u1ED1t l\xF5i). H\xE3y \u0110\u1ECCC K\u1EF8 T\u1EEANG BLOCK trong "B\xC0I L\xC0M NGUY\xCAN B\u1EA2N" v\xE0 r\xE0 ng\u01B0\u1EE3c l\u1EA1i "CLAIMS \u0110\xC3 CH\u1EA4M":',
+        '1) TRUY T\xCCM L\u1ED6I SAI B\u1ECA L\u1ECCT (CORRECT \u2192 INCORRECT ho\u1EB7c th\xEAm m\u1EDBi claimIndex: -1): T\u1EF1 ki\u1EC3m ng\u01B0\u1EE3c m\u1ECDi c\xF4ng th\u1EE9c (d\u1EA5u +/-, h\u1EC7 s\u1ED1, s\u1ED1 m\u0169, sin/cos), \u0111\u01A1n v\u1ECB \u0111o SI, quy \u0111\u1ED5i \u0111\u01A1n v\u1ECB/h\u1EC7 \u0111\u1EBFm, \u0111\u1ECBnh ngh\u0129a & quy t\u1EAFc \u0111\u1EA3o chi\u1EC1u, b\u1EA3n ch\u1EA5t \u0111\u1ECBnh lu\u1EADt khoa h\u1ECDc, giao th\u1EE9c/chu\u1EA9n k\u1EF9 thu\u1EADt, c\xFA ph\xE1p/ch\u1EC9 s\u1ED1/c\u1EADn l\u1EADp tr\xECnh v\xE0 k\u1EBFt qu\u1EA3 t\xEDnh trong v\xED d\u1EE5. N\u1EBFu th\u1EA5y sai b\u1EA3n ch\u1EA5t m\xE0 t\u1EA7ng ch\u1EA5m ghi CORRECT ho\u1EB7c b\u1ECF qua \u2192 B\u1EAET BU\u1ED8C \u0111\u01B0a v\xE0o "adjustments" k\xE8m previousStatus \u0111\xFAng, evaluationStatus="INCORRECT", errorSpan NGUY\xCAN V\u0102N t\u1EEB b\xE0i, shortFix chu\u1EA9n (\u226418 t\u1EEB), explanation, correctKnowledge, reason, evidenceBasis.',
+        '2) TRUY T\xCCM L\u1ED6I THI\u1EBEU \u0110I\u1EC0U KI\u1EC6N / TR\u01AF\u1EDCNG H\u1EE2P C\u1ED0T L\xD5I (CORRECT \u2192 PARTIALLY_CORRECT ho\u1EB7c claimIndex: -1): N\u1EBFu m\u1ED9t \u0111\u1ECBnh ngh\u0129a, c\xF4ng th\u1EE9c, \u0111\u1ECBnh lu\u1EADt, ph\u01B0\u01A1ng ph\xE1p ho\u1EB7c c\u1EA5u tr\xFAc thu\u1EADt to\xE1n thi\u1EBFu \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng b\u1EAFt bu\u1ED9c, thi\u1EBFu tr\u01B0\u1EDDng h\u1EE3p bi\xEAn, thi\u1EBFu ph\u01B0\u01A1ng/chi\u1EC1u hay quy t\u1EAFc tr\u1ECDng t\xE2m m\xE0 TO\xC0N B\u1ED8 B\xC0I L\xC0M KH\xD4NG N\xCAU \u2192 B\u1EAET BU\u1ED8C \u0111\u01B0a v\xE0o "adjustments" v\u1EDBi evaluationStatus="PARTIALLY_CORRECT", errorSpan nguy\xEAn v\u0103n c\xE2u b\u1ECB thi\u1EBFu v\xE0 shortFix n\xEAu r\xF5 \xFD c\u1EA7n b\u1ED5 sung.',
+        "3) S\u1EECA M\xC2U THU\u1EAAN & LI\xCAN K\u1EBET XUY\xCAN TRANG: N\u1EBFu errorSpan b\u1ECB \u0111i\u1EC1n nh\u1EA7m \u0111\xE1p \xE1n \u0111\xFAng thay v\xEC c\u1EE5m sai nguy\xEAn v\u0103n th\xEC s\u1EEDa v\u1EC1 nguy\xEAn v\u0103n. CH\u1EC8 n\xE2ng PARTIALLY_CORRECT/MISSING l\xEAn CORRECT n\u1EBFu ch\u1EE9ng minh \u0111\u01B0\u1EE3c blockId kh\xE1c trong b\xE0i TH\u1EF0C S\u1EF0 \u0111\xE3 n\xEAu \u0111\xFAng \u0111i\u1EC1u ki\u1EC7n \u0111\xF3. C\u1EA4M h\u1EA1 INCORRECT xu\u1ED1ng CORRECT n\u1EBFu kh\xF4ng c\xF3 evidenceBasis khoa h\u1ECDc ch\u1EAFc ch\u1EAFn.",
+        '4) CH\u1EC8 tr\u1EA3 v\u1EC1 c\xE1c m\u1EE5c th\u1EF1c s\u1EF1 c\u1EA7n ch\u1EC9nh/b\u1ED5 sung trong "adjustments" (n\xE9n g\u1ECDn, m\u1ED7i reason/explanation \u226425 t\u1EEB). Ch\u1EC9 tr\u1EA3 {"adjustments":[]} sau khi \u0111\xE3 ki\u1EC3m ch\u1EE9ng t\u1EEBng block, t\u1EEBng c\xF4ng th\u1EE9c v\xE0 t\u1EEBng \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng m\xE0 kh\xF4ng ph\xE1t hi\u1EC7n b\u1EA5t k\u1EF3 l\u1ED7i n\xE0o.',
         "",
-        "CHI\u1EC0U 1 \u2014 S\u0102N L\u1ED6I B\u1ECA B\u1ECE S\xD3T (CH\u1ED0NG CH\u1EA4M D\u1EC4 D\xC3I):",
-        '- R\xE0 so\xE1t \u0110\u1ED8C L\u1EACP T\u1EA4T C\u1EA2 c\xE1c m\u1EC7nh \u0111\u1EC1 \u0111ang b\u1ECB ch\u1EA5m "CORRECT" so v\u1EDBi b\xE0i l\xE0m nguy\xEAn b\u1EA3n.',
-        '- N\u1EBFu h\u1ECDc sinh vi\u1EBFt sai ki\u1EBFn th\u1EE9c, sai c\xF4ng th\u1EE9c/ph\xE9p to\xE1n (vd: s = v + t), sai quan h\u1EC7 ("t\u1EC9 l\u1EC7 ngh\u1ECBch", "t\u1ED1c \u0111\u1ED9 thay \u0111\u1ED5i"), sai d\u1EA5u/h\u1EC7 s\u1ED1 \u2192 B\u1EAET BU\u1ED8C tr\u1EA3 adjustment chuy\u1EC3n th\xE0nh INCORRECT (k\xE8m previousStatus="CORRECT", reason, evidenceBasis, errorSpan NGUY\xCAN V\u0102N t\u1EEB b\xE0i h\u1ECDc sinh, shortFix chu\u1EA9n).',
-        "- N\u1EBFu x\xE9t tr\xEAn TO\xC0N B\u1ED8 T\xC0I LI\u1EC6U m\xE0 h\u1ECDc sinh ho\xE0n to\xE0n kh\xF4ng n\xEAu \u0111\u01A1n v\u1ECB \u0111o b\u1EAFt bu\u1ED9c, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng ho\u1EB7c gi\u1EA3i th\xEDch k\xFD hi\u1EC7u \u1EDF b\u1EA5t k\u1EF3 \u0111\xE2u \u2192 B\u1EAET BU\u1ED8C tr\u1EA3 adjustment chuy\u1EC3n th\xE0nh PARTIALLY_CORRECT.",
-        '- N\u1EBFu ph\xE1t hi\u1EC7n m\xE2u thu\u1EABn gi\u1EEFa explanation (\u0111ang ch\u1EC9 l\u1ED7i) v\xE0 evaluationStatus="CORRECT" \u2192 s\u1EEDa ngay tr\u1EA1ng th\xE1i cho nh\u1EA5t qu\xE1n.',
-        "- N\u1EBFu trong b\xE0i l\xE0m nguy\xEAn b\u1EA3n c\xF3 l\u1ED7i r\xF5 r\xE0ng m\xE0 danh s\xE1ch claims ho\xE0n to\xE0n b\u1ECF s\xF3t ch\u01B0a t\u1EA1o claim \u2192 c\xF3 th\u1EC3 th\xEAm ph\u1EA7n t\u1EED v\u1EDBi claimIndex: -1, blockId, sourceText, errorSpan nguy\xEAn v\u0103n, shortFix, reason, evidenceBasis.",
-        "",
-        "CHI\u1EC0U 2 \u2014 R\xC0 SO\xC1T L\u1ED6I B\u1EAET OAN DO CHIA NH\u1ECE NG\u1EEE C\u1EA2NH, TR\xD9NG L\u1EB6P & \u0110\u1ED8 CH\xCDNH X\xC1C C\u1EE6A errorSpan:",
-        "- Ki\u1EC3m tra m\u1ECDi claim INCORRECT / PARTIALLY_CORRECT / MISSING \u0111\u1EB7t trong TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH T\xC0I LI\u1EC6U T\u1EEA TR\xCAN XU\u1ED0NG D\u01AF\u1EDAI:",
-        '  + N\u1EBFu ph\u1EA7n tr\xEAn c\u1EE7a t\xE0i li\u1EC7u \u0110\xC3 n\xEAu \u0111\xFAng \u0111\u1ECBnh ngh\u0129a, \u0111i\u1EC1u ki\u1EC7n \xE1p d\u1EE5ng, quy \u01B0\u1EDBc k\xFD hi\u1EC7u ho\u1EB7c \u0111\u01A1n v\u1ECB \u0111o, m\xE0 claim \u1EDF ph\u1EA7n d\u01B0\u1EDBi b\u1ECB ch\u1EA5m PARTIALLY_CORRECT / MISSING / INCORRECT ch\u1EC9 v\xEC kh\xF4ng l\u1EB7p l\u1EA1i c\xE2u ch\u1EEF \u0111\xE3 n\xEAu \u1EDF ph\u1EA7n tr\xEAn \u2192 B\u1EAET BU\u1ED8C tr\u1EA3 adjustment n\xE2ng evaluationStatus l\xEAn "CORRECT" (k\xE8m evidenceBasis ch\u1EC9 r\xF5 \u0111\xE3 n\xEAu \u1EDF \u0111o\u1EA1n tr\u01B0\u1EDBc trong b\xE0i).',
-        "  + C\xF3 b\u1ECBa MISSING khi kh\xF4ng c\xF3 y\xEAu c\u1EA7u/rubric kh\xF4ng?",
-        '  + "errorSpan" c\xF3 ph\u1EA3i l\xE0 chu\u1ED7i con NGUY\xCAN V\u0102N 100% c\xF3 th\u1EADt trong block b\xE0i l\xE0m kh\xF4ng? N\u1EBFu AI ch\u1EA5m l\u1EE1 \u0111i\u1EC1n \u0111\xE1p \xE1n s\u1EEDa v\xE0o errorSpan, h\xE3y s\u1EEDa errorSpan v\u1EC1 \u0111\xFAng c\u1EE5m sai nguy\xEAn v\u0103n tr\xEAn b\xE0i l\xE0m (k\xE8m contextBefore/contextAfter n\u1EBFu c\u1EE5m \u0111\xF3 l\u1EB7p l\u1EA1i).',
-        '  + "shortFix" v\xE0 "correctKnowledge" c\xF3 \u0111\xFAng khoa h\u1ECDc kh\xF4ng?',
-        "- QUY T\u1EAEC CH\u1EB6T: KH\xD4NG h\u1EA1 m\u1ED9t l\u1ED7i sai ki\u1EBFn th\u1EE9c th\u1EF1c s\u1EF1 (sai c\xF4ng th\u1EE9c, sai \u0111\u1ECBnh lu\u1EADt) t\u1EEB INCORRECT xu\u1ED1ng CORRECT n\u1EBFu kh\xF4ng c\xF3 evidenceBasis khoa h\u1ECDc c\u1EE5 th\u1EC3 ch\u1EE9ng minh h\u1ECDc sinh vi\u1EBFt \u0111\xFAng.",
-        '- CH\u1EC8 tr\u1EA3 v\u1EC1 c\xE1c m\u1EE5c th\u1EF1c s\u1EF1 c\u1EA7n \u0111i\u1EC1u ch\u1EC9nh trong m\u1EA3ng "adjustments" (n\u1EBFu t\u1EA5t c\u1EA3 \u0111\xE3 chu\u1EA9n, tr\u1EA3 {"adjustments":[]}).',
-        "",
-        "=== B\xC0I L\xC0M NGUY\xCAN B\u1EA2N THEO BLOCK (TO\xC0N B\u1ED8 NG\u1EEE C\u1EA2NH) ===",
+        "=== B\xC0I L\xC0M NGUY\xCAN B\u1EA2N ===",
         verifierStudentBlocksJson,
         "",
-        "=== DANH S\xC1CH CLAIMS \u0110\xC3 CH\u1EA4M C\u1EA6N D\xD2 CH\xC9O ===",
+        "=== CLAIMS \u0110\xC3 CH\u1EA4M ===",
         JSON.stringify(fullClaimsPayload),
         verifierRubricSummary ? `
-=== RUBRIC Y\xCAU C\u1EA6U ===
+=== RUBRIC ===
 ${verifierRubricSummary}` : "",
         textbookSlice ? `
-=== \u0110O\u1EA0N TR\xCDCH SGK THAM CHI\u1EBEU ===
-${textbookSlice.slice(0, 4500)}` : ""
+=== SGK THAM CHI\u1EBEU ===
+${textbookSlice.slice(0, 1800)}` : ""
       ].filter(Boolean).join("\n");
+      const verifyOverallTimeoutMs = Math.min(15500, verifyRemainingMs);
+      const verifyHopTimeoutMs = Math.min(13e3, Math.max(4500, verifyOverallTimeoutMs - 1e3));
+      const verifyDeadlineMs = Date.now() + verifyOverallTimeoutMs;
       try {
         const res = await runTaskWithRouter({
           taskType: "claim_validation",
           config: effectiveConfig,
           idToken,
           strictModelLock: false,
-          allowGroqRescue: true,
+          allowGroqRescue: !useBearApiPrimary,
           preferredPrimaryModelId: verifierChoice.primaryModel,
           preferredFallbackModelId: verifierChoice.fallbackModel,
+          overallTimeoutMs: verifyOverallTimeoutMs,
+          maxFallbackRetries: 0,
           extractExecutionMeta: (out) => ({
             actualModel: out.resolvedModel,
             systemFingerprint: out.systemFingerprint
           }),
           cacheInput: {
-            verifyRev: "v4.5_whole_context_two_way_verify",
+            verifyRev: "v4.9_bearapi_error_hunter",
             slot: verifyParams.slot,
             inputHash,
             gradedByProvider: verifyParams.gradedByProvider,
             claimDigest: crypto6.createHash("sha256").update(JSON.stringify(fullClaimsPayload), "utf8").digest("hex").slice(0, 24)
           },
-          runWithModel: async (modelId) => generateJsonWithProviderDetailed({
-            modelId,
-            prompt: verifyPrompt,
-            thinkingTier: "low",
-            maxOutputTokens: 2560,
-            timeoutMs: 18e3,
-            temperature: 0,
-            seed: DETERMINISTIC_GRADING_SEED,
-            strictModelLock: false,
-            stage: "DO",
-            slot: verifyParams.slot,
-            tokensOut,
-            fallbackJson: '{"adjustments":[]}',
-            groqSchemaHint: verifySchemaHint
-          })
+          runWithModel: async (modelId) => {
+            const remMs = verifyDeadlineMs - Date.now();
+            if (remMs < 2500) {
+              throw new Error("AI_TIMEOUT: H\u1EBFt ng\xE2n s\xE1ch th\u1EDDi gian cho t\u1EA7ng d\xF2 t\u1ED5ng th\u1EC3.");
+            }
+            return generateJsonWithProviderDetailed({
+              modelId,
+              prompt: verifyPrompt,
+              thinkingTier: "low",
+              maxOutputTokens: 2048,
+              timeoutMs: Math.max(3500, Math.min(verifyHopTimeoutMs, remMs - 250)),
+              temperature: 0,
+              seed: DETERMINISTIC_GRADING_SEED,
+              strictModelLock: false,
+              stage: "DO",
+              slot: verifyParams.slot,
+              tokensOut,
+              fallbackJson: '{"adjustments":[]}',
+              groqSchemaHint: verifySchemaHint
+            });
+          }
         });
         return {
           adjustments: Array.isArray(res.data.data?.adjustments) ? res.data.data.adjustments : [],
@@ -8671,8 +10016,9 @@ ${textbookSlice.slice(0, 4500)}` : ""
     };
     const indexedAllClaims = initialClaims.map((claim, index) => ({ index, claim }));
     const collectedAdjustments = [];
-    if (indexedAllClaims.length > 0) {
-      const slot1Provider = gradeProvidersUsed[0] || "mistral";
+    const shouldRunVerifier = !useBearApiPrimary || isBearApiVerifyEnabled();
+    if (indexedAllClaims.length > 0 && shouldRunVerifier) {
+      const slot1Provider = gradeProvidersUsed[0] || (useBearApiPrimary ? "bearapi" : "mistral");
       const v1 = await runVerifySlice({
         indexedClaims: indexedAllClaims,
         gradedByProvider: slot1Provider,
@@ -8734,8 +10080,9 @@ ${textbookSlice.slice(0, 4500)}` : ""
       rubricItemCount: rubricMode === "fixed_textbook_rubric" ? fixedRubric.criteria.length : coverageItems.length,
       extraObservationsCount: extraCoverageCount
     });
-    const adaptiveApiPlanAudit = createAdaptiveAuditMetadata(adaptivePlan, {
-      gradeModels: gradeModelsUsed,
+    const uniqueGradeModelsUsed = Array.from(new Set(gradeModelsUsed));
+    const adaptiveApiPlanAudit = createAdaptiveAuditMetadata(effectiveAdaptivePlan, {
+      gradeModels: uniqueGradeModelsUsed,
       verifyModels: verifyModelsUsed,
       verifyExecutedApiCount,
       verifyAdjustmentsCount
@@ -9403,6 +10750,22 @@ ${extractedTextContent.slice(0, 48e3)}` : ""
         }
         const imageParts = inlineParts.filter((p) => p.inlineData.mimeType.startsWith("image/")).map((p) => ({ mimeType: p.inlineData.mimeType, base64: p.inlineData.data }));
         const sampleSchemaHint = '{"detectedTitle":"...","questions":[{"questionType":"abcd|short_answer|true_false","questionText":"...","optionA":"...","optionB":"...","optionC":"...","optionD":"...","correctAnswer":"A|B|C|D","shortAnswerAccepted":["..."],"scoreWeight":0.25,"answerFromSource":true,"explanation":"...","chapter":"...","cognitiveLevel":"nhan_biet|thong_hieu|van_dung|van_dung_cao"}]}';
+        if (isBearApiModelId(modelId)) {
+          const resp2 = await callWithTimeout(
+            (signal) => callBearApiChatCompletion({
+              modelId: imageParts.length > 0 ? getBearApiVisionModel() : modelId,
+              prompt: promptText,
+              images: imageParts.length > 0 ? imageParts : void 0,
+              jsonMode: true,
+              jsonSchemaHint: sampleSchemaHint,
+              maxOutputTokens: 6144,
+              reasoningEffort: "none",
+              signal
+            })
+          );
+          accumulateRawTokens(tokensOut, resp2);
+          return safeParseModelJson(resp2.text || "", '{"questions":[]}');
+        }
         if (isGroqModelId(modelId)) {
           const resp2 = await callWithTimeout(
             (signal) => callGroqChatCompletion({
@@ -10006,10 +11369,12 @@ function mapGeminiErrorResponse(err, includeDebug = false) {
   const lowerMsg = msg.toLowerCase();
   const attemptTrace = err instanceof Error && Array.isArray(err.attemptTrace) ? err.attemptTrace : void 0;
   const cfg = getAuthoritativeAiConfigSnapshot();
+  const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
   const configuredProviders = {
-    mistral: isMistralConfigured(),
-    groq: isGroqConfigured(),
-    cloudflare: isCloudflareConfigured()
+    bearapi: isBearApiConfigured(),
+    mistral: legacyFreeEnabled && isMistralConfigured(),
+    groq: legacyFreeEnabled && isGroqConfigured(),
+    cloudflare: legacyFreeEnabled && isCloudflareConfigured()
   };
   const providerHealth = getProviderHealthSnapshot();
   const debugExtras = includeDebug ? {
@@ -10044,6 +11409,22 @@ function mapGeminiErrorResponse(err, includeDebug = false) {
       status: 504,
       code: "AI_TIMEOUT",
       error: "AI ph\u1EA3n h\u1ED3i qu\xE1 th\u1EDDi gian ch\u1EDD n\xEAn h\u1EC7 th\u1ED1ng \u0111\xE3 t\u1EF1 \u0111\u1ED9ng ng\u1EAFt \u0111\u1EC3 b\u1EA3o v\u1EC7 k\u1EBFt n\u1ED1i. Vui l\xF2ng th\u1EED l\u1EA1i.",
+      ...debugExtras
+    };
+  }
+  if (msg.includes("BEARAPI_API_KEY_UNCONFIGURED")) {
+    return {
+      status: 503,
+      code: "BEARAPI_KEY_MISSING",
+      error: includeDebug ? "Ch\u01B0a c\xF3 BEARAPI_API_KEY tr\xEAn m\xE1y ch\u1EE7. H\xE3y th\xEAm bi\u1EBFn m\xF4i tr\u01B0\u1EDDng BEARAPI_API_KEY trong Vercel Environment Variables r\u1ED3i redeploy." : "H\u1EC7 th\u1ED1ng AI \u0111ang ch\u1EDD c\u1EA5u h\xECnh kh\xF3a k\u1EBFt n\u1ED1i m\xE1y ch\u1EE7. Vui l\xF2ng th\u1EED l\u1EA1i sau \xEDt ph\xFAt ho\u1EB7c b\xE1o cho qu\u1EA3n tr\u1ECB vi\xEAn.",
+      ...debugExtras
+    };
+  }
+  if (msg.includes("BEARAPI_BILLING_REQUIRED")) {
+    return {
+      status: 402,
+      code: "BEARAPI_BILLING_REQUIRED",
+      error: includeDebug ? "T\xE0i kho\u1EA3n BearAPI b\xE1o HTTP 402 (h\u1EBFt credit ho\u1EB7c c\u1EA7n n\u1EA1p th\xEAm s\u1ED1 d\u01B0 t\u1EA1i bearapiai.com)." : "D\u1ECBch v\u1EE5 AI t\u1EA1m th\u1EDDi kh\xF4ng kh\u1EA3 d\u1EE5ng do gi\u1EDBi h\u1EA1n t\xE0i kho\u1EA3n nh\xE0 cung c\u1EA5p. Vui l\xF2ng b\xE1o qu\u1EA3n tr\u1ECB vi\xEAn.",
       ...debugExtras
     };
   }
@@ -10090,6 +11471,7 @@ function mapGeminiErrorResponse(err, includeDebug = false) {
   }
   if (msg.includes("NOT_FOUND") || msg.includes("404")) {
     const activeProvidersList = [
+      configuredProviders.bearapi ? "BearAPI" : "",
       configuredProviders.mistral ? "Mistral AI" : "",
       configuredProviders.groq ? "Groq" : "",
       configuredProviders.cloudflare ? "Cloudflare" : ""
@@ -10171,7 +11553,8 @@ function createApiApp() {
       if (authHeader?.startsWith("Bearer ")) {
         token = authHeader.slice(7).trim();
       }
-      const cfg = await loadAuthoritativeAiConfig(token);
+      const forceRefresh = req.query.force === "1" || req.query.force === "true";
+      const cfg = await loadAuthoritativeAiConfig(token, forceRefresh);
       res.json({
         enabled: cfg.enabled,
         maintenanceMessage: cfg.maintenanceMessage,
@@ -10521,7 +11904,7 @@ function createApiApp() {
       }
       const canonicalDocSignature = crypto7.createHash("sha256").update(
         JSON.stringify({
-          rev: "v4.5_canonical_whole_context_1500w",
+          rev: "v4.7_fast_3tier_budget",
           configVersion: preCfg.configVersion || 1,
           activeModel: preCfg.activeModel || "",
           adaptiveThreshold: preCfg.adaptiveLongTextThresholdChars || 1500,
@@ -10604,7 +11987,7 @@ function createApiApp() {
         idToken: user.idToken
       });
       const payload = { ...result, tokenUsage: tokens };
-      const adaptiveAudit = result.gradingAudit?.adaptivePlan;
+      const adaptiveAudit = result.gradingAudit?.adaptiveApiPlan;
       const wasDegradedDualGrading = Boolean(
         adaptiveAudit && adaptiveAudit.gradeApiCount === 2 && (adaptiveAudit.gradeModels?.length ?? 0) < 2
       );
@@ -10664,7 +12047,7 @@ function createApiApp() {
       advancedEnabled,
       advancedCount
     } = req.body;
-    const quizSysConfig = getSystemConfig();
+    const quizSysConfig = getAuthoritativeAiConfigSnapshot();
     if (!quizSysConfig.enabled) {
       res.status(503).json({
         code: "AI_SERVICE_DISABLED",
@@ -10834,7 +12217,7 @@ function createApiApp() {
     const user = req.authUser;
     try {
       const [config, usageStats, auditLogs, mistralStatus, providerKeys] = await Promise.all([
-        loadAuthoritativeAiConfig(user.idToken),
+        loadAuthoritativeAiConfig(user.idToken, true),
         getUsageStatistics(user.idToken).catch(() => ({
           today: {
             date: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
@@ -10905,9 +12288,11 @@ function createApiApp() {
         singleKeyStatus: mistralStatus,
         providerKeys,
         coldStartReadiness: evaluateColdStartReadiness(config.activeModel),
-        mistralConfigured: isMistralConfigured(),
-        groqConfigured: isGroqConfigured(),
-        cloudflareConfigured: isCloudflareConfigured(),
+        bearapiConfigured: isBearApiConfigured(),
+        legacyFreeProvidersEnabled: isLegacyFreeProvidersEnabled(),
+        mistralConfigured: isLegacyFreeProvidersEnabled() && isMistralConfigured(),
+        groqConfigured: isLegacyFreeProvidersEnabled() && isGroqConfigured(),
+        cloudflareConfigured: isLegacyFreeProvidersEnabled() && isCloudflareConfigured(),
         executionLogs: getRecentExecutionLogs(),
         modelCatalog: MODEL_CATALOG
       });
@@ -10929,13 +12314,23 @@ function createApiApp() {
         adaptiveLongTextThresholdChars,
         experienceRatingEnabled
       } = req.body || {};
+      let validatedRateLimitConfig;
+      if (rateLimitConfig !== void 0) {
+        const currentCfg = await loadAuthoritativeAiConfig(user.idToken, true);
+        const validation = validateAdminRateLimitPatch(rateLimitConfig, currentCfg.rateLimitConfig);
+        if (!validation.ok) {
+          res.status(400).json({ error: validation.error });
+          return;
+        }
+        validatedRateLimitConfig = validation.value;
+      }
       const parsedThreshold = adaptiveLongTextThresholdChars !== void 0 && adaptiveLongTextThresholdChars !== null ? clampAdaptiveThresholdChars(adaptiveLongTextThresholdChars) : void 0;
       const updated = await updateAuthoritativeAiConfig(
         {
           ...typeof enabled === "boolean" ? { enabled } : {},
           ...typeof disabledReason === "string" ? { disabledReason: disabledReason.slice(0, 300) } : {},
           ...typeof maintenanceMessage === "string" ? { maintenanceMessage: maintenanceMessage.slice(0, 400) } : {},
-          ...rateLimitConfig ? { rateLimitConfig } : {},
+          ...validatedRateLimitConfig ? { rateLimitConfig: validatedRateLimitConfig } : {},
           ...typeof activeModel === "string" ? { activeModel } : {},
           ...Array.isArray(allowedOrigins) ? { allowedOrigins } : {},
           ...taskModels && typeof taskModels === "object" ? { taskModels } : {},
@@ -11003,13 +12398,13 @@ function createApiApp() {
   app.post("/api/admin/models/test", requireSuperAdmin, async (req, res) => {
     try {
       const { modelId } = req.body || {};
-      const targetModel = (modelId || MISTRAL_PRIMARY_MODEL).trim();
+      const targetModel = (modelId || getBearApiGradeModel()).trim();
       const result = await testModelConnectivity(targetModel);
       res.json(result);
     } catch (err) {
       res.status(500).json({
         ok: false,
-        modelId: String(req.body?.modelId || MISTRAL_PRIMARY_MODEL),
+        modelId: String(req.body?.modelId || getBearApiGradeModel()),
         latencyMs: 0,
         message: err instanceof Error ? err.message : "Kh\xF4ng th\u1EC3 ki\u1EC3m tra k\u1EBFt n\u1ED1i model."
       });
@@ -11041,9 +12436,11 @@ function createApiApp() {
         adaptiveLongTextThresholdChars: config.adaptiveLongTextThresholdChars,
         enabled: config.enabled,
         configuredProviders: {
-          mistral: isMistralConfigured(),
-          groq: isGroqConfigured(),
-          cloudflare: isCloudflareConfigured()
+          bearapi: isBearApiConfigured(),
+          legacyFreeEnabled: isLegacyFreeProvidersEnabled(),
+          mistral: isLegacyFreeProvidersEnabled() && isMistralConfigured(),
+          groq: isLegacyFreeProvidersEnabled() && isGroqConfigured(),
+          cloudflare: isLegacyFreeProvidersEnabled() && isCloudflareConfigured()
         },
         singleKeyStatus: mistralStatus,
         providerKeys,
@@ -11060,8 +12457,60 @@ function createApiApp() {
     const user = req.authUser;
     try {
       const config = await loadAuthoritativeAiConfig(user.idToken);
+      const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
       const checks = [];
-      if (isMistralConfigured()) {
+      if (isBearApiConfigured()) {
+        const targetBear = getBearApiGradeModel();
+        const bStart = Date.now();
+        try {
+          const bearResp = await callWithTimeout(
+            (signal) => callBearApiChatCompletion({
+              modelId: targetBear,
+              prompt: 'Tr\u1EA3 v\u1EC1 JSON \u0111\xFAng chu\u1EA9n: {"status":"OK","provider":"bearapi"}',
+              jsonMode: true,
+              jsonSchemaHint: '{"status":"OK","provider":"bearapi"}',
+              maxOutputTokens: 256,
+              reasoningEffort: "none",
+              signal
+            }),
+            15e3
+          );
+          const parsed = JSON.parse(bearResp.text || "{}");
+          checks.push({
+            provider: "bearapi",
+            mode: "json_schema",
+            configured: true,
+            ok: Boolean(parsed && typeof parsed === "object"),
+            requestedModel: targetBear,
+            resolvedModel: bearResp.resolvedModel || targetBear,
+            latencyMs: Date.now() - bStart,
+            detail: `BearAPI JSON Mode th\xE0nh c\xF4ng tr\xEAn ${bearResp.resolvedModel} (${bearResp.text.slice(0, 90)})`
+          });
+        } catch (err) {
+          checks.push({
+            provider: "bearapi",
+            mode: "json_schema",
+            configured: true,
+            ok: false,
+            requestedModel: targetBear,
+            resolvedModel: targetBear,
+            latencyMs: Date.now() - bStart,
+            detail: err instanceof Error ? err.message : String(err)
+          });
+        }
+      } else {
+        checks.push({
+          provider: "bearapi",
+          mode: "json_schema",
+          configured: false,
+          ok: false,
+          requestedModel: getBearApiGradeModel(),
+          resolvedModel: "-",
+          latencyMs: 0,
+          detail: "Ch\u01B0a c\u1EA5u h\xECnh bi\u1EBFn m\xF4i tr\u01B0\u1EDDng BEARAPI_API_KEY."
+        });
+      }
+      if (legacyFreeEnabled && isMistralConfigured()) {
         const targetMistral = config.activeModel.startsWith("mistral:") ? config.activeModel : MISTRAL_PRIMARY_MODEL;
         const mStart = Date.now();
         try {
@@ -11108,10 +12557,10 @@ function createApiApp() {
           requestedModel: MISTRAL_PRIMARY_MODEL,
           resolvedModel: "-",
           latencyMs: 0,
-          detail: "Ch\u01B0a c\u1EA5u h\xECnh Mistral AI API Key."
+          detail: legacyFreeEnabled ? "Ch\u01B0a c\u1EA5u h\xECnh Mistral AI API Key." : "\u0110\xE3 t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (\u0111\u1EB7t ENABLE_LEGACY_FREE_PROVIDERS=true \u0111\u1EC3 b\u1EADt l\u1EA1i)."
         });
       }
-      if (isGroqConfigured()) {
+      if (legacyFreeEnabled && isGroqConfigured()) {
         const groqKey = getGroqApiKey();
         const availableGroq = await fetchAvailableGroqChatModels(groqKey, void 0, true);
         const targetGroq = config.activeModel.startsWith("groq:") ? config.activeModel : "groq:openai/gpt-oss-120b";
@@ -11162,10 +12611,10 @@ function createApiApp() {
           requestedModel: "groq:openai/gpt-oss-120b",
           resolvedModel: "-",
           latencyMs: 0,
-          detail: "Ch\u01B0a c\u1EA5u h\xECnh Groq API Key."
+          detail: legacyFreeEnabled ? "Ch\u01B0a c\u1EA5u h\xECnh Groq API Key." : "\u0110\xE3 t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (\u0111\u1EB7t ENABLE_LEGACY_FREE_PROVIDERS=true \u0111\u1EC3 b\u1EADt l\u1EA1i)."
         });
       }
-      if (isCloudflareConfigured()) {
+      if (legacyFreeEnabled && isCloudflareConfigured()) {
         const targetCf = config.activeModel.startsWith("cf:") ? config.activeModel : "cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast";
         const cStart = Date.now();
         try {
@@ -11212,7 +12661,7 @@ function createApiApp() {
           requestedModel: "cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast",
           resolvedModel: "-",
           latencyMs: 0,
-          detail: "Ch\u01B0a c\u1EA5u h\xECnh Cloudflare Workers AI."
+          detail: legacyFreeEnabled ? "Ch\u01B0a c\u1EA5u h\xECnh Cloudflare Workers AI." : "\u0110\xE3 t\u1EA1m t\u1EAFt \u0111\u1EC3 \u01B0u ti\xEAn BearAPI (\u0111\u1EB7t ENABLE_LEGACY_FREE_PROVIDERS=true \u0111\u1EC3 b\u1EADt l\u1EA1i)."
         });
       }
       res.json({

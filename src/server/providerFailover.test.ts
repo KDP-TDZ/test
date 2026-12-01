@@ -12,13 +12,22 @@ import {
 } from './modelRouter.js';
 import type { SystemAiConfig } from '../core/types.js';
 
-function createBaseConfig(): SystemAiConfig {
+function createBaseConfig(primary = 'mistral:mistral-small-latest', fallback = 'groq:openai/gpt-oss-120b'): SystemAiConfig {
+  const taskModels = { ...DEFAULT_TASK_MODELS };
+  for (const key of Object.keys(taskModels) as Array<keyof typeof taskModels>) {
+    taskModels[key] = {
+      ...taskModels[key],
+      defaultModel: primary,
+      fallbackModel: fallback,
+      enableFallback: true,
+    };
+  }
   return {
     enabled: true,
     disabledReason: '',
     maintenanceMessage: '',
     allowedOrigins: [],
-    activeModel: 'mistral-small-latest',
+    activeModel: primary,
     adaptiveLongTextThresholdChars: 1500,
     configVersion: 1,
     rateLimitConfig: {
@@ -30,7 +39,7 @@ function createBaseConfig(): SystemAiConfig {
       maximumPagesPerAnalysis: 25,
       maximumFileSizeMb: 20,
     },
-    taskModels: DEFAULT_TASK_MODELS,
+    taskModels,
     updatedAt: new Date().toISOString(),
     updatedBy: 'test',
   };
@@ -53,14 +62,79 @@ test('classifyProviderFailure detects Mistral HTTP 402 subscription errors for b
   const c3 = classifyProviderFailure(new Error('Mistral 429 RESOURCE_EXHAUSTED (mistral-small-latest): rate limit'));
   assert.equal(c3.code, 'PROVIDER_QUOTA_EXCEEDED');
   assert.equal(c3.shouldCooldown, false);
+
+  const c4 = classifyProviderFailure(
+    new Error('BearAPI 402 BEARAPI_BILLING_REQUIRED (claude-sonnet-5): insufficient credits')
+  );
+  assert.equal(c4.code, 'BEARAPI_BILLING_REQUIRED');
+  assert.equal(c4.shouldCooldown, true);
+  assert.equal(c4.cooldownStatus, 'billing_blocked');
 });
 
-test('Mistral 402 auto-fails over to Groq, cools down Mistral, and bypasses Mistral on subsequent requests until reset', async () => {
+test('BearAPI falls back cleanly between BearAPI models without touching disabled legacy free providers', async () => {
+  const prevBear = process.env.BEARAPI_API_KEY;
+  const prevLegacy = process.env.ENABLE_LEGACY_FREE_PROVIDERS;
+  const prevMistral = process.env.MISTRAL_API_KEY;
+  const prevGroq = process.env.GROQ_API_KEY;
+
+  delete process.env.ENABLE_LEGACY_FREE_PROVIDERS;
+  process.env.BEARAPI_API_KEY = 'sk-bear-unit-test-123456';
+  process.env.MISTRAL_API_KEY = 'mistral_disabled_key_123456';
+  process.env.GROQ_API_KEY = 'gsk_disabled_key_123456';
+
+  clearProviderCooldown();
+  clearAiResponseCache();
+
+  try {
+    const cfg = createBaseConfig('bear:claude-sonnet-5', 'bear:gpt-6-sol');
+    const called: string[] = [];
+
+    const res = await executeRoutedAiTask({
+      taskType: 'knowledge_analysis',
+      config: cfg,
+      bypassCache: true,
+      runWithModel: async (modelId) => {
+        called.push(modelId);
+        if (modelId === 'bear:claude-sonnet-5') {
+          throw new Error('BearAPI 429 RESOURCE_EXHAUSTED (claude-sonnet-5): busy');
+        }
+        return { ok: true, used: modelId };
+      },
+    });
+
+    assert.equal(res.usedFallback, true);
+    assert.equal(res.actualModel, 'bear:gpt-6-sol');
+    assert.deepEqual(called, ['bear:claude-sonnet-5', 'bear:gpt-6-sol']);
+
+    const snap = getProviderHealthSnapshot();
+    assert.equal(snap.bearapi.configured, true);
+    assert.equal(snap.mistral.configured, false);
+    assert.equal(snap.groq.configured, false);
+    assert.equal(snap.cloudflare.configured, false);
+  } finally {
+    clearProviderCooldown();
+    clearAiResponseCache();
+    if (prevBear === undefined) delete process.env.BEARAPI_API_KEY;
+    else process.env.BEARAPI_API_KEY = prevBear;
+    if (prevLegacy === undefined) delete process.env.ENABLE_LEGACY_FREE_PROVIDERS;
+    else process.env.ENABLE_LEGACY_FREE_PROVIDERS = prevLegacy;
+    if (prevMistral === undefined) delete process.env.MISTRAL_API_KEY;
+    else process.env.MISTRAL_API_KEY = prevMistral;
+    if (prevGroq === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = prevGroq;
+  }
+});
+
+test('Mistral 402 auto-fails over to Groq when legacy free providers are enabled, cools down Mistral, and bypasses Mistral until reset', async () => {
+  const prevBear = process.env.BEARAPI_API_KEY;
+  const prevLegacy = process.env.ENABLE_LEGACY_FREE_PROVIDERS;
   const prevMistral = process.env.MISTRAL_API_KEY;
   const prevGroq = process.env.GROQ_API_KEY;
   const prevCfAcc = process.env.CLOUDFLARE_ACCOUNT_ID;
   const prevCfTok = process.env.CLOUDFLARE_API_TOKEN;
 
+  delete process.env.BEARAPI_API_KEY;
+  process.env.ENABLE_LEGACY_FREE_PROVIDERS = 'true';
   process.env.MISTRAL_API_KEY = 'mistral_test_key_for_unit_test_123456';
   process.env.GROQ_API_KEY = 'gsk_test_key_for_unit_test_1234567890';
   delete process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -129,6 +203,10 @@ test('Mistral 402 auto-fails over to Groq, cools down Mistral, and bypasses Mist
   } finally {
     clearProviderCooldown();
     clearAiResponseCache();
+    if (prevBear === undefined) delete process.env.BEARAPI_API_KEY;
+    else process.env.BEARAPI_API_KEY = prevBear;
+    if (prevLegacy === undefined) delete process.env.ENABLE_LEGACY_FREE_PROVIDERS;
+    else process.env.ENABLE_LEGACY_FREE_PROVIDERS = prevLegacy;
     if (prevMistral === undefined) delete process.env.MISTRAL_API_KEY;
     else process.env.MISTRAL_API_KEY = prevMistral;
     if (prevGroq === undefined) delete process.env.GROQ_API_KEY;
@@ -140,12 +218,16 @@ test('Mistral 402 auto-fails over to Groq, cools down Mistral, and bypasses Mist
   }
 });
 
-test('executeRoutedAiTask attaches multi-hop attemptTrace when all configured providers fail', async () => {
+test('executeRoutedAiTask attaches multi-hop attemptTrace when all configured legacy providers fail', async () => {
+  const prevBear = process.env.BEARAPI_API_KEY;
+  const prevLegacy = process.env.ENABLE_LEGACY_FREE_PROVIDERS;
   const prevMistral = process.env.MISTRAL_API_KEY;
   const prevGroq = process.env.GROQ_API_KEY;
   const prevCfAcc = process.env.CLOUDFLARE_ACCOUNT_ID;
   const prevCfTok = process.env.CLOUDFLARE_API_TOKEN;
 
+  delete process.env.BEARAPI_API_KEY;
+  process.env.ENABLE_LEGACY_FREE_PROVIDERS = 'true';
   process.env.MISTRAL_API_KEY = 'mistral_test_key_for_unit_test_123456';
   process.env.GROQ_API_KEY = 'gsk_test_key_for_unit_test_1234567890';
   delete process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -185,6 +267,10 @@ test('executeRoutedAiTask attaches multi-hop attemptTrace when all configured pr
   } finally {
     clearProviderCooldown();
     clearAiResponseCache();
+    if (prevBear === undefined) delete process.env.BEARAPI_API_KEY;
+    else process.env.BEARAPI_API_KEY = prevBear;
+    if (prevLegacy === undefined) delete process.env.ENABLE_LEGACY_FREE_PROVIDERS;
+    else process.env.ENABLE_LEGACY_FREE_PROVIDERS = prevLegacy;
     if (prevMistral === undefined) delete process.env.MISTRAL_API_KEY;
     else process.env.MISTRAL_API_KEY = prevMistral;
     if (prevGroq === undefined) delete process.env.GROQ_API_KEY;

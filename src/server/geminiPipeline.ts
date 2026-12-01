@@ -121,6 +121,21 @@ import {
   isCloudflareConfigured,
   isCloudflareModelId,
 } from './cloudflareProvider.js';
+import {
+  callBearApiChatCompletion,
+  getBearApiFallbackGradeModel,
+  getBearApiFastModel,
+  getBearApiGradeEffort,
+  getBearApiGradeModel,
+  getBearApiVerifyEffort,
+  getBearApiVerifyModel,
+  getBearApiVisionModel,
+  isBearApiConfigured,
+  isBearApiModelId,
+  isBearApiVerifyEnabled,
+  isLegacyFreeProvidersEnabled,
+  type BearApiReasoningEffort,
+} from './bearApiProvider.js';
 import { resolveScopedApiKeyForStage } from './singleKeyService.js';
 
 export interface TokenTelemetry {
@@ -226,7 +241,7 @@ function normalizeJsonEscapeAndControlChars(jsonCandidate: string): string {
 }
 
 export const DETERMINISTIC_GRADING_SEED = 20261123;
-export const GRADING_PROMPT_VERSION = 'v4.8_adversarial_audit_compact';
+export const GRADING_PROMPT_VERSION = 'v4.9_bearapi_singlepass_low_effort';
 export const MAX_STUDENT_GRADING_CHARS = 48_000;
 export const MAX_TEXTBOOK_GRADING_CHARS = 24_000;
 
@@ -420,6 +435,37 @@ async function generateJsonWithProviderDetailed<T>(params: {
       ? params.strictJsonParser(rawText)
       : safeParseModelJson<T>(rawText, params.fallbackJson);
 
+  if (isBearApiModelId(params.modelId)) {
+    const reasoningEffort: BearApiReasoningEffort =
+      params.stage === 'CHAM'
+        ? getBearApiGradeEffort()
+        : params.stage === 'DO'
+          ? getBearApiVerifyEffort()
+          : 'none';
+    const resp = await callWithTimeout(
+      (signal) =>
+        callBearApiChatCompletion({
+          modelId: params.modelId,
+          prompt: params.prompt,
+          jsonMode: true,
+          jsonSchemaHint: params.groqSchemaHint,
+          maxOutputTokens: params.maxOutputTokens,
+          temperature: params.temperature ?? 0,
+          seed: params.seed,
+          reasoningEffort,
+          strictModelLock: params.strictModelLock,
+          signal,
+        }),
+      params.timeoutMs
+    );
+    accumulateRawTokens(params.tokensOut, resp);
+    return {
+      data: parseOutput(resp.text),
+      resolvedModel: resp.resolvedModel || params.modelId,
+      ...(resp.systemFingerprint ? { systemFingerprint: resp.systemFingerprint } : {}),
+    };
+  }
+
   if (isGroqModelId(params.modelId)) {
     const apiKeyOverride =
       params.stage && params.slot
@@ -532,6 +578,23 @@ async function generatePlainTextWithProvider(params: {
   slot?: AdaptiveSlotNumber;
   tokensOut: TokenTelemetry;
 }): Promise<string> {
+  if (isBearApiModelId(params.modelId)) {
+    const resp = await callWithTimeout(
+      (signal) =>
+        callBearApiChatCompletion({
+          modelId: params.modelId,
+          prompt: params.prompt,
+          jsonMode: false,
+          maxOutputTokens: params.maxOutputTokens,
+          reasoningEffort: 'none',
+          signal,
+        }),
+      params.timeoutMs
+    );
+    accumulateRawTokens(params.tokensOut, resp);
+    return resp.text.trim();
+  }
+
   if (isGroqModelId(params.modelId)) {
     const apiKeyOverride =
       params.stage && params.slot
@@ -672,20 +735,47 @@ export class DocumentExtractionService {
     const jsonHint =
       '{"rawText":"...","ocrConfidence":0.95,"suggestedGrade":"10|11|12","suggestedSubject":"toan|vat_ly|hoa_hoc|sinh_hoc|ngu_van|lich_su|dia_ly|tieng_anh|tin_hoc|gdkt_pl|khac","suggestedChapters":["..."],"suggestedTitle":"..."}';
 
+    const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
+    const bearApiActive = isBearApiConfigured();
+
     const runVisionWithFallback = async (params: {
       base64: string;
       mimeType: string;
       prompt: string;
-      order: Array<'groq' | 'cloudflare' | 'mistral'>;
+      order: Array<'bearapi' | 'groq' | 'cloudflare' | 'mistral'>;
       slot: AdaptiveSlotNumber;
     }): Promise<ParsedOcrPayload> => {
       const runners: Record<
-        'groq' | 'cloudflare' | 'mistral',
+        'bearapi' | 'groq' | 'cloudflare' | 'mistral',
         { name: string; enabled: boolean; run: () => Promise<ParsedOcrPayload> }
       > = {
+        bearapi: {
+          name: 'BearAPI',
+          enabled: isBearApiConfigured(),
+          run: async () => {
+            const resp = await callWithTimeout(
+              (signal) =>
+                callBearApiChatCompletion({
+                  modelId: getBearApiVisionModel(),
+                  prompt: params.prompt,
+                  images: [{ mimeType: params.mimeType, base64: params.base64 }],
+                  jsonMode: true,
+                  jsonSchemaHint: jsonHint,
+                  maxOutputTokens: 3500,
+                  temperature: 0,
+                  seed: DETERMINISTIC_GRADING_SEED,
+                  reasoningEffort: 'none',
+                  signal,
+                }),
+              OCR_FAST_TIMEOUT_MS
+            );
+            accumulateRawTokens(tokensOut, resp);
+            return parseOcrResponsePayload(resp.text || '');
+          },
+        },
         groq: {
           name: 'Groq',
-          enabled: isGroqConfigured(),
+          enabled: legacyFreeEnabled && isGroqConfigured(),
           run: async () => {
             const apiKeyOverride =
               resolveScopedApiKeyForStage('groq', 'QUET', params.slot) || undefined;
@@ -711,7 +801,7 @@ export class DocumentExtractionService {
         },
         cloudflare: {
           name: 'Cloudflare',
-          enabled: isCloudflareConfigured(),
+          enabled: legacyFreeEnabled && isCloudflareConfigured(),
           run: async () => {
             const resp = await callWithTimeout(
               (signal) =>
@@ -734,7 +824,7 @@ export class DocumentExtractionService {
         },
         mistral: {
           name: 'Mistral',
-          enabled: isMistralConfigured(),
+          enabled: legacyFreeEnabled && isMistralConfigured(),
           run: async () => {
             const apiKeyOverride =
               resolveScopedApiKeyForStage('mistral', 'QUET', params.slot) || undefined;
@@ -798,9 +888,8 @@ export class DocumentExtractionService {
       return await runners[params.order[0]].run();
     };
 
-    // Fixed 1-API Scan (QUET Slot 1): Groq Vision -> Cloudflare Vision -> Mistral Vision
-    // Bound concurrency to 2 images per wave to prevent 429 rate-limit bursts on 3-4+ page uploads.
-    const OCR_IMAGE_CONCURRENCY = 2;
+    // Priority #1 BearAPI Vision OCR (<= 4 images in parallel); legacy free providers disabled unless ENABLE_LEGACY_FREE_PROVIDERS=true
+    const OCR_IMAGE_CONCURRENCY = bearApiActive ? 4 : 2;
     const pass1Results: Array<{
       file: { buffer: Buffer; mimeType: string; originalName: string };
       base64: string;
@@ -824,11 +913,11 @@ export class DocumentExtractionService {
             taskType: 'curriculum_extraction',
             config: cfg,
             idToken: opts?.idToken,
-            preferredPrimaryModelId: GROQ_SCAN_VISION_MODEL,
-            preferredFallbackModelId: ADAPTIVE_CF_VISION_MODEL,
-            allowGroqRescue: true,
+            preferredPrimaryModelId: bearApiActive || !legacyFreeEnabled ? getBearApiVisionModel() : GROQ_SCAN_VISION_MODEL,
+            preferredFallbackModelId: bearApiActive || !legacyFreeEnabled ? getBearApiGradeModel() : ADAPTIVE_CF_VISION_MODEL,
+            allowGroqRescue: legacyFreeEnabled,
             groqRescueModelId: GROQ_SCAN_VISION_MODEL,
-            cacheInput: { ocrKind: 'image_fast_v5_verbatim_1api', mimeType: file.mimeType, sha256: contentHash },
+            cacheInput: { ocrKind: 'image_fast_v6_bearapi_verbatim', mimeType: file.mimeType, sha256: contentHash },
             runWithModel: async (modelId) => {
               const ocrPrompt = [
                 'SAO CHÉP NGUYÊN VĂN 100% toàn bộ văn bản, công thức, ký hiệu, dấu câu và chữ viết tay trong trang ảnh này từ trên xuống dưới.',
@@ -838,11 +927,14 @@ export class DocumentExtractionService {
                 '- Nhận diện luôn lớp ("10"|"11"|"12"), môn học THPT, tên chương và tiêu đề bài ghi.',
               ].join('\n');
 
-              const order: Array<'groq' | 'cloudflare' | 'mistral'> = isCloudflareModelId(modelId)
-                ? ['cloudflare', 'groq', 'mistral']
-                : isMistralModelId(modelId)
-                  ? ['mistral', 'groq', 'cloudflare']
-                  : ['groq', 'cloudflare', 'mistral'];
+              const order: Array<'bearapi' | 'groq' | 'cloudflare' | 'mistral'> =
+                bearApiActive || !legacyFreeEnabled || isBearApiModelId(modelId)
+                  ? ['bearapi', 'groq', 'cloudflare', 'mistral']
+                  : isCloudflareModelId(modelId)
+                    ? ['cloudflare', 'groq', 'mistral', 'bearapi']
+                    : isMistralModelId(modelId)
+                      ? ['mistral', 'groq', 'cloudflare', 'bearapi']
+                      : ['groq', 'cloudflare', 'mistral', 'bearapi'];
 
               return runVisionWithFallback({
                 base64,
@@ -1457,17 +1549,21 @@ export class KnowledgeAnalysisService {
       )
       .digest('hex');
 
+    const legacyFreeEnabled = isLegacyFreeProvidersEnabled();
     const rawConfiguredProviders = {
-      mistral: isMistralConfigured(),
-      cloudflare: isCloudflareConfigured(),
-      groq: isGroqConfigured(),
+      bearapi: isBearApiConfigured(),
+      mistral: legacyFreeEnabled && isMistralConfigured(),
+      cloudflare: legacyFreeEnabled && isCloudflareConfigured(),
+      groq: legacyFreeEnabled && isGroqConfigured(),
     };
     const healthyConfiguredProviders = {
+      bearapi: rawConfiguredProviders.bearapi && !isProviderCoolingDown('bearapi'),
       mistral: rawConfiguredProviders.mistral && !isProviderCoolingDown('mistral'),
       cloudflare: rawConfiguredProviders.cloudflare && !isProviderCoolingDown('cloudflare'),
       groq: rawConfiguredProviders.groq && !isProviderCoolingDown('groq'),
     };
     const configuredProviders =
+      healthyConfiguredProviders.bearapi ||
       healthyConfiguredProviders.mistral ||
       healthyConfiguredProviders.cloudflare ||
       healthyConfiguredProviders.groq
@@ -1560,12 +1656,25 @@ export class KnowledgeAnalysisService {
     const gradeProvidersUsed: AiProviderId[] = [];
 
     const configuredKnowledgeTask = effectiveConfig.taskModels?.knowledge_analysis;
-    const configuredSlot1Primary =
-      configuredKnowledgeTask?.defaultModel?.trim() || MISTRAL_GRADE_MODEL;
-    const configuredSlot1Fallback =
-      configuredKnowledgeTask?.fallbackModel?.trim() || GROQ_GRADE_FALLBACK_MODEL;
+    const useBearApiPrimary = rawConfiguredProviders.bearapi || !legacyFreeEnabled;
+    const rawSlot1Primary = configuredKnowledgeTask?.defaultModel?.trim() || '';
+    const rawSlot1Fallback = configuredKnowledgeTask?.fallbackModel?.trim() || '';
+    const configuredSlot1Primary = useBearApiPrimary
+      ? isBearApiModelId(rawSlot1Primary)
+        ? rawSlot1Primary
+        : getBearApiGradeModel()
+      : rawSlot1Primary || MISTRAL_GRADE_MODEL;
+    const configuredSlot1Fallback = useBearApiPrimary
+      ? isBearApiModelId(rawSlot1Fallback) && rawSlot1Fallback !== configuredSlot1Primary
+        ? rawSlot1Fallback
+        : getBearApiFallbackGradeModel()
+      : rawSlot1Fallback || GROQ_GRADE_FALLBACK_MODEL;
 
-    if (gradingClusters.length >= 2) {
+    // Fast Single-Pass Grading on BearAPI for <= 4 pages (avoids multi-cluster waves & ~30s latency while saving ~40% tokens)
+    const forceBearApiSinglePass =
+      useBearApiPrimary && pages.length <= 4 && formattedStudentBlocks.length <= 18_000;
+
+    if (gradingClusters.length >= 2 && !forceBearApiSinglePass) {
       const slot1Primary = configuredSlot1Primary;
       const slot1Fallback = configuredSlot1Fallback;
       const slot2Choice = selectSecondGraderModel({
@@ -1809,11 +1918,13 @@ export class KnowledgeAnalysisService {
         preferredPrimaryModelId: configuredSlot1Primary,
         preferredFallbackModelId: configuredSlot1Fallback,
         slot: 1,
-        partKey: 'single_grade',
-        maxOutputTokens: maxGradeOutputTokens,
+        partKey: useBearApiPrimary ? 'single_grade_bearapi' : 'single_grade',
+        maxOutputTokens: useBearApiPrimary ? Math.max(maxGradeOutputTokens, 4096) : maxGradeOutputTokens,
         thinkingTier: 'low',
-        timeoutMs: 18_000,
-        overallTimeoutMs: Math.min(25_000, Math.max(10_000, remainingBudgetMs(10_000))),
+        timeoutMs: useBearApiPrimary ? 28_000 : 18_000,
+        overallTimeoutMs: useBearApiPrimary
+          ? Math.min(34_000, Math.max(12_000, remainingBudgetMs(8_000)))
+          : Math.min(25_000, Math.max(10_000, remainingBudgetMs(10_000))),
       });
       primaryRoutedResult = singleGradeRes;
       rawEval = singleGradeRes.data.data;
@@ -2029,13 +2140,19 @@ export class KnowledgeAnalysisService {
         return { adjustments: [], executed: false };
       }
 
-      const verifierChoice = selectCrossProviderVerifierModel({
-        gradedByProvider: verifyParams.gradedByProvider,
-        gradedByProviders: verifyParams.gradedByProviders,
-        slot: verifyParams.slot,
-        configuredProviders,
-        slot1VerifyModel: verifyParams.slot1VerifyModel,
-      });
+      const verifierChoice = useBearApiPrimary
+        ? {
+            primaryModel: getBearApiVerifyModel(),
+            fallbackModel: getBearApiFastModel(),
+            primaryProvider: 'bearapi' as AiProviderId,
+          }
+        : selectCrossProviderVerifierModel({
+            gradedByProvider: verifyParams.gradedByProvider,
+            gradedByProviders: verifyParams.gradedByProviders,
+            slot: verifyParams.slot,
+            configuredProviders,
+            slot1VerifyModel: verifyParams.slot1VerifyModel,
+          });
 
       // Keep claims payload compact so Tier 3 stays fast and focused
       const fullClaimsPayload = verifyParams.indexedClaims.map(({ index, claim }) => ({
@@ -2079,7 +2196,7 @@ export class KnowledgeAnalysisService {
           config: effectiveConfig,
           idToken,
           strictModelLock: false,
-          allowGroqRescue: true,
+          allowGroqRescue: !useBearApiPrimary,
           preferredPrimaryModelId: verifierChoice.primaryModel,
           preferredFallbackModelId: verifierChoice.fallbackModel,
           overallTimeoutMs: verifyOverallTimeoutMs,
@@ -2089,7 +2206,7 @@ export class KnowledgeAnalysisService {
             systemFingerprint: out.systemFingerprint,
           }),
           cacheInput: {
-            verifyRev: 'v4.8_adversarial_error_hunter',
+            verifyRev: 'v4.9_bearapi_error_hunter',
             slot: verifyParams.slot,
             inputHash,
             gradedByProvider: verifyParams.gradedByProvider,
@@ -2108,7 +2225,7 @@ export class KnowledgeAnalysisService {
               modelId,
               prompt: verifyPrompt,
               thinkingTier: 'low',
-              maxOutputTokens: 2560,
+              maxOutputTokens: 2048,
               timeoutMs: Math.max(3_500, Math.min(verifyHopTimeoutMs, remMs - 250)),
               temperature: 0,
               seed: DETERMINISTIC_GRADING_SEED,
@@ -2134,10 +2251,11 @@ export class KnowledgeAnalysisService {
 
     const indexedAllClaims = initialClaims.map((claim, index) => ({ index, claim }));
     const collectedAdjustments: VerifierAdjustment[] = [];
+    const shouldRunVerifier = !useBearApiPrimary || isBearApiVerifyEnabled();
 
     // 1-API Verifier checking the unified grading output against the full document context
-    if (indexedAllClaims.length > 0) {
-      const slot1Provider = gradeProvidersUsed[0] || 'mistral';
+    if (indexedAllClaims.length > 0 && shouldRunVerifier) {
+      const slot1Provider = gradeProvidersUsed[0] || (useBearApiPrimary ? 'bearapi' : 'mistral');
       const v1 = await runVerifySlice({
         indexedClaims: indexedAllClaims,
         gradedByProvider: slot1Provider,
@@ -3266,6 +3384,26 @@ export class ExamPipelineService {
 
         const sampleSchemaHint =
           '{"detectedTitle":"...","questions":[{"questionType":"abcd|short_answer|true_false","questionText":"...","optionA":"...","optionB":"...","optionC":"...","optionD":"...","correctAnswer":"A|B|C|D","shortAnswerAccepted":["..."],"scoreWeight":0.25,"answerFromSource":true,"explanation":"...","chapter":"...","cognitiveLevel":"nhan_biet|thong_hieu|van_dung|van_dung_cao"}]}';
+
+        if (isBearApiModelId(modelId)) {
+          const resp = await callWithTimeout((signal) =>
+            callBearApiChatCompletion({
+              modelId: imageParts.length > 0 ? getBearApiVisionModel() : modelId,
+              prompt: promptText,
+              images: imageParts.length > 0 ? imageParts : undefined,
+              jsonMode: true,
+              jsonSchemaHint: sampleSchemaHint,
+              maxOutputTokens: 6144,
+              reasoningEffort: 'none',
+              signal,
+            })
+          );
+          accumulateRawTokens(tokensOut, resp);
+          return safeParseModelJson<{
+            detectedTitle?: string;
+            questions: RawCopiedQuestion[];
+          }>(resp.text || '', '{"questions":[]}');
+        }
 
         if (isGroqModelId(modelId)) {
           const resp = await callWithTimeout((signal) =>
