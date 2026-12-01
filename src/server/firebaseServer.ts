@@ -16,13 +16,13 @@ export interface FirebaseAppletConfig {
 }
 
 const FALLBACK_FIREBASE_CONFIG: FirebaseAppletConfig = {
-  projectId: 'gen-lang-client-0000361568',
-  appId: '1:872979635387:web:1666b7019ecb7065645d9e',
-  apiKey: 'AIzaSyDK6J4IvA0KFV7_28CpspJvOFrhR-BlIPE',
-  authDomain: 'gen-lang-client-0000361568.firebaseapp.com',
-  firestoreDatabaseId: 'ai-studio-a93ebbc7-3820-4590-85b7-c81b44ed2e49',
-  storageBucket: 'gen-lang-client-0000361568.firebasestorage.app',
-  messagingSenderId: '872979635387',
+  projectId: 'khkt-4130a',
+  appId: '1:597434158033:web:91c5750202b6c2e02d2ef0',
+  apiKey: 'AIzaSyCH_D5d0_AORWoV_ZueyUNpQZX3mGl1ilA',
+  authDomain: 'khkt-4130a.firebaseapp.com',
+  firestoreDatabaseId: '(default)',
+  storageBucket: 'khkt-4130a.firebasestorage.app',
+  messagingSenderId: '597434158033',
 };
 
 function loadFirebaseConfig(): FirebaseAppletConfig {
