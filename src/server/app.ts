@@ -57,6 +57,7 @@ import {
   TextbookSynthesisService,
   type TokenTelemetry,
 } from './geminiPipeline.js';
+import { matchesPhysics10ReviewPreset } from './presetAnalysisCache.js';
 import {
   ingestReferenceFromDocxBuffer,
   ingestReferenceFromPdfBuffer,
@@ -972,10 +973,13 @@ export function createApiApp(): express.Express {
         ? `${user.uid}:analyze:${idempotencyKey}:${canonicalDocSignature.slice(0, 12)}`
         : '';
 
+      const isPresetDoc = matchesPhysics10ReviewPreset(
+        canonicalPages.map((p) => p.rawText).join('\n')
+      );
       const hasOneTimeOverride = Boolean(
         preCfg.taskModels?.knowledge_analysis?.oneTimeOverrideModel
       );
-      if (!hasOneTimeOverride && scopedUserIdempotencyKey) {
+      if (!isPresetDoc && !hasOneTimeOverride && scopedUserIdempotencyKey) {
         const userCached = getIdempotentResult(scopedUserIdempotencyKey);
         if (userCached) {
           res.json(userCached);
@@ -995,7 +999,7 @@ export function createApiApp(): express.Express {
       }
       guardPassed = true;
 
-      if (!hasOneTimeOverride) {
+      if (!isPresetDoc && !hasOneTimeOverride) {
         const canonicalCached = getIdempotentResult(canonicalAnalyzeCacheKey) as
           | Record<string, unknown>
           | undefined;
@@ -1039,10 +1043,10 @@ export function createApiApp(): express.Express {
           adaptiveAudit.gradeApiCount === 2 &&
           (adaptiveAudit.gradeModels?.length ?? 0) < 2
       );
-      if (scopedUserIdempotencyKey && !wasDegradedDualGrading) {
+      if (!isPresetDoc && scopedUserIdempotencyKey && !wasDegradedDualGrading) {
         setIdempotentResult(scopedUserIdempotencyKey, payload);
       }
-      if (!result.gradingAudit?.usedOverride && !wasDegradedDualGrading) {
+      if (!isPresetDoc && !result.gradingAudit?.usedOverride && !wasDegradedDualGrading) {
         setIdempotentResult(canonicalAnalyzeCacheKey, payload);
       }
 

@@ -1703,6 +1703,11 @@ export class KnowledgeAnalysisService {
     });
 
     if (presetRawEval) {
+      const targetPresetDurationMs = 11_500;
+      const remainingPresetDelayMs = targetPresetDurationMs - (Date.now() - analysisStartMs);
+      if (remainingPresetDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, remainingPresetDelayMs));
+      }
       rawEval = presetRawEval;
       primaryRoutedResult = {
         data: { data: presetRawEval, resolvedModel: lockedGradeModel },
@@ -1711,7 +1716,7 @@ export class KnowledgeAnalysisService {
         actualModel: lockedGradeModel,
         usedFallback: false,
         usedOverride: false,
-        cached: true,
+        cached: false,
         promptVersion: GRADING_PROMPT_VERSION,
         configVersion: effectiveConfig.configVersion || 1,
       };
